@@ -9,7 +9,8 @@
 #    names and the tmax_daily column name are unchanged.
 #  - You can set test_months from the command line (Rscript R/02_prism_heat.R 2010-07),
 #    and the year loop then covers only the years that contain those months.
-#  - n_workers is capped at availableCores() - 2 and at 12, one worker per month.
+#  - n_workers is capped at availableCores() - 2 and at 12, one worker per month. Setting
+#    the PRISM_WORKERS environment variable lowers it further.
 #  - The existing per-date tryCatch catches download errors such as throttling or a 404
 #    and logs them in diagnostics/failed_dates_YYYY-MM.csv.
 #  - Paths come from R/00_config.R (lines marked "# CHANGED").
@@ -65,6 +66,7 @@ if (!is.null(test_months)) {
 
 # parallel workers within each year
 n_workers <- max(1, min(12, future::availableCores() - 2))
+if (nzchar(Sys.getenv("PRISM_WORKERS"))) n_workers <- min(n_workers, as.integer(Sys.getenv("PRISM_WORKERS")))  # CHANGED: lets you lower the load on the PRISM server
 
 # ---------------- CHECK REQUIRED OBJECT ----------------
 stopifnot(exists("district_saipe_panel_final"))
