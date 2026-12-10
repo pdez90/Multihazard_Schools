@@ -315,4 +315,4 @@ district_saipe_panel_final %>%
   count(year)
 
 save(district_saipe_panel_final, file=DISTRICT_PANEL_RDATA)  # CHANGED: path from R/00_config.R
-print(district_saipe_panel_final %>% st_drop_geometry() %>% count(year), n = Inf)  # CHANGED: print under Rscript
+print(as.data.frame(district_saipe_panel_final %>% st_drop_geometry() %>% count(year)))  # CHANGED: print under Rscript
