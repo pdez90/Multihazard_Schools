@@ -10,8 +10,8 @@
 # ============================================================
 
 source(here::here("R", "00_config.R"))
-require_input(SMOKE_GRID_SHP, "10 km grid shapefile from Childs et al. 2022 (github.com/echolab-stanford/daily-10km-smokePM); link it into data/raw/10km_grid_wgs84")  # CHANGED
-require_input(SMOKE_PRED_RDS, "smokePM2pt5_predictions_daily_10km_20060101-20231231.rds from Childs et al. 2022 (github.com/echolab-stanford/daily-10km-smokePM)")  # CHANGED
+require_input(SMOKE_GRID_SHP, "Download the 10 km grid from the Stanford ECHO Lab (https://www.stanfordecholab.com/wildfire_smoke) and put or symlink the 10km_grid_wgs84 folder in data/raw.")  # CHANGED
+require_input(SMOKE_PRED_RDS, "Download the daily 10 km smoke PM2.5 predictions (2006-2023) from the Stanford ECHO Lab (https://www.stanfordecholab.com/wildfire_smoke) and put or symlink the .rds in data/raw/smoke.")  # CHANGED
 
 # ---------------------------------------------------------------
 # #Join with Marissa Childs fire data  (Rmd lines 793-1145)
