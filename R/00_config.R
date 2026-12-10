@@ -74,7 +74,13 @@ FINAL_DIR <- file.path(COEXP_DIR, "final_analytic_panel")
 URBAN_TMP_DIR <- file.path(RAW_DIR, "tmp_urban_areas_2020")
 
 # ---------------- Stage 10: District Cost Database ----------------
-DCD_XLSX <- file.path(RAW_DIR, "DistrictCostDatabase_2025.xlsx")
+# School Finance Indicators Database (Albert Shanker Institute and Rutgers), 2026 v6 release.
+# The submitted manuscript used the 2025 release, which the site no longer lists.
+DCD_DIR      <- file.path(RAW_DIR, "dcd")
+DCD_XLSX     <- file.path(DCD_DIR, "districtcostdatabase_2026.xlsx")
+DCD_URL      <- "https://schoolfinancedata.org/sites/default/files/data/districtcostdatabase_2026.xlsx"
+DCD_CODEBOOK <- file.path(DCD_DIR, "dcd_codebook_2026.pdf")
+DCD_CODEBOOK_URL <- "https://schoolfinancedata.org/sites/default/files/data/dcd_codebook_2026.pdf"
 
 # ---------------- Stage 13: state facility case studies ----------------
 # Colorado: CDE Statewide Facility Assessment export, obtained by email from CDE Capital Construction
