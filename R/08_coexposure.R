@@ -6,11 +6,13 @@
 # CHANGES vs the Rmd:
 #   - The script sources R/00_config.R, and config variables replace the
 #     hardcoded absolute paths (4 lines, each marked "# CHANGED").
-#   - the wildfire burn zone file is now required: the Rmd silently set burn exposure to zero when it was missing.
+#   - The wildfire burn zone file is now required. The Rmd silently set burn exposure to zero
+#     when the file was missing. The script also names the ignition and containment date
+#     columns instead of guessing them.
 # ============================================================
 
 source(here::here("R", "00_config.R"))
-require_input(WFBZ_GEOJSON, "wfbz_disasters_2000-2025.geojson (wildfire burn zone disasters 2000-2025); place in data/raw")  # CHANGED
+require_input(WFBZ_GEOJSON, "Download wfbz_disasters_2000-2025.geojson from Harvard Dataverse (https://doi.org/10.7910/DVN/DWILBW) and put it in data/raw/wfbz.")  # CHANGED
 
 # ---------------------------------------------------------------
 # #Creating co-exposures  (Rmd lines 4059-4991)
@@ -603,8 +605,11 @@ if (!file.exists(wfbz_path)) {
   names(wfbz) <- tolower(names(wfbz))
   wfbz <- fix_geom(wfbz)
 
-  ign_col <- grep("ignition|start|discovery|alarm", names(wfbz), value = TRUE)[1]
-  con_col <- grep("contain|control|end|out", names(wfbz), value = TRUE)[1]
+  # CHANGED: name the date columns explicitly. The Rmd guessed them with regular
+  # expressions, which picked these same two columns from the 2000-2025 release.
+  ign_col <- "wildfire_ignition_date"     # earliest recorded ignition date
+  con_col <- "wildfire_containment_date"  # earliest recorded containment date
+  if (!all(c(ign_col, con_col) %in% names(wfbz))) ign_col <- NA_character_  # CHANGED: falls through to the existing check below
 
   if (is.na(ign_col) || is.na(con_col)) {
     stop(
