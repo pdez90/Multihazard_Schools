@@ -80,7 +80,7 @@ Every reference below was checked against its DOI record or landing page on 2026
 - Colorado Department of Education, Statewide Facility Assessment school results (export received by email, April 2026).
 - Maryland school facilities list. https://www.devmdschoolconstruction.org/web/facilities/list
 - Florida Department of Education, Florida Inventory of School Houses (FISH). https://www.fldoe.org/finance/edual-facilities/fl-inventory-of-school-houses-fish.stml
-- `data/raw/README.md` describes the District Cost Database, whose source still needs to be confirmed and cited.
+- School Finance Indicators Database, District Cost Database, 2026 v6 release. Albert Shanker Institute and Rutgers Graduate School of Education. https://schoolfinancedata.org/download-data/. The rebuild uses the 2026 v6 release, while the submitted manuscript used the 2025 release, so the funding gap figures may shift slightly.
 
 ## Website
 

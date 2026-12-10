@@ -6,7 +6,8 @@
 # CHANGES vs the Rmd:
 #   - The script sources R/00_config.R, and config variables replace the
 #     hardcoded absolute paths (4 lines, each marked "# CHANGED").
-#   - DistrictCostDatabase_2025.xlsx is read from data/raw.
+#   - It reads the 2026 v6 District Cost Database from data/raw/dcd and downloads it if
+#     missing. The submitted manuscript used the 2025 release.
 # ============================================================
 
 source(here::here("R", "00_config.R"))
@@ -2374,8 +2375,15 @@ gc()
 # ------------------------------------------------------------
 # 3) READ AND CLEAN DISTRICT COST DATABASE 2025
 # ------------------------------------------------------------
+# CHANGED: download the 2026 v6 District Cost Database and its codebook if they are missing.
+# The 2026 file keeps the columns this code uses (leaid, year, enroll, ppcstot, predcost,
+# fundinggap) and covers 2009-2023.
+dir.create(DCD_DIR, recursive = TRUE, showWarnings = FALSE)
+if (!file.exists(dcd_xlsx)) download.file(DCD_URL, dcd_xlsx, mode = "wb")
+if (!file.exists(DCD_CODEBOOK)) download.file(DCD_CODEBOOK_URL, DCD_CODEBOOK, mode = "wb")
+
 if (!file.exists(dcd_xlsx)) {
-  stop("Could not find DistrictCostDatabase_2025.xlsx at: ", dcd_xlsx)
+  stop("Could not find the District Cost Database at: ", dcd_xlsx)  # CHANGED: file name
 }
 
 sheet_names <- excel_sheets(dcd_xlsx)
