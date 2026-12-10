@@ -77,9 +77,12 @@ URBAN_TMP_DIR <- file.path(RAW_DIR, "tmp_urban_areas_2020")
 DCD_XLSX <- file.path(RAW_DIR, "DistrictCostDatabase_2025.xlsx")
 
 # ---------------- Stage 13: state facility case studies ----------------
-CO_FACILITIES_XLSX <- file.path(RAW_DIR, "state_facilities", "Colorado_School_Results.xlsx")
-MD_FACILITIES_CSV  <- file.path(RAW_DIR, "state_facilities", "Facilities_20260426081418.csv")
-FL_FACILITIES_CSV  <- file.path(RAW_DIR, "state_facilities", "0074728-ageoffacilities.csv")
+# Colorado: CDE Statewide Facility Assessment export, obtained by email from CDE Capital Construction
+CO_FACILITIES_XLSX <- file.path(RAW_DIR, "state_facilities", "colorado", "260212-Statewide_School_Results.xlsx")
+# Maryland: school facilities list from devmdschoolconstruction.org, exported 2026-12-10
+MD_FACILITIES_CSV  <- file.path(RAW_DIR, "state_facilities", "maryland", "Facilities_20261210120138.csv")
+# Florida: Florida Inventory of School Houses (FISH), May 2026 snapshot (sheet AgePermanentNSF)
+FL_FACILITIES_CSV  <- file.path(RAW_DIR, "state_facilities", "florida", "0074728-ageoffacilities.xls")
 
 # ---------------- helpers ----------------
 require_input <- function(path, how_to_get) {
