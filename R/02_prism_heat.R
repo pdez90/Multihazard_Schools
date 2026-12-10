@@ -4,14 +4,15 @@
 #
 # Lifted from SchoolDistricts.Rmd "#2010-2023 PRISM" chunk (lines 332-789).
 # CHANGES vs the Rmd (2026-12-10 rebuild):
-#  - vars_daily = "tmax" only; daily-normals download/extraction and all *_normal / *_anom
-#    columns removed (downstream only uses tmax_daily). Output file names and tmax_daily kept.
-#  - test_months can be set from the command line: Rscript R/02_prism_heat.R 2010-07
-#    and, when set, only the years containing those months are looped over.
-#  - n_workers capped at availableCores()-2 (and at 12, one per month).
-#  - download.file errors (throttling, 404) are caught per-date by the existing tryCatch and
-#    logged in diagnostics/failed_dates_YYYY-MM.csv.
-#  - paths come from R/00_config.R (marked "# CHANGED").
+#  - vars_daily is "tmax" only. The daily-normals download and extraction and all *_normal
+#    and *_anom columns are gone because downstream code uses only tmax_daily. Output file
+#    names and the tmax_daily column name are unchanged.
+#  - You can set test_months from the command line (Rscript R/02_prism_heat.R 2010-07),
+#    and the year loop then covers only the years that contain those months.
+#  - n_workers is capped at availableCores() - 2 and at 12, one worker per month.
+#  - The existing per-date tryCatch catches download errors such as throttling or a 404
+#    and logs them in diagnostics/failed_dates_YYYY-MM.csv.
+#  - Paths come from R/00_config.R (lines marked "# CHANGED").
 # ============================================================
 
 source(here::here("R", "00_config.R"))

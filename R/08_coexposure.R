@@ -2,10 +2,10 @@
 # 08_coexposure.R
 # Daily heat, smoke, ozone, TC, wildfire burn -> district-day co-exposure and district-year dataset
 #
-# Lifted from SchoolDistricts.Rmd ("#Creating co-exposures" lines 4059-4991; "#Evalauting spatial context (states + territories)" lines 4994-5258; "#Creating district-year dataset" lines 5261-5937).
+# Lifted from SchoolDistricts.Rmd ("#Creating co-exposures" lines 4059-4991, "#Evalauting spatial context (states + territories)" lines 4994-5258, "#Creating district-year dataset" lines 5261-5937).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (4 lines, each marked "# CHANGED").
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (4 lines, each marked "# CHANGED").
 #   - the wildfire burn zone file is now required: the Rmd silently set burn exposure to zero when it was missing.
 # ============================================================
 

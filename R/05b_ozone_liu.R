@@ -3,7 +3,7 @@
 # SENSITIVITY ozone: Liu, Chu, Deziel & Chen (2026) ES&T, "Four-Decade (1980-2023)
 # Surface Ozone Concentrations across the Contiguous United States".
 # Daily MDA8 O3, 0.01 deg CONUS, ppb. Yale Dataverse doi:10.60600/YU/M1WT9R
-# (files CONUS_O3_MDA8_p01_daily_YYYYMM.nc, ~0.8 GB each; 2013-2022 is ~96 GB).
+# Each monthly file (CONUS_O3_MDA8_p01_daily_YYYYMM.nc) is about 0.8 GB, so 2013-2022 is about 96 GB.
 #
 # NEW script (not in the Rmd). Mirrors 05a_ozone_wang.R so the two can be swapped:
 #   - same district geometries (district_saipe_panel_final, EPSG:4326, one row per year x join_id)
@@ -11,8 +11,8 @@
 #   - annual summary adds n_days_ozone_ge70ppb (sensitivity cutoff from config)
 # Reads one day at a time from each monthly NetCDF to keep memory small.
 #
-# UNTESTED until the first file is downloaded: variable and dimension names are
-# detected at run time and printed; check the first log lines on the first run.
+# This script is untested until the first file is downloaded. It detects the variable
+# and dimension names at run time and prints them, so check the first log lines on the first run.
 # ============================================================
 
 source(here::here("R", "00_config.R"))

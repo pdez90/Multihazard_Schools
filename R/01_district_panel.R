@@ -4,8 +4,8 @@
 #
 # Lifted from SchoolDistricts.Rmd ("#Function to read in education data .. #Create final matched panel" lines 12-327).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (2 lines, each marked "# CHANGED").
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (2 lines, each marked "# CHANGED").
 #   - NCES zips are cached in data/raw/nces_districts_raw (was ./nces_districts_raw relative to the working dir).
 #   - the final count(year) is wrapped in print() so it shows under Rscript.
 # ============================================================

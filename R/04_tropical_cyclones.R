@@ -4,8 +4,8 @@
 #
 # Lifted from SchoolDistricts.Rmd ("#Tropical cyclone" lines 1148-2209).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (4 lines, each marked "# CHANGED").
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (4 lines, each marked "# CHANGED").
 #   - IBTrACS CSVs are downloaded to data/raw/ibtracs instead of the derived tc_stormr_district folder.
 # ============================================================
 
