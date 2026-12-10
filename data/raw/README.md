@@ -24,8 +24,8 @@ If one of these files is missing, the script that needs it stops and says where 
 
 | File | Used by | Where to get it |
 |---|---|---|
-| `10km_grid_wgs84/10km_grid_wgs84.shp` | `03_smoke.R` | Childs et al. 2022, daily 10 km smoke PM2.5 (github.com/echolab-stanford/daily-10km-smokePM). If you keep it elsewhere, symlink the folder here. |
-| `smoke/smokePM2pt5_predictions_daily_10km_20060101-20231231.rds` | `03_smoke.R` | Same source. If you keep it elsewhere, symlink it here or set `SMOKE_PRED_RDS`. |
+| `10km_grid_wgs84/10km_grid_wgs84.shp` | `03_smoke.R` | The 10 km grid for the Childs et al. (2022) smoke predictions, downloaded from the Stanford ECHO Lab at https://www.stanfordecholab.com/wildfire_smoke. If you keep it elsewhere, symlink the folder here. |
+| `smoke/smokePM2pt5_predictions_daily_10km_20060101-20231231.rds` | `03_smoke.R` | Daily smoke PM2.5 predictions on the 10 km grid, 2006-2023, from the same page. Childs, M. L. et al. (2022), *Environmental Science & Technology* 56, 13607-13621, https://doi.org/10.1021/acs.est.2c02934. If you keep the file elsewhere, symlink it here or set `SMOKE_PRED_RDS`. |
 | `wfbz_disasters_2000-2025.geojson` | `08_coexposure.R` | Wildfire burn zone disasters 2000-2025. **Source to confirm.** |
 | `DistrictCostDatabase_2025.xlsx` | `10_merge_analytic_panel.R` | District Cost Database (2025 release). **Source to confirm.** |
 | `state_facilities/Colorado_School_Results.xlsx` | `13_state_case_studies.R` | Colorado statewide school facility assessment. **Source to confirm.** |
