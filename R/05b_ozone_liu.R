@@ -37,36 +37,30 @@ out_diag_csv     <- file.path(DERIVED_DIR, "district_ozone_liu_daily_diagnostics
 done_dir         <- file.path(DERIVED_DIR, "ozone_liu_monthly_done")   # resume markers
 dir.create(done_dir, recursive = TRUE, showWarnings = FALSE)
 
-# ---------------------------------------------------------------
-# 1) DOWNLOAD monthly daily files from Yale Dataverse (skips existing)
-# ---------------------------------------------------------------
-list_liu_files <- function() {
-  url <- sprintf("%s/api/datasets/:persistentId/?persistentId=%s", OZONE_LIU_DATAVERSE, OZONE_LIU_DOI)
-  js <- jsonlite::fromJSON(url, simplifyVector = FALSE)
-  files <- js$data$latestVersion$files
-  data.table(
-    id = vapply(files, function(f) f$dataFile$id, numeric(1)),
-    filename = vapply(files, function(f) f$dataFile$filename, character(1)),
-    size = vapply(files, function(f) as.numeric(f$dataFile$filesize), numeric(1))
-  )
+# Test mode: OZONE_TEST_MONTH=201301 (and optionally OZONE_TEST_DAYS=3) processes only that
+# month, writes to data/derived/ozone_test and leaves the real outputs alone.
+test_month <- Sys.getenv("OZONE_TEST_MONTH")
+test_days  <- suppressWarnings(as.integer(Sys.getenv("OZONE_TEST_DAYS")))
+if (nzchar(test_month)) {
+  test_dir <- file.path(DERIVED_DIR, "ozone_test")
+  dir.create(test_dir, recursive = TRUE, showWarnings = FALSE)
+  for (nm in c("out_daily_csv", "out_annual_csv", "out_annual_rdata", "out_diag_csv")) {
+    assign(nm, file.path(test_dir, basename(get(nm))))
+  }
+  unlink(c(out_daily_csv, out_diag_csv))
+  done_dir <- file.path(test_dir, "done")
+  unlink(done_dir, recursive = TRUE)
+  dir.create(done_dir, recursive = TRUE, showWarnings = FALSE)
 }
 
-liu_index <- list_liu_files()
-liu_index <- liu_index[grepl("^CONUS_O3_MDA8_p01_daily_[0-9]{6}\\.nc$", filename)]
-liu_index[, ym := sub(".*_([0-9]{6})\\.nc$", "\\1", filename)]
-liu_index[, year := as.integer(substr(ym, 1, 4))]
-liu_index <- liu_index[year %in% years_to_run][order(ym)]
-cat("Liu monthly files to use:", nrow(liu_index), " (", round(sum(liu_index$size) / 1e9, 1), "GB )\n")
-
-download_liu_file <- function(id, filename, size) {
-  dest <- file.path(OZONE_LIU_DIR, filename)
-  if (file.exists(dest) && file.info(dest)$size == size) return(dest)
-  url <- sprintf("%s/api/access/datafile/%s", OZONE_LIU_DATAVERSE, format(id, scientific = FALSE))
-  old_to <- options(timeout = 7200); on.exit(options(old_to))
-  download.file(url, dest, mode = "wb", method = "libcurl", quiet = TRUE)
-  if (file.info(dest)$size != size) stop("Size mismatch after download: ", filename)
-  dest
-}
+# ---------------------------------------------------------------
+# 1) DOWNLOAD monthly daily files from Yale Dataverse with R/download_ozone.R,
+#    which skips complete files. SKIP_OZONE_DOWNLOAD=1 uses only files on disk.
+# ---------------------------------------------------------------
+source(here::here("R", "download_ozone.R"))
+liu_index <- data.table::as.data.table(liu_file_index())
+if (nzchar(test_month)) liu_index <- liu_index[ym == test_month]
+cat("Liu monthly files to use:", nrow(liu_index), "(", round(sum(liu_index$size) / 1e9, 1), "GB )\n")
 
 # ---------------------------------------------------------------
 # 2) DISTRICTS (same construction as 05a)
@@ -139,12 +133,14 @@ for (i in seq_len(nrow(liu_index))) {
   if (file.exists(marker)) next
 
   message("Liu ozone ", fi$ym, " (", i, "/", nrow(liu_index), ")")
-  f <- download_liu_file(fi$id, fi$filename, fi$size)
+  f <- if (identical(Sys.getenv("SKIP_OZONE_DOWNLOAD"), "1")) file.path(OZONE_LIU_DIR, fi$filename) else download_liu_month(fi)
+  if (!file.exists(f)) next
 
   nc <- ncdf4::nc_open(f)
   lay <- nc_layout(nc)
   lon <- ncdf4::ncvar_get(nc, lay$lon); lat <- ncdf4::ncvar_get(nc, lay$lat)
   n_t <- nc$dim[[lay$time]]$len
+  if (!is.na(test_days)) n_t <- min(n_t, test_days)
   if (i == 1 || !exists("printed_layout")) {
     cat("Variable:", lay$var, "| dims:", paste(lay$vdims, collapse = ","), "| units:", lay$units, "\n")
     printed_layout <- TRUE
@@ -156,8 +152,10 @@ for (i in seq_len(nrow(liu_index))) {
   month_rows <- vector("list", n_t)
   for (k in seq_len(n_t)) {
     d <- month_start + (k - 1)
+    t_day <- Sys.time()
     r <- read_day(nc, lay, lon, lat, k)
     vals <- exactextractr::exact_extract(r, d_y, "mean", progress = FALSE)
+    message("  ", d, " extracted in ", round(as.numeric(difftime(Sys.time(), t_day, units = "secs")), 1), " s")
     vals[!is.finite(vals)] <- NA_real_
     month_rows[[k]] <- data.table(
       district_uid = d_y$district_uid, year = fi$year, date = d,

@@ -9,27 +9,21 @@
 #   - adds a Zenodo download step for 2013-2022 (set SKIP_OZONE_DOWNLOAD=1 to skip).
 #   - ozone_dir now points to data/raw/ozone_wang.
 #   - units stay in ug/m3, and 08_coexposure.R applies the 140 ug/m3 exceedance cutoff.
+#   - The raster is no longer flipped east to west. The Rmd's flip mirrored the ozone
+#     field, so values over each district came from the opposite side of the globe.
 # ============================================================
 
 source(here::here("R", "00_config.R"))
 
 # ---------------------------------------------------------------
-# DOWNLOAD (added): Wang et al. 2025, Zenodo record 16683952, one ~2 GB zip per year.
-# Skips a year whose ozone-YYYYMMDD.nc files are already unpacked.
+# DOWNLOAD (added): R/download_ozone.R fetches each yearly zip from Zenodo,
+# checks its MD5 and unpacks it. Complete years are skipped.
+# Set SKIP_OZONE_DOWNLOAD=1 to use only the files already on disk.
 # ---------------------------------------------------------------
-download_wang_ozone_year <- function(yr, dest = OZONE_WANG_DIR) {
-  dir.create(dest, recursive = TRUE, showWarnings = FALSE)
-  have <- list.files(dest, pattern = paste0("^ozone-", yr, "[0-9]{4}\\.nc$"), recursive = TRUE)
-  if (length(have) >= 365) return(invisible(TRUE))
-  zip_path <- file.path(dest, paste0(yr, ".zip"))
-  url <- sprintf("https://zenodo.org/records/%s/files/%s.zip?download=1", OZONE_WANG_ZENODO_RECORD, yr)
-  old_to <- options(timeout = 7200); on.exit(options(old_to))
-  if (!file.exists(zip_path)) download.file(url, zip_path, mode = "wb", method = "libcurl")
-  unzip(zip_path, exdir = file.path(dest, yr))
-  invisible(TRUE)
-}
+source(here::here("R", "download_ozone.R"))
 if (!identical(Sys.getenv("SKIP_OZONE_DOWNLOAD"), "1")) {
-  for (yr in OZONE_YEARS) download_wang_ozone_year(yr)
+  wang_idx <- wang_file_index()
+  for (k in seq_len(nrow(wang_idx))) download_wang_year(wang_idx[k, ])
 }
 
 # ---------------------------------------------------------------
@@ -74,6 +68,18 @@ out_bad_files_csv  <- file.path(base_dir, "district_ozone_bad_files.csv")
 out_file_index_csv <- file.path(base_dir, "district_ozone_file_index.csv")
 out_diag_csv       <- file.path(base_dir, "district_ozone_daily_mean_diagnostics.csv")
 out_summary_csv    <- file.path(base_dir, "district_year_ozone_summary_stats.csv")
+
+# CHANGED: test mode. OZONE_TEST_DAYS=3 processes only the first 3 daily files and
+# writes to data/derived/ozone_test, leaving the real outputs alone.
+test_days <- suppressWarnings(as.integer(Sys.getenv("OZONE_TEST_DAYS")))
+if (!is.na(test_days)) {
+  test_dir <- file.path(DERIVED_DIR, "ozone_test")
+  dir.create(test_dir, recursive = TRUE, showWarnings = FALSE)
+  for (nm in c("out_daily_csv", "out_daily_rdata", "out_annual_csv", "out_annual_rdata",
+               "out_bad_files_csv", "out_file_index_csv", "out_diag_csv", "out_summary_csv")) {
+    assign(nm, file.path(test_dir, basename(get(nm))))
+  }
+}
 
 scratch_dir <- file.path(base_dir, "_terra_tmp_ozone")
 dir.create(scratch_dir, recursive = TRUE, showWarnings = FALSE)
@@ -214,7 +220,12 @@ read_ozone_raster_explicit <- function(nc_path, varname) {
     crs = "EPSG:4326"
   )
 
-  r <- terra::flip(r, direction = "horizontal")
+  # CHANGED (2026-12-10): no horizontal flip. The Wang NetCDF stores latitude from
+  # 90 to -90 and longitude from -180 to 180 in a [lat, lon] array, which already
+  # matches terra's layout. On 2013-01-01 the unflipped raster correlates 0.83 with
+  # Liu et al. at 3,000 random CONUS points, while the flipped raster correlates -0.50
+  # because the flip mirrors the globe east to west.
+  # r <- terra::flip(r, direction = "horizontal")
   names(r) <- "ozone"
 
   r
@@ -281,6 +292,7 @@ if (nrow(file_index) == 0) {
 
 fwrite(file_index, out_file_index_csv)
 
+if (!is.na(test_days)) file_index <- file_index[seq_len(min(test_days, .N))]  # CHANGED: test mode
 ozone_files <- file_index$file
 ozone_dates <- file_index$date
 
@@ -292,7 +304,7 @@ first_readable <- find_first_readable_file(ozone_files)
 ozone_var <- pick_ozone_varname(first_readable)
 
 cat("Using ozone variable:", ozone_var, "\n")
-cat("Raster orientation: no_transpose_flip_horizontal\n")
+cat("Raster orientation: no transpose, no flip\n")  # CHANGED
 cat("Units: original NetCDF units retained; no ppb conversion applied.\n")
 
 bad_files <- list()
