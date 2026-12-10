@@ -1,0 +1,5 @@
+---
+title: "Results"
+---
+
+Placeholder. Main figures and tables from `data/derived` will be embedded here.
