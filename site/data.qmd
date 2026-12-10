@@ -1,0 +1,5 @@
+---
+title: "Data"
+---
+
+Placeholder. Data sources, coverage and how to obtain the inputs (see `data/raw/README.md`).

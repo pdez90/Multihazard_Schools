@@ -1,0 +1,37 @@
+# data and outputs are rebuilt by run_all.R
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/README.md
+output/
+logs/
+nces_districts_raw/
+*.RData
+*.rds
+*.fst
+*.csv
+*.gpkg
+*.zip
+*.nc
+*.tif
+
+# R / RStudio
+.Rhistory
+.RData
+.Rproj.user/
+.Renviron
+
+# renv
+renv/library/
+renv/local/
+renv/cellar/
+renv/lock/
+renv/python/
+renv/sandbox/
+renv/staging/
+
+# Quarto
+site/.quarto/
+site/_freeze/
+
+.DS_Store

@@ -1,0 +1,5 @@
+---
+title: "Methods"
+---
+
+Placeholder. Hazard definitions (heat, smoke, ozone, tropical cyclones, wildfire burn zones), district linkage, and the analysis pipeline.
