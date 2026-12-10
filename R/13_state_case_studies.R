@@ -2,10 +2,10 @@
 # 13_state_case_studies.R
 # State facility case studies: Colorado, Maryland, Florida
 #
-# Lifted from SchoolDistricts.Rmd ("#Colorado" lines 15008-15851; "#Maryland" lines 15854-16843; "#Florida" lines 16847-17788).
+# Lifted from SchoolDistricts.Rmd ("#Colorado" lines 15008-15851, "#Maryland" lines 15854-16843, "#Florida" lines 16847-17788).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (6 lines, each marked "# CHANGED").
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (6 lines, each marked "# CHANGED").
 #   - state facility files are read from data/raw/state_facilities.
 # ============================================================
 

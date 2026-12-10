@@ -4,8 +4,8 @@
 #
 # Lifted from SchoolDistricts.Rmd ("#Join with Marissa Childs fire data" lines 793-1145).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (7 lines, each marked "# CHANGED").
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (7 lines, each marked "# CHANGED").
 #   - stops early with a clear message if the 10 km grid or the prediction .rds is missing.
 # ============================================================
 

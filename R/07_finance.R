@@ -4,8 +4,8 @@
 #
 # Lifted from SchoolDistricts.Rmd ("#Revenue" lines 3321-4056).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (18 lines, each marked "# CHANGED").
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (18 lines, each marked "# CHANGED").
 # ============================================================
 
 source(here::here("R", "00_config.R"))

@@ -8,7 +8,7 @@
 # can be stopped and resumed. PRISM (step 02) also resumes month by month.
 # Force a step by deleting its output, or with FORCE_STEPS="03,08" in the env.
 # Each script runs in a fresh R process (Rscript) so steps cannot leak objects
-# into each other; logs go to logs/<script>.log.
+# into each other, and each writes its log to logs/<script>.log.
 # ============================================================
 
 source(here::here("R", "00_config.R"))

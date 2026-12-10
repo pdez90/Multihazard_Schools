@@ -2,11 +2,11 @@
 # 11_descriptives_figures.R
 # Ozone QA, contextual maps, descriptive tables, Casey tables 1-2 and figures 1-4, methods area numbers
 #
-# Lifted from SchoolDistricts.Rmd ("#Ozone check (QA)" lines 9627-10538; "#Maps contextual" lines 10542-11001; "#Descriptive Statistics" lines 11004-12409; "#Casey Table 1,2, Figures 1-4" lines 12412-13908; "#Calculate area" lines 18904-19261).
+# Lifted from SchoolDistricts.Rmd ("#Ozone check (QA)" lines 9627-10538, "#Maps contextual" lines 10542-11001, "#Descriptive Statistics" lines 11004-12409, "#Casey Table 1,2, Figures 1-4" lines 12412-13908, "#Calculate area" lines 18904-19261).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (5 lines, each marked "# CHANGED").
-#   - NOTE (Priyanka, 2026-12-10): the ozone QA section mislabels units; the Wang data are ug/m3. Fix before use.
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (5 lines, each marked "# CHANGED").
+#   - NOTE (Priyanka, 2026-12-10): the ozone QA section mislabels the units. The Wang data are in ug/m3, so fix this section before using it.
 # ============================================================
 
 source(here::here("R", "00_config.R"))

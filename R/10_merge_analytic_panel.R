@@ -2,10 +2,10 @@
 # 10_merge_analytic_panel.R
 # Merge hazards with race, finance, CCD directory and District Cost Database
 #
-# Lifted from SchoolDistricts.Rmd ("#joining with race/revenue" lines 6886-8104; "#joining with district information" lines 8107-8915; "#Join with finance gap data" lines 8918-9623).
+# Lifted from SchoolDistricts.Rmd ("#joining with race/revenue" lines 6886-8104, "#joining with district information" lines 8107-8915, "#Join with finance gap data" lines 8918-9623).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (4 lines, each marked "# CHANGED").
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (4 lines, each marked "# CHANGED").
 #   - DistrictCostDatabase_2025.xlsx is read from data/raw.
 # ============================================================
 

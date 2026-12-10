@@ -4,11 +4,11 @@
 #
 # Lifted from SchoolDistricts.Rmd ("#Ozone" lines 2212-2759).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (2 lines, each marked "# CHANGED").
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (2 lines, each marked "# CHANGED").
 #   - adds a Zenodo download step for 2013-2022 (set SKIP_OZONE_DOWNLOAD=1 to skip).
 #   - ozone_dir now points to data/raw/ozone_wang.
-#   - units stay ug/m3; the 140 ug/m3 exceedance cutoff is applied in 08_coexposure.R.
+#   - units stay in ug/m3, and 08_coexposure.R applies the 140 ug/m3 exceedance cutoff.
 # ============================================================
 
 source(here::here("R", "00_config.R"))

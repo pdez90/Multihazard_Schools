@@ -4,8 +4,8 @@
 #
 # Lifted from SchoolDistricts.Rmd ("#Join with urban/rural, create pop density" lines 5940-6883).
 # CHANGES vs the Rmd:
-#   - sources R/00_config.R; hardcoded absolute paths replaced by config
-#     variables (2 lines, each marked "# CHANGED").
+#   - The script sources R/00_config.R, and config variables replace the
+#     hardcoded absolute paths (2 lines, each marked "# CHANGED").
 #   - the Census urban-area download folder is data/raw/tmp_urban_areas_2020.
 # ============================================================
 
