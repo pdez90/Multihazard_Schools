@@ -64,7 +64,9 @@ OZONE_LIU_THRESHOLD_PPB <- 70
 OZONE_YEARS <- 2013:2022
 
 # ---------------- Stage 08: co-exposure ----------------
-WFBZ_GEOJSON <- file.path(RAW_DIR, "wfbz_disasters_2000-2025.geojson")
+# Wilner et al. 2025 Sci Data, Harvard Dataverse doi:10.7910/DVN/DWILBW
+WFBZ_DIR     <- file.path(RAW_DIR, "wfbz")
+WFBZ_GEOJSON <- file.path(WFBZ_DIR, "wfbz_disasters_2000-2025.geojson")
 COEXP_DIR <- file.path(DERIVED_DIR, "coexposure_outputs")
 FINAL_DIR <- file.path(COEXP_DIR, "final_analytic_panel")
 

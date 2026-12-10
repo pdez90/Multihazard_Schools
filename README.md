@@ -76,7 +76,8 @@ Every reference below was checked against its DOI record or landing page on 2026
 - National Center for Education Statistics, Education Demographic and Geographic Estimates (EDGE). Composite school district boundaries, 2010-2023. https://nces.ed.gov/programs/edge/Geographic/DistrictBoundaries
 - US Census Bureau Small Area Income and Poverty Estimates (SAIPE) and the Common Core of Data enrollment, directory and finance files, all accessed through the Urban Institute Education Data Portal and its `educationdata` R package. https://educationdata.urban.org
 - US Census Bureau. 2020 cartographic boundary file of urban areas (cb_2020_us_ua20_500k). https://www2.census.gov/geo/tiger/GENZ2020/shp/
-- `data/raw/README.md` describes the wildfire burn zone disasters file, the District Cost Database and the Colorado, Maryland and Florida school facility files. Their sources still need to be confirmed and cited.
+- Wilner, L., Piepmeier, L., Gordon, M., Steiger, B., Northrop, A., McBrien, H., Shea, B., Meltzer, G., Bedi, N., Blake, E., Benmarhnia, T., Braun, D. & Casey, J. (2025). Two and a half decades of United States wildfire burn zone disaster data, 2000-2025. *Scientific Data* 12, 1948. https://doi.org/10.1038/s41597-025-06226-8. Data on Harvard Dataverse at https://doi.org/10.7910/DVN/DWILBW.
+- `data/raw/README.md` describes the District Cost Database and the Colorado, Maryland and Florida school facility files. Their sources still need to be confirmed and cited.
 
 ## Website
 

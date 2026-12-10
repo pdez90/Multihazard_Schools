@@ -26,7 +26,7 @@ If one of these files is missing, the script that needs it stops and says where 
 |---|---|---|
 | `10km_grid_wgs84/10km_grid_wgs84.shp` | `03_smoke.R` | The 10 km grid for the Childs et al. (2022) smoke predictions, downloaded from the Stanford ECHO Lab at https://www.stanfordecholab.com/wildfire_smoke. If you keep it elsewhere, symlink the folder here. |
 | `smoke/smokePM2pt5_predictions_daily_10km_20060101-20231231.rds` | `03_smoke.R` | Daily smoke PM2.5 predictions on the 10 km grid, 2006-2023, from the same page. Childs, M. L. et al. (2022), *Environmental Science & Technology* 56, 13607-13621, https://doi.org/10.1021/acs.est.2c02934. If you keep the file elsewhere, symlink it here or set `SMOKE_PRED_RDS`. |
-| `wfbz_disasters_2000-2025.geojson` | `08_coexposure.R` | Wildfire burn zone disasters 2000-2025. **Source to confirm.** |
+| `wfbz/wfbz_disasters_2000-2025.geojson` | `08_coexposure.R` | US wildfire burn zone disasters, 2000-2025, from Harvard Dataverse at https://doi.org/10.7910/DVN/DWILBW. The folder also holds the data dictionary and the paper, Wilner, L. et al. (2025), *Scientific Data* 12, 1948, https://doi.org/10.1038/s41597-025-06226-8. The script uses `wildfire_ignition_date` as the start of each fire and `wildfire_containment_date` as its end. |
 | `DistrictCostDatabase_2025.xlsx` | `10_merge_analytic_panel.R` | District Cost Database (2025 release). **Source to confirm.** |
 | `state_facilities/Colorado_School_Results.xlsx` | `13_state_case_studies.R` | Colorado statewide school facility assessment. **Source to confirm.** |
 | `state_facilities/Facilities_20260426081418.csv` | `13_state_case_studies.R` | Maryland school facilities inventory export (2026-04-26). **Source to confirm.** |
