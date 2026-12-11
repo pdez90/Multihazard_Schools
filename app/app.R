@@ -60,7 +60,7 @@ race_from_term <- function(term) {
   out
 }
 
-sig_label <- function(q) fifelse(!is.na(q) & q < 0.05, "Significant after BH correction (q < 0.05)", "Not significant after correction")
+sig_label <- function(q) fifelse(!is.na(q) & q < 0.05, "Holds after correcting for multiple tests", "Does not hold after correction")
 
 theme_site <- bs_theme(
   version = 5, bootswatch = "flatly", primary = "#1f5f8b",
@@ -68,6 +68,8 @@ theme_site <- bs_theme(
 )
 
 note <- function(...) div(class = "text-muted small mb-2", ...)
+summary_box <- function(...) div(class = "px-3 py-2 mb-2 border rounded bg-light", style = "font-size: 1.02rem; line-height: 1.45;", p(class = "mb-0", ...))
+bh_note <- note("Because we run many tests at once, we adjust each p-value with the Benjamini-Hochberg method. A result with an adjusted p-value below 0.05 holds up after that correction.")
 
 # ------------------------------------------------------------
 # UI
@@ -75,10 +77,11 @@ note <- function(...) div(class = "text-muted small mb-2", ...)
 ui <- page_navbar(
   title = "Climate hazards and US school districts",
   theme = theme_site,
-  fillable = TRUE,
+  fillable = "Hazard map",
 
   nav_panel(
     "Hazard map",
+    summary_box("Wildfire smoke now reaches almost every school district in the country. The average district saw 38 smoke days in 2013 and 114 in 2022, and the heaviest smoke fell across the Plains and the Midwest, from Kansas to Minnesota. Extreme heat runs highest in Nevada, Arizona and California, tropical storms stay close to the Gulf and Atlantic coasts, and ozone above the federal standard is rare outside California. Choose a hazard and a year, then click any district to follow its own record over time."),
     layout_sidebar(
       sidebar = sidebar(
         width = 330,
@@ -96,79 +99,89 @@ ui <- page_navbar(
 
   nav_panel(
     "Trends",
+    summary_box("Days when two or more hazards hit a district at once roughly tripled, from 2.1 per district in 2013 to 6.6 in 2022. Wildfire smoke and extreme heat drove that rise, while ozone days stayed rare and edged down. The hot summer of 2012 stands out as an early peak. These hazards also tend to arrive together, so districts saw about 2.7 times as many days with two or more hazards, and about 17 times as many with three or more, as they would if each hazard kept its own schedule."),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
         selectInput("tr_hazard", "Hazard", hazard_choices),
-        radioButtons("tr_metric", "Measure", c("Mean days per district" = "mean_days", "Share of districts with any day (%)" = "pct_any")),
-        note("Means cover all districts in the contiguous US with hazard data in each year.")
+        radioButtons("tr_metric", "Measure", c("Average days per district" = "mean_days", "Share of districts with at least one day (%)" = "pct_any")),
+        note("Averages cover every district in the contiguous US with hazard data in that year.")
       ),
       layout_columns(
         col_widths = c(6, 6, 6, 6),
-        card(card_header("National trend"), plotlyOutput("tr_nat")),
+        card(card_header("Across the country"), plotlyOutput("tr_nat")),
         card(card_header("By census region"), plotlyOutput("tr_reg")),
-        card(card_header("By NCES urbanicity"), plotlyOutput("tr_urb")),
-        card(card_header("Hazards occur together more than chance predicts"),
+        card(card_header("By type of place"), plotlyOutput("tr_urb"),
+             note("City, suburb, town and rural follow the National Center for Education Statistics locale codes.")),
+        card(card_header("Hazards tend to strike on the same days"),
              plotlyOutput("tr_obsexp", height = "380px"),
-             note("Each bar shows how many times more often a combination occurred than it would if the hazards struck independently, 2013-2022. Pairs that occur on fewer than 0.01 days a year are left out."))
+             note("Each bar compares how often a combination happened from 2013 to 2022 with how often it would happen if each hazard arrived independently. A value of 3 means three times as often as chance would predict. Combinations that occur on fewer than 0.01 days a year are left out."))
       ),
-      card(card_header("Annual change from district fixed-effects models, 2013-2022"), DTOutput("tr_fe"))
+      card(card_header("How much each hazard changed per year, 2013 to 2022"),
+           note("Each value is the average yearly change in a district's hazard days. The model compares each district with itself over time, so differences between places do not drive the result."),
+           DTOutput("tr_fe"))
     )
   ),
 
   nav_panel(
     "Disparities",
+    summary_box("Districts that serve more Hispanic students face more extreme heat, more ozone and more days with several hazards at once, and their heat and multi-hazard gaps grew between 2013 and 2022. Districts that serve more Black students see more smoke, tropical storm and wildfire burn days, and their smoke gap widened fastest of all. Most of these gaps reflect where districts sit on the map. When we compare districts within the same county, the Hispanic heat gap shrinks from 3.4 to 0.7 days a year, and child poverty explains almost none of it."),
     layout_sidebar(
+      fillable = FALSE,
       sidebar = sidebar(
         width = 320,
         selectInput("dp_hazard", "Hazard", model_hazard_choices),
-        selectInput("dp_model", "Model", c(
-          "State-year fixed effects" = "state_year_fe",
-          "+ log population density (main)" = "main",
-          "District fixed effects" = "district_fe",
-          "County fixed effects" = "county",
-          "+ child poverty share" = "poverty",
-          "Unified districts only" = "unified",
-          "+ log district area" = "area"
+        selectInput("dp_model", "Comparison", c(
+          "Within the same state and year" = "state_year_fe",
+          "Same, also accounting for population density (main)" = "main",
+          "Each district compared with itself over time" = "district_fe",
+          "Within the same county" = "county",
+          "Main, also accounting for child poverty" = "poverty",
+          "Main, unified districts only" = "unified",
+          "Main, also accounting for district size" = "area"
         ), selected = "main"),
         card(
-          card_header("Reading a coefficient"),
-          p("Each coefficient compares a district whose students all belong to a group with one that has none of them, holding the model's fixed effects and controls constant. A value of 3 means about three more hazard days a year."),
-          p("County fixed effects compare districts within the same county. When a coefficient shrinks there, most of the gap reflects where districts are located rather than differences between neighbouring districts.")
+          card_header("How to read these results"),
+          p("Each estimate compares a district where all students belong to a group with one where none do, among districts in the same state and year. A value of 3 means about three more hazard days a year."),
+          p("Comparing districts within the same county shows how much of a gap remains between neighbouring districts. When the estimate shrinks there, most of the gap comes from where districts are located.")
         )
       ),
       layout_columns(
         col_widths = c(6, 6, 12),
-        card(card_header("Coefficient by group, with 95% confidence interval"), plotlyOutput("dp_coef")),
-        card(card_header("Change in the gap per year (race x year)"), plotlyOutput("dp_year"),
-             note("Positive values mean the gap grew between 2013 and 2022.")),
-        card(card_header("Where each disparity comes from: stratified models"), plotlyOutput("dp_strat", height = "360px"),
-             note("Each cell is the coefficient from a model run only in that region or urbanicity type. Labels show the estimate with its significance."))
+        card(card_header("Extra hazard days a year for districts serving each group"), plotlyOutput("dp_coef"),
+             note("Lines show 95% confidence intervals. An interval that crosses zero means we cannot rule out no difference.")),
+        card(card_header("How fast each gap changed"), plotlyOutput("dp_year"),
+             note("How fast the gap between districts with more and fewer students of each group grew or shrank each year from 2013 to 2022. Positive values mean the gap widened. Labels give the adjusted p-value for each estimate.")),
+        card(card_header("Where each gap is largest"), plotlyOutput("dp_strat", height = "360px"),
+             note("Each cell repeats the analysis within one region or one type of place. Red cells mean more exposure for districts serving that group, and blue cells mean less. Stars mark p-values below 0.05 (*), 0.01 (**) and 0.001 (***)."))
       )
     )
   ),
 
   nav_panel(
     "School finance",
+    summary_box("Districts exposed to more ozone, smoke and multi-hazard days raise less money locally and lean more on state aid. Each extra day with three or more hazards goes with about $300 less local revenue and $120 more state aid per pupil, yet these districts still spend less on buildings and borrow less. Districts in hot and hurricane-prone places tend to raise more from property taxes. The sharpest pattern ties heat, race and money together, because hotter districts that serve more Hispanic students have far less revenue and fall further below the spending that adequate outcomes require. These are associations between places, not proof that hazards cause these differences."),
     navset_card_tab(
       nav_panel(
         "Hazards and revenue",
         layout_sidebar(
           sidebar = sidebar(
             selectInput("fn_hazard", "Hazard", model_hazard_choices),
-            selectInput("fn_scope", "Sample", c("National" = "National", "Midwest", "Northeast", "South", "West",
-                                                "City", "Suburb", "Town", "Rural")),
-            note("Coefficients are dollars per pupil (or percentage points) per hazard day, from models with state and year fixed effects, log population density and urbanicity, 2013-2020. These are associations, not causal effects.")
+            selectInput("fn_scope", "Districts", c("All districts" = "National", "Midwest", "Northeast", "South", "West",
+                                                   "City", "Suburb", "Town", "Rural")),
+            note("Each estimate shows how revenue, spending or debt per pupil differs with one more hazard day a year, comparing districts in the same state and year with similar population density and type of place, 2013-2020."),
+            bh_note
           ),
           plotlyOutput("fn_coef", height = "420px"),
           DTOutput("fn_table")
         )
       ),
       nav_panel(
-        "Race interactions",
+        "Race and finance",
         layout_sidebar(
           sidebar = sidebar(selectInput("fr_hazard", "Hazard", model_hazard_choices),
-                            note("The interaction shows how the hazard's association with each finance outcome changes as a district's share of each group rises from 0 to 100%.")),
+                            note("Each value shows how the link between a hazard and a finance measure changes as a district's share of students from a group rises from none to all. A negative value means the hazard goes with less money in districts that serve more students from that group."),
+                            bh_note),
           DTOutput("fr_table")
         )
       ),
@@ -177,10 +190,11 @@ ui <- page_navbar(
         layout_sidebar(
           sidebar = sidebar(
             selectInput("fa_hazard", "Hazard", model_hazard_choices),
-            note("The District Cost Database funding gap is actual spending per pupil minus the estimated cost of reaching national-average test scores. Negative values mean a shortfall.")
+            note("The funding gap from the District Cost Database is actual spending per pupil minus the estimated cost of reaching national-average test scores. Negative values mean a shortfall."),
+            bh_note
           ),
           plotlyOutput("fa_coef", height = "320px"),
-          card(card_header("Race interactions with the funding gap"), DTOutput("fa_race"))
+          card(card_header("How race shapes the link between hazards and the funding gap"), DTOutput("fa_race"))
         )
       ),
       nav_panel(
@@ -191,8 +205,8 @@ ui <- page_navbar(
             selectInput("fx_var", "Finance measure", c(
               "Total revenue per pupil" = "rev_total_pp", "Local revenue per pupil" = "rev_local_pp",
               "Property tax revenue per pupil" = "rev_local_prop_tax_pp", "State revenue per pupil" = "rev_state_pp",
-              "Federal revenue per pupil" = "rev_fed_pp", "Funding gap per pupil (DCD)" = "dcd_fundinggap")),
-            note("Districts are grouped by their 2013-2022 average exposure. Lines show the median district in each group. Where many districts have no exposure, the groups are 'None' and thirds of the exposed districts.")
+              "Federal revenue per pupil" = "rev_fed_pp", "Funding gap per pupil" = "dcd_fundinggap")),
+            note("We group districts by their average exposure from 2013 to 2022, from the least exposed quarter (Q1) to the most exposed (Q4). Lines follow the typical district in each group. Where many districts have no exposure at all, the groups are 'None' and thirds of the exposed districts.")
           ),
           plotlyOutput("fx_plot", height = "460px")
         )
@@ -202,6 +216,7 @@ ui <- page_navbar(
 
   nav_panel(
     "State case studies",
+    summary_box("Facility records from Colorado, Maryland and Florida let us ask whether the most exposed districts also have the oldest or most neglected school buildings. In all three states the answer is mostly no, because hazard exposure does not reliably predict facility age, condition or HVAC repair needs once we account for running many tests. Colorado shows a modest link between smoke and less adequate facilities. HVAC repair needs run high almost everywhere, at about 70% of replacement cost in the typical Colorado district."),
     navset_card_tab(
       nav_panel("Colorado", uiOutput("co_ui")),
       nav_panel("Maryland", uiOutput("md_ui")),
@@ -324,19 +339,21 @@ server <- function(input, output, session) {
                           observed = c(o$obs_2plus[1], o$obs_3plus[1]), expected = c(o$exp_2plus[1], o$exp_3plus[1])),
                data.table(measure = pr$pair, observed = pr$observed_days, expected = pr$expected_days))
     d <- d[expected > 0 & observed > 0.01]
+    d[, measure := gsub("\\btc\\b", "tropical storm", measure)]
     d[, ratio := observed / expected]
     d <- d[order(ratio)]
     d[, measure := factor(measure, levels = measure)]
     plot_ly(d, y = ~measure, x = ~ratio, type = "bar", orientation = "h", marker = list(color = "#1f5f8b"),
             hovertext = ~sprintf("%s: %.1f times chance (%.2f observed vs %.2f expected days)", measure, ratio, observed, expected),
             hoverinfo = "text") |>
-      layout(xaxis = list(title = "Observed / expected if independent", type = "log"), yaxis = list(title = ""),
+      layout(xaxis = list(title = "Times as often as chance would predict", type = "log"), yaxis = list(title = ""),
              shapes = list(list(type = "line", x0 = 1, x1 = 1, y0 = -0.5, y1 = nrow(d) - 0.5, line = list(dash = "dash", color = "#888888"))),
              margin = list(l = 110, r = 40))
   })
   output$tr_fe <- renderDT({
     d <- trends$fe_trends[, .(Hazard = exposure, `Change per year (days)` = round(annual_change_days, 3),
-                              SE = round(std_error, 4), `p-value` = signif(p_value, 2), `District-years` = n_obs)]
+                              `Standard error` = round(std_error, 4), `p-value` = fifelse(p_value < 0.001, "< 0.001", sprintf("%.3f", p_value)),
+                              `District-years` = format(n_obs, big.mark = ","))]
     datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 20))
   })
 
@@ -361,7 +378,7 @@ server <- function(input, output, session) {
     d[, group := race_labels[race]]
     plot_ly(d, x = ~estimate, y = ~group, type = "scatter", mode = "markers",
             error_x = list(type = "data", array = 1.96 * d$se), marker = list(size = 10)) |>
-      layout(xaxis = list(title = "Additional days per year", zeroline = TRUE),
+      layout(xaxis = list(title = "Extra hazard days per year", zeroline = TRUE),
              yaxis = list(title = ""))
   })
   output$dp_year <- renderPlotly({
@@ -369,10 +386,18 @@ server <- function(input, output, session) {
     d <- disp$race[model_name == "race_by_year" & outcome == h & grepl("year", term) & grepl("race_", term),
                    .(term, estimate, se = std_error, q = q_bh)]
     d[, group := race_labels[race_from_term(term)]]
-    validate(need(nrow(d) > 0, "No race x year estimates for this hazard."))
-    plot_ly(d, x = ~group, y = ~estimate, type = "bar", error_y = list(type = "data", array = 1.96 * d$se),
-            text = ~fifelse(q < 0.001, "q < 0.001", sprintf("q = %.3f", q)), textposition = "outside", hoverinfo = "text+y") |>
-      layout(yaxis = list(title = "Change per year"), xaxis = list(title = ""))
+    validate(need(nrow(d) > 0, "No estimates for this hazard."))
+    d[, qlab := fifelse(q < 0.001, "p < 0.001", sprintf("p = %.3f", q))]
+    span <- max(abs(d$estimate) + 1.96 * d$se)
+    pad <- 0.12 * span
+    d[, ylab := fifelse(estimate >= 0, estimate + 1.96 * se + pad, estimate - 1.96 * se - pad)]
+    rng <- c(min(0, min(d$ylab)) - pad, max(0, max(d$ylab)) + pad)
+    plot_ly(d, x = ~group, y = ~estimate, type = "bar", marker = list(color = "#1f5f8b"),
+            error_y = list(type = "data", array = 1.96 * d$se, color = "#444444"),
+            hovertext = ~sprintf("%s: %.3f per year (adjusted %s)", group, estimate, qlab), hoverinfo = "text") |>
+      add_annotations(x = d$group, y = d$ylab, text = d$qlab, showarrow = FALSE, font = list(size = 11, color = "#333333")) |>
+      layout(yaxis = list(title = "Change in the gap per year (days)", range = rng), xaxis = list(title = ""),
+             showlegend = FALSE)
   })
   output$dp_strat <- renderPlotly({
     h <- model_hazard[[input$dp_hazard]]
@@ -382,7 +407,7 @@ server <- function(input, output, session) {
     validate(need(nrow(d) > 0, "No stratified estimates for this hazard."))
     stars <- function(p) fcase(p < 0.001, "***", p < 0.01, "**", p < 0.05, "*", default = "")
     d[, lab := sprintf("%.2f%s", estimate, stars(p_value))]
-    d[, hov := sprintf("%s, %s: %.3f (SE %.3f), BH q = %.3g", group, group_value, estimate, std_error, q_bh)]
+    d[, hov := sprintf("%s, %s: %.3f (standard error %.3f), adjusted p = %.3g", group, group_value, estimate, std_error, q_bh)]
     cap <- quantile(abs(d$estimate), 0.9, na.rm = TRUE)
     d[, z := pmax(pmin(estimate, cap), -cap)]
     plot_ly(d, x = ~group_value, y = ~group, z = ~z, zmin = -cap, zmax = cap,
@@ -409,14 +434,14 @@ server <- function(input, output, session) {
   output$fn_coef <- renderPlotly(coef_dot(copy(fin_sel()), "Dollars per pupil per hazard day"))
   output$fn_table <- renderDT({
     d <- fin_sel()[, .(Outcome = outcome_label, Estimate = round(estimate, 2), SE = round(se, 2),
-                       `p-value` = signif(p, 2), `BH q-value` = signif(q_bh, 2), `District-years` = n_obs)]
+                       `p-value` = signif(p, 2), `Adjusted p (BH)` = signif(q_bh, 2), `District-years` = n_obs)]
     datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 20))
   })
   output$fr_table <- renderDT({
     h <- model_hazard[[input$fr_hazard]]
     d <- fin$race[hazard_label == h & race_label != "white",
                   .(Outcome = outcome_label, Group = race_label, Interaction = round(interaction_estimate, 1),
-                    SE = round(interaction_se, 1), `BH q-value` = signif(q_bh, 2))]
+                    SE = round(interaction_se, 1), `Adjusted p (BH)` = signif(q_bh, 2))]
     datatable(d, rownames = FALSE, filter = "top", options = list(pageLength = 15))
   })
   output$fa_coef <- renderPlotly({
@@ -427,7 +452,7 @@ server <- function(input, output, session) {
     validate(need(nrow(fin$dcd_race) > 0, "Funding gap race interactions are not available."))
     d <- fin$dcd_race[hazard_label == model_hazard[[input$fa_hazard]] & race_label != "white",
                       .(Outcome = outcome_label, Group = race_label, Interaction = signif(interaction_estimate, 3),
-                        SE = signif(interaction_se, 2), `BH q-value` = signif(q_bh, 2))]
+                        SE = signif(interaction_se, 2), `Adjusted p (BH)` = signif(q_bh, 2))]
     datatable(d, rownames = FALSE, options = list(pageLength = 20, dom = "tp"))
   })
   output$fx_plot <- renderPlotly({
@@ -460,16 +485,17 @@ server <- function(input, output, session) {
       layout_columns(
         col_widths = c(5, 7),
         card(full_screen = TRUE, leafletOutput(paste0(s, "_map"), height = "420px")),
-        card(card_header("Adjusted associations (hazard days, 2013-2020 average)"), DTOutput(paste0(s, "_models")))
+        card(card_header("How facility measures relate to average hazard days, 2013-2020"), DTOutput(paste0(s, "_models")),
+             note("Each row compares districts with more and fewer hazard days, accounting for population density and type of place."), bh_note)
       ),
       if (s == "CO") layout_columns(
         col_widths = c(6, 6),
-        card(card_header("HVAC condition models"), DTOutput("CO_hvac_models")),
+        card(card_header("How HVAC condition relates to hazard days"), DTOutput("CO_hvac_models")),
         card(card_header("HVAC condition by heat and smoke exposure group"), DTOutput("CO_hvac_q"))
       )
     )
   }
-  output$co_ui <- renderUI(state_ui("CO", "Colorado's statewide assessment rates every campus. About a third of campuses are modeled rather than inspected, and the models offer a version that leaves out those campuses. The HVAC measures come from CDE's district HVAC summary, where the condition index is HVAC needs divided by replacement cost (higher is worse)."))
+  output$co_ui <- renderUI(state_ui("CO", "Colorado's statewide assessment rates every public school campus. The state estimates about a third of campuses from models rather than inspecting them, and leaving those campuses out does not change the conclusions. The HVAC measures come from the Colorado Department of Education's district summary, where the condition index divides HVAC repair needs by replacement cost, so higher values mean worse systems."))
   output$md_ui <- renderUI(state_ui("MD", "Maryland facility data come from the state's school facilities list. Each of the 24 county systems is one district."))
   output$fl_ui <- renderUI(state_ui("FL", "Florida facility ages come from the Florida Inventory of School Houses. Each of the 67 county systems is one district."))
 
@@ -499,7 +525,7 @@ server <- function(input, output, session) {
     d <- d[status == "ok"]
     q <- if ("q_bh" %in% names(d)) d$q_bh else p.adjust(d$p, "BH")
     datatable(d[, .(Outcome = outcome_label, Hazard = hazard, Estimate = signif(estimate, 3), SE = signif(se, 2),
-                    `p-value` = signif(p, 2), `BH q-value` = signif(q, 2), Districts = n)],
+                    `p-value` = signif(p, 2), `Adjusted p (BH)` = signif(q, 2), Districts = n)],
               rownames = FALSE, class = "compact stripe", options = list(pageLength = 8, dom = "ftp", scrollX = TRUE))
   }
   output$CO_models <- renderDT(model_table(states$CO$models))
