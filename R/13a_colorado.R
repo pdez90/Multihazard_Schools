@@ -11,7 +11,9 @@
 #     which the Rmd never contained. They mirror the Maryland and Florida models, add
 #     specification variants (unadjusted, unweighted, excluding CDE-modeled campuses) and
 #     report Benjamini-Hochberg q-values within the Colorado family.
-#   - The two CDE HVAC files in data/raw/state_facilities/colorado are documented but not used yet.
+#   - NEW CODE, not in the Rmd: section 7c joins CDE's district HVAC summary
+#     (260604-State_HVAC_Systems_SCI.xlsx) and models HVAC condition on hazards.
+#     The Academy 20 system-level HVAC file is documented but not used.
 # ============================================================
 
 source(here::here("R", "00_config.R"))
@@ -1012,6 +1014,132 @@ if (nrow(plot_co) > 0) {
     theme(plot.title = element_text(face = "bold"), strip.text = element_text(face = "bold"))
   ggsave(file.path(fig_dir, "Figure_CO_hazard_facility_coefficients.png"), p_coef_co, width = 12, height = 7, dpi = 300, bg = "white")
   ggsave(file.path(fig_dir, "Figure_CO_hazard_facility_coefficients.pdf"), p_coef_co, width = 12, height = 7, bg = "white")
+}
+
+
+# ------------------------------------------------------------
+# 7c) HVAC CONDITION MODELS  (NEW CODE, not in the Rmd)
+# Joins CDE's district HVAC summary (260604-State_HVAC_Systems_SCI.xlsx) to the
+# panel districts by name, using the same facility-district-to-join_id matches as
+# the campus file. SCI is HVAC needs divided by HVAC replacement cost (higher = worse).
+# Models match section 7b (main specification).
+# ------------------------------------------------------------
+
+hvac_file <- file.path(dirname(CO_FACILITIES_XLSX), "260604-State_HVAC_Systems_SCI.xlsx")
+
+if (file.exists(hvac_file)) {
+  hvac <- as.data.table(read_excel(hvac_file))
+  setnames(hvac, c("hvac_district_name", "hvac_replacement_cost", "hvac_needs", "hvac_sci_reported"))
+  hvac[, facility_district_name := trimws(sub("\\s*Total\\s*$", "", hvac_district_name))]
+
+  name_to_join <- unique(co_raw_joined[!is.na(join_id), .(facility_district_name = trimws(facility_district_name), join_id)])
+  hvac <- merge(hvac, name_to_join, by = "facility_district_name", all.x = TRUE)
+  fwrite(hvac[is.na(join_id), .(hvac_district_name)], file.path(tables_dir, "CHECK_CO_hvac_unmatched_names.csv"))
+
+  # Share of each district's square footage on campuses CDE modeled rather than inspected.
+  modeled_share <- co_raw_joined[!is.na(join_id), .(
+    modeled_sqft_share = sum(facility_sqft[tolower(trimws(as.character(modeled))) %in% c("yes", "y", "true", "1")], na.rm = TRUE) /
+      sum(facility_sqft, na.rm = TRUE)
+  ), by = join_id]
+
+  # Enrollment: the latest panel year with a value.
+  co_enroll <- district_year[!is.na(join_id) & is.finite(safe_num(enrollment)) & safe_num(enrollment) > 0,
+                             .(enrollment = safe_num(enrollment)[which.max(year)]), by = join_id]
+
+  hvac_district <- hvac[!is.na(join_id), .(
+    hvac_replacement_cost = sum(hvac_replacement_cost, na.rm = TRUE),
+    hvac_needs = sum(hvac_needs, na.rm = TRUE)
+  ), by = join_id]
+  hvac_district[, hvac_sci := fifelse(hvac_replacement_cost > 0, hvac_needs / hvac_replacement_cost, NA_real_)]
+
+  hvac_joined <- Reduce(function(a, b) merge(a, b, by = "join_id", all.x = TRUE),
+                        list(hvac_district, co_join_facility_agg[, .(join_id, facility_sqft_total)],
+                             modeled_share, co_enroll, co_covars))
+  hvac_joined[, `:=`(
+    hvac_needs_musd = hvac_needs / 1e6,
+    hvac_needs_per_sqft = fifelse(facility_sqft_total > 0, hvac_needs / facility_sqft_total, NA_real_),
+    hvac_needs_per_pupil = fifelse(enrollment > 0, hvac_needs / enrollment, NA_real_)
+  )]
+  fwrite(hvac_joined, file.path(tables_dir, "CO_hvac_analysis_dataset.csv"))
+
+  hvac_outcomes <- c(
+    hvac_sci = "HVAC system condition index",
+    hvac_needs_musd = "HVAC needs ($ millions)",
+    hvac_needs_per_sqft = "HVAC needs per sq ft ($)",
+    hvac_needs_per_pupil = "HVAC needs per pupil ($)"
+  )
+
+  hvac_specs <- list(
+    main = hvac_joined,
+    mostly_inspected = hvac_joined[is.finite(modeled_sqft_share) & modeled_sqft_share < 0.5]
+  )
+
+  hvac_results <- rbindlist(lapply(names(hvac_specs), function(s) {
+    res <- rbindlist(lapply(names(hvac_outcomes), function(y) {
+      rbindlist(lapply(names(hazard_avg_vars), function(h) {
+        ans <- fit_lm_one(hvac_specs[[s]], y = y, x = hazard_avg_vars[[h]],
+                          covars = c("log_pop_density", "nces_urbanicity_4cat"))
+        ans[, `:=`(hazard = h, outcome_label = hvac_outcomes[[y]])]
+        ans
+      }), fill = TRUE)
+    }), fill = TRUE)
+    res[status == "ok", q_bh := p.adjust(p, method = "BH")]
+    res[, spec := s]
+    res
+  }), fill = TRUE)
+
+  fwrite(hvac_results, file.path(tables_dir, "CO_hvac_hazard_models_full.csv"))
+  hvac_ok <- hvac_results[status == "ok"]
+  hvac_ok[, cell := fmt_est(estimate, se, p, 3)]
+  table_co_hvac <- dcast(hvac_ok[spec == "main"], outcome_label ~ hazard, value.var = "cell")
+  setnames(table_co_hvac, "outcome_label", "Outcome")
+  save_word_table(table_co_hvac, "Table_CO_hvac_hazard_models_word_ready")
+
+  # Descriptive gradient: HVAC condition by quartile of heat and smoke days.
+  hvac_quartiles <- rbindlist(lapply(c("Heat", "Smoke >0 ug/m3"), function(h) {
+    hv <- hazard_avg_vars[[h]]
+    if (is.null(hv)) return(NULL)
+    d <- copy(hvac_joined)
+    d[, quartile := as.character(make_quartile(get(hv)))]
+    # About a quarter of Colorado districts average zero heat days, which breaks quartiles.
+    # Then the groups are zero days and thirds of the districts with any.
+    if (all(is.na(d$quartile))) {
+      x <- d[[hv]]
+      pos <- x > 0 & is.finite(x)
+      br <- quantile(x[pos], c(0, 1/3, 2/3, 1), na.rm = TRUE)
+      d[, quartile := fifelse(get(hv) == 0, "0 days",
+                              paste0("Tercile ", cut(get(hv), br, include.lowest = TRUE, labels = FALSE), " of >0"))]
+    }
+    d[!is.na(quartile), .(
+      districts = .N,
+      mean_hazard_days = mean(get(hv), na.rm = TRUE),
+      mean_hvac_sci = mean(hvac_sci, na.rm = TRUE),
+      median_hvac_sci = median(hvac_sci, na.rm = TRUE),
+      mean_needs_per_pupil = mean(hvac_needs_per_pupil, na.rm = TRUE),
+      mean_needs_per_sqft = mean(hvac_needs_per_sqft, na.rm = TRUE)
+    ), by = quartile][order(quartile)][, hazard := h][]
+  }), fill = TRUE)
+  fwrite(hvac_quartiles, file.path(tables_dir, "Table_CO_hvac_by_hazard_quartile.csv"))
+
+  plot_hvac <- hvac_ok[spec == "main"]
+  if (nrow(plot_hvac) > 0) {
+    plot_hvac[, `:=`(ci_low = estimate - 1.96 * se, ci_high = estimate + 1.96 * se,
+                     hazard = factor(hazard, levels = rev(names(hazard_avg_vars))))]
+    p_hvac <- ggplot(plot_hvac, aes(x = estimate, y = hazard)) +
+      geom_vline(xintercept = 0, linetype = "dashed") +
+      geom_errorbar(aes(xmin = ci_low, xmax = ci_high), width = 0, orientation = "y") +
+      geom_point(size = 1.8) +
+      facet_wrap(~ outcome_label, scales = "free_x") +
+      labs(
+        title = "Colorado: climate hazards and district HVAC condition",
+        subtitle = "Models control for NCES urbanicity and log(population density + 1)",
+        x = "Coefficient estimate with 95% CI", y = NULL
+      ) +
+      theme_minimal(base_size = 11) +
+      theme(plot.title = element_text(face = "bold"), strip.text = element_text(face = "bold"))
+    ggsave(file.path(fig_dir, "Figure_CO_hvac_hazard_coefficients.png"), p_hvac, width = 12, height = 7, dpi = 300, bg = "white")
+    ggsave(file.path(fig_dir, "Figure_CO_hvac_hazard_coefficients.pdf"), p_hvac, width = 12, height = 7, bg = "white")
+  }
 }
 
 # ------------------------------------------------------------
