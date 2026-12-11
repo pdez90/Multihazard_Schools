@@ -90,6 +90,7 @@ WFBZ_DIR     <- file.path(RAW_DIR, "wfbz")
 WFBZ_GEOJSON <- file.path(WFBZ_DIR, "wfbz_disasters_2000-2025.geojson")
 COEXP_SUBDIR <- switch(OZONE_MAIN, liu = "coexposure_outputs_liu", liumax = "coexposure_outputs_liumax",
   wang = "coexposure_outputs_wang137")
+COEXP_SUBDIR <- Sys.getenv("COEXP_SUBDIR_OVERRIDE", COEXP_SUBDIR)   # for tests against another run
 COEXP_DIR <- file.path(DERIVED_DIR, COEXP_SUBDIR)
 FINAL_DIR <- file.path(COEXP_DIR, "final_analytic_panel")
 
