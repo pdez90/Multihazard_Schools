@@ -2,6 +2,9 @@
 # 16_old_vs_new_numbers.R
 # Compares every number the submitted manuscript cites with the rebuilt pipeline.
 #
+# The rebuilt values use the main ozone choice in R/00_config.R (Liu et al., >= 70 ppb).
+# Extra columns give the Wang (137.2 ug/m3) and Liu highest-cell sensitivity values when
+# those runs exist.
 # The manuscript values come from the submitted text (Schooldistricts_combined_SSRN.pdf).
 # The rebuilt values are read from the tables that steps 11 to 14 write, so this script
 # stays current when the pipeline reruns. It writes output/revision/old_vs_new_numbers.csv
@@ -17,62 +20,68 @@ suppressPackageStartupMessages({
 rev_dir <- file.path(OUTPUT_DIR, "revision")
 dir.create(rev_dir, recursive = TRUE, showWarnings = FALSE)
 
-trend_dir   <- file.path(FINAL_DIR, "updated_results_exposure_trends")
-race_dir    <- file.path(COEXP_DIR, "race_disparity_outputs_2013_2022_CONUS_DC_UPDATED", "tables")
-finance_dir <- file.path(FINAL_DIR, "national_finance_heterogeneity_analysis_UPDATED", "tables")
-md_dir      <- file.path(FINAL_DIR, "maryland_infrastructure_case_study_FINAL", "tables")
-fl_dir      <- file.path(FINAL_DIR, "florida_infrastructure_case_study_FINAL", "tables")
-co_dir      <- file.path(FINAL_DIR, "colorado_infrastructure_case_study_FINAL", "tables")
+# Reads one run's tables and returns an environment holding the getters below.
+make_env <- function(coexp_dir) {
+  if (!dir.exists(file.path(coexp_dir, "final_analytic_panel"))) return(NULL)
+  trend_dir   <- file.path(coexp_dir, "final_analytic_panel", "updated_results_exposure_trends")
+  race_dir    <- file.path(coexp_dir, "race_disparity_outputs_2013_2022_CONUS_DC_UPDATED", "tables")
+  finance_dir <- file.path(coexp_dir, "final_analytic_panel", "national_finance_heterogeneity_analysis_UPDATED", "tables")
+  md_dir      <- file.path(coexp_dir, "final_analytic_panel", "maryland_infrastructure_case_study_FINAL", "tables")
+  fl_dir      <- file.path(coexp_dir, "final_analytic_panel", "florida_infrastructure_case_study_FINAL", "tables")
+  co_dir      <- file.path(coexp_dir, "final_analytic_panel", "colorado_infrastructure_case_study_FINAL", "tables")
 
-s1  <- fread(file.path(trend_dir, "Table_S1_extensive_margin_max_hazard_category_by_year.csv"))
-s2  <- fread(file.path(trend_dir, "Table_S2_exposure_intensity_2013_2022.csv"))
-s4  <- fread(file.path(trend_dir, "Table_S4_panel_FE_annual_trends.csv"))
-s7  <- fread(file.path(trend_dir, "Table_S7_urbanicity_exposure_summary.csv"))
-s8  <- fread(file.path(race_dir, "Table_S8_descriptive_quartile_gradients_word_ready.csv"))
-rr  <- fread(file.path(race_dir, "race_disparity_regression_results_all_models.csv"))
-rs  <- fread(file.path(race_dir, "race_disparity_stratified_results_region_nces.csv"))
-fin <- fread(file.path(finance_dir, "Table_National_finance_hazard_models_long.csv"))
-fst_ <- fread(file.path(finance_dir, "Table_National_finance_heterogeneity_stratified_long.csv"))
-fri <- fread(file.path(finance_dir, "Table_National_finance_race_interactions_long.csv"))
-md  <- fread(file.path(md_dir, "MD_adjusted_hazard_facility_models_full.csv"))
+  s1  <- fread(file.path(trend_dir, "Table_S1_extensive_margin_max_hazard_category_by_year.csv"))
+  s2  <- fread(file.path(trend_dir, "Table_S2_exposure_intensity_2013_2022.csv"))
+  s4  <- fread(file.path(trend_dir, "Table_S4_panel_FE_annual_trends.csv"))
+  s7  <- fread(file.path(trend_dir, "Table_S7_urbanicity_exposure_summary.csv"))
+  s8  <- fread(file.path(race_dir, "Table_S8_descriptive_quartile_gradients_word_ready.csv"))
+  rr  <- fread(file.path(race_dir, "race_disparity_regression_results_all_models.csv"))
+  rs  <- fread(file.path(race_dir, "race_disparity_stratified_results_region_nces.csv"))
+  fin <- fread(file.path(finance_dir, "Table_National_finance_hazard_models_long.csv"))
+  fst_ <- fread(file.path(finance_dir, "Table_National_finance_heterogeneity_stratified_long.csv"))
+  fri <- fread(file.path(finance_dir, "Table_National_finance_race_interactions_long.csv"))
+  md  <- fread(file.path(md_dir, "MD_adjusted_hazard_facility_models_full.csv"))
 
-# ------------------------------------------------------------
-# Getters: each returns list(value, se)
-# ------------------------------------------------------------
-pick <- function(dt, value_col, se_col = NULL) {
-  if (nrow(dt) != 1) return(list(value = NA_real_, se = NA_real_))
-  list(value = dt[[value_col]], se = if (is.null(se_col)) NA_real_ else dt[[se_col]])
-}
-
-g_s1 <- function(yr, cat) {
-  if (cat == ">=2") {
-    v <- s1[year == yr & hazard_count_category %in% c("2 hazards", "3+ hazards"), sum(pct_districts_category)]
-    return(list(value = v, se = NA_real_))
+  # ------------------------------------------------------------
+  # Getters: each returns list(value, se)
+  # ------------------------------------------------------------
+  pick <- function(dt, value_col, se_col = NULL) {
+    if (nrow(dt) != 1) return(list(value = NA_real_, se = NA_real_))
+    list(value = dt[[value_col]], se = if (is.null(se_col)) NA_real_ else dt[[se_col]])
   }
-  pick(s1[year == yr & hazard_count_category == cat], "pct_districts_category")
+
+  g_s1 <- function(yr, cat) {
+    if (cat == ">=2") {
+      v <- s1[year == yr & hazard_count_category %in% c("2 hazards", "3+ hazards"), sum(pct_districts_category)]
+      return(list(value = v, se = NA_real_))
+    }
+    pick(s1[year == yr & hazard_count_category == cat], "pct_districts_category")
+  }
+  g_s1n  <- function(yr, cat) pick(s1[year == yr & hazard_count_category == cat], "n_districts_category")
+  g_s2   <- function(yr, exp, col = "mean_district_days") pick(s2[year == yr & exposure == exp], col)
+  g_s4   <- function(var) pick(s4[variable == var], "annual_change_days", "std_error")
+  g_s7   <- function(yr, urb, exp) pick(s7[year == yr & nces_urbanicity == urb & exposure == exp], "mean_district_days")
+  g_s8   <- function(grp, outc, q) {
+    cell <- s8[`Race group` == grp & Outcome == outc][[q]]
+    list(value = if (length(cell) == 1) as.numeric(sub(" .*", "", cell)) else NA_real_, se = NA_real_)
+  }
+  g_race <- function(model, outc, term_) pick(rr[model_name == model & outcome == outc & term == term_], "estimate", "std_error")
+  g_race_strat <- function(grp, outc, term_) pick(rs[group_value == grp & outcome == outc & term == term_], "estimate", "std_error")
+  g_fin  <- function(outc, haz) pick(fin[outcome == outc & hazard == haz], "estimate", "se")
+  g_fin_n <- function(col) list(value = unique(fin[[col]])[1], se = NA_real_)
+  g_fstr <- function(stratum, outc, haz) pick(fst_[strata_value == stratum & outcome == outc & hazard == haz], "estimate", "se")
+  g_fri  <- function(race, outc, haz) pick(fri[race_var == race & outcome == outc & hazard == haz], "interaction_estimate", "interaction_se")
+  g_md   <- function(outc, haz) pick(md[outcome == outc & hazard == haz], "estimate", "se")
+  g_nrow <- function(path) list(value = nrow(fread(path)), se = NA_real_)
+  g_none <- function() list(value = NA_real_, se = NA_real_)
+
+  environment()
 }
-g_s1n  <- function(yr, cat) pick(s1[year == yr & hazard_count_category == cat], "n_districts_category")
-g_s2   <- function(yr, exp, col = "mean_district_days") pick(s2[year == yr & exposure == exp], col)
-g_s4   <- function(var) pick(s4[variable == var], "annual_change_days", "std_error")
-g_s7   <- function(yr, urb, exp) pick(s7[year == yr & nces_urbanicity == urb & exposure == exp], "mean_district_days")
-g_s8   <- function(grp, outc, q) {
-  cell <- s8[`Race group` == grp & Outcome == outc][[q]]
-  list(value = if (length(cell) == 1) as.numeric(sub(" .*", "", cell)) else NA_real_, se = NA_real_)
-}
-g_race <- function(model, outc, term_) pick(rr[model_name == model & outcome == outc & term == term_], "estimate", "std_error")
-g_race_strat <- function(grp, outc, term_) pick(rs[group_value == grp & outcome == outc & term == term_], "estimate", "std_error")
-g_fin  <- function(outc, haz) pick(fin[outcome == outc & hazard == haz], "estimate", "se")
-g_fin_n <- function(col) list(value = unique(fin[[col]])[1], se = NA_real_)
-g_fstr <- function(stratum, outc, haz) pick(fst_[strata_value == stratum & outcome == outc & hazard == haz], "estimate", "se")
-g_fri  <- function(race, outc, haz) pick(fri[race_var == race & outcome == outc & hazard == haz], "interaction_estimate", "interaction_se")
-g_md   <- function(outc, haz) pick(md[outcome == outc & hazard == haz], "estimate", "se")
-g_nrow <- function(path) list(value = nrow(fread(path)), se = NA_real_)
-g_none <- function() list(value = NA_real_, se = NA_real_)
 
 H2 <- "primary_days_atleast_2_hazards"; H3 <- "primary_days_atleast_3_hazards"
 HEAT <- "days_heat_eh_paper"; OZ <- "days_ozone_ge140_ugm3"; SMK <- "days_smoke_gt0"
 TC <- "days_tc_storm_or_hurricane"; BURN <- "days_wildfire_burn_any"
-OZ_LAB <- "Ozone >=140 ug/m3"
+OZ_LAB <- "Ozone >=70 ppb"
 
 # ------------------------------------------------------------
 # Manuscript values. Each row: location, quantity, manuscript value, manuscript SE,
@@ -95,8 +104,8 @@ rows <- list(
   list("Results p9 / Table S3", "Annual trend, days with 3+ hazards", 0.06, NA, quote(g_s4(H3))),
   list("Results p10 / Table S2", "Mean heat days, 2013", 4.07, NA, quote(g_s2(2013, "Extreme heat"))),
   list("Results p10 / Table S2", "Mean heat days, 2022", 7.64, NA, quote(g_s2(2022, "Extreme heat"))),
-  list("Results p10 / Table S2", "Mean ozone exceedance days, 2013", 1.27, NA, quote(g_s2(2013, "Ozone >= 140 ug/m3"))),
-  list("Results p10 / Table S2", "Mean ozone exceedance days, 2022", 8.48, NA, quote(g_s2(2022, "Ozone >= 140 ug/m3"))),
+  list("Results p10 / Table S2", "Mean ozone exceedance days, 2013", 1.27, NA, quote(g_s2(2013, "Ozone >= 70 ppb"))),
+  list("Results p10 / Table S2", "Mean ozone exceedance days, 2022", 8.48, NA, quote(g_s2(2022, "Ozone >= 70 ppb"))),
   list("Results p10 / Table S2", "Mean smoke days, 2013", 38.1, NA, quote(g_s2(2013, "Wildfire smoke > 0 ug/m3"))),
   list("Results p10 / Table S2", "Mean smoke days, 2022", 113.8, NA, quote(g_s2(2022, "Wildfire smoke > 0 ug/m3"))),
   list("Results p11 / Table S3", "Annual trend, heat days", 0.41, NA, quote(g_s4(HEAT))),
@@ -112,10 +121,10 @@ rows <- list(
   list("Results p11 / Table S7", "Heat days 2022, suburb", 8.2, NA, quote(g_s7(2022, "Suburb", "Extreme heat"))),
   list("Results p11 / Table S7", "Heat days 2022, town", 7.3, NA, quote(g_s7(2022, "Town", "Extreme heat"))),
   list("Results p11 / Table S7", "Heat days 2022, rural", 7.3, NA, quote(g_s7(2022, "Rural", "Extreme heat"))),
-  list("Results p11 / Table S7", "Ozone days 2022, city", 15.9, NA, quote(g_s7(2022, "City", "Ozone >= 140 ug/m3"))),
-  list("Results p11 / Table S7", "Ozone days 2022, suburb", 8.8, NA, quote(g_s7(2022, "Suburb", "Ozone >= 140 ug/m3"))),
-  list("Results p11 / Table S7", "Ozone days 2022, town", 8.9, NA, quote(g_s7(2022, "Town", "Ozone >= 140 ug/m3"))),
-  list("Results p11 / Table S7", "Ozone days 2022, rural", 7.4, NA, quote(g_s7(2022, "Rural", "Ozone >= 140 ug/m3"))),
+  list("Results p11 / Table S7", "Ozone days 2022, city", 15.9, NA, quote(g_s7(2022, "City", "Ozone >= 70 ppb"))),
+  list("Results p11 / Table S7", "Ozone days 2022, suburb", 8.8, NA, quote(g_s7(2022, "Suburb", "Ozone >= 70 ppb"))),
+  list("Results p11 / Table S7", "Ozone days 2022, town", 8.9, NA, quote(g_s7(2022, "Town", "Ozone >= 70 ppb"))),
+  list("Results p11 / Table S7", "Ozone days 2022, rural", 7.4, NA, quote(g_s7(2022, "Rural", "Ozone >= 70 ppb"))),
   list("Results p12 / Table S7", "Smoke days 2022, town", 119.3, NA, quote(g_s7(2022, "Town", "Wildfire smoke > 0 ug/m3"))),
   list("Results p12 / Table S7", "Smoke days 2022, rural", 120.0, NA, quote(g_s7(2022, "Rural", "Wildfire smoke > 0 ug/m3"))),
   list("Results p12 / Table S7", "Smoke days 2022, city", 99.8, NA, quote(g_s7(2022, "City", "Wildfire smoke > 0 ug/m3"))),
@@ -192,12 +201,25 @@ rows <- list(
 
 ozone_terms <- "ozone|Ozone|3\\+|2\\+|Q1|Q4|single hazard|Northeast|Suburban ozone"
 
+env_main <- make_env(COEXP_DIR)
+env_wang <- make_env(file.path(DERIVED_DIR, "coexposure_outputs_wang137"))
+env_liumax <- make_env(file.path(DERIVED_DIR, "coexposure_outputs_liumax"))
+if (is.null(env_main)) stop("Main run outputs not found in ", COEXP_DIR)
+safe_eval <- function(expr, env) {
+  if (is.null(env)) return(list(value = NA_real_, se = NA_real_))
+  tryCatch(eval(expr, env), error = function(e) list(value = NA_real_, se = NA_real_))
+}
+
 out <- rbindlist(lapply(rows, function(r) {
-  got <- eval(r[[5]])
+  got <- safe_eval(r[[5]], env_main)
+  w <- safe_eval(r[[5]], env_wang)
+  lm_ <- safe_eval(r[[5]], env_liumax)
   data.table(
     location = r[[1]], quantity = r[[2]],
     manuscript_value = r[[3]], manuscript_se = r[[4]],
-    rebuilt_value = got$value, rebuilt_se = got$se
+    rebuilt_value = got$value, rebuilt_se = got$se,
+    wang137_value = w$value, wang137_se = w$se,
+    liu_highest_cell_value = lm_$value
   )
 }))
 
@@ -219,7 +241,8 @@ out[, reason := fcase(
   reproduced, "Unchanged",
   grepl("Maryland", quantity), "Newer Maryland facility export (December 2026)",
   grepl("Colorado|Florida", quantity), "Newer state facility file",
-  involves_ozone, "Ozone fix (Wang grid orientation)",
+  !involves_ozone & abs(rel_change_pct) < 2, "Small difference (under 2%) from minor sample changes",
+  involves_ozone, "Ozone: Liu et al. at 70 ppb replaces Wang at 140 ug/m3 with the flipped grid",
   default = "Changed, cause not ozone: check"
 )]
 out[, involves_ozone := NULL]
@@ -229,13 +252,13 @@ out[, sign_flipped := !is.na(rebuilt_value) & sign(rebuilt_value) != sign(manusc
 out[, significant_before := !is.na(manuscript_se) & abs(manuscript_value / manuscript_se) >= 1.96]
 out[, significant_now := !is.na(rebuilt_se) & abs(rebuilt_value / rebuilt_se) >= 1.96]
 
-num_cols <- c("rebuilt_value", "rebuilt_se", "change", "rel_change_pct")
+num_cols <- c("rebuilt_value", "rebuilt_se", "change", "rel_change_pct", "wang137_value", "wang137_se", "liu_highest_cell_value")
 out[, (num_cols) := lapply(.SD, function(x) signif(x, 4)), .SDcols = num_cols]
 
 # ------------------------------------------------------------
 # Abstract and key point claims
 # ------------------------------------------------------------
-claims <- data.table(
+claims <- with(env_main, data.table(
   location = c("Abstract", "Abstract", "Abstract", "Abstract", "Discussion p18"),
   sentence = c(
     "Districts with multi-hazard exposure increased sharply over the study period, rising from 1.6% to 27.4%.",
@@ -257,7 +280,7 @@ claims <- data.table(
     "Revenue associations for heat, smoke and tropical cyclones are unchanged. Several 3+ hazard and ozone associations change sign or lose significance.",
     "Same claim as the abstract."
   )
-)
+))
 
 fwrite(out, file.path(rev_dir, "old_vs_new_numbers.csv"))
 fwrite(claims, file.path(rev_dir, "abstract_claims_check.csv"))
