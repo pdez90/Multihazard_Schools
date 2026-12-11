@@ -35,8 +35,8 @@ the files that no script can download. Everything the scripts write goes in
 | 02 | `02_prism_heat.R` | PRISM 800 m daily tmax, district-day mean |
 | 03 | `03_smoke.R` | Childs et al. daily smoke PM2.5, district-day |
 | 04 | `04_tropical_cyclones.R` | IBTrACS + StormR wind fields, district-year |
-| 05a | `05a_ozone_wang.R` | Main ozone: Wang et al. MDA8, ug/m3, exceedance >= 140 ug/m3 |
-| 05b | `05b_ozone_liu.R` | Sensitivity ozone: Liu et al. MDA8, ppb, exceedance >= 70 ppb |
+| 05a | `05a_ozone_wang.R` | Sensitivity ozone: Wang et al. MDA8, ug/m3, 2013-2022, exceedance >= 137.2 ug/m3 (70 ppb) |
+| 05b | `05b_ozone_liu.R` | Main ozone: Liu et al. MDA8, ppb, 2010-2023, exceedance >= 70 ppb |
 | 06 | `06_enrollment_race.R` | Enrollment by race (Education Data API) |
 | 07 | `07_finance.R` | District finance panel (Education Data API) |
 | 08 | `08_coexposure.R` | Daily hazard indicators and co-exposure, district-year counts |
@@ -59,7 +59,14 @@ Downloads take most of the time. On a 16-core Mac with a home connection, step
 140 MB each. PRISM (step 02) is the longest step. It downloads one 40 MB file
 per day for 5,113 days, about 205 GB in all, deletes each file after use and
 resumes month by month if interrupted. The Wang ozone files for step 05a take
-about 20 GB, and the Liu files for step 05b take about 96 GB for 2013-2022.
+about 20 GB, and the Liu files for step 05b take about 130 GB for 2010-2023.
+
+`OZONE_MAIN` in `R/00_config.R` picks the ozone product that steps 08 onward use. It defaults
+to `liu`. Run `OZONE_MAIN=wang Rscript run_all.R` for the Wang sensitivity analysis. Each choice
+writes to its own folder, `data/derived/coexposure_outputs_liu` or
+`data/derived/coexposure_outputs_wang137`. We chose Liu as the main product after comparing both
+with EPA monitors in `R/qa_ozone_units.R`. Wang tracked daily monitor values well but caught
+fewer than half of the days when a monitor exceeded 70 ppb.
 Setting `DELETE_LIU_NC_AFTER_USE=1` deletes each Liu month once it is
 extracted. Step 03 loads the 10 km smoke predictions into memory and needs
 several GB of RAM.
