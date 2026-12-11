@@ -68,7 +68,24 @@ download_wang_year <- function(row) {
   if (!file.exists(done)) {
     message(format(Sys.time()), "  unzipping ", row$key)
     unlink(year_dir, recursive = TRUE)
-    unzip(zip_path, exdir = year_dir)
+    # R's internal unzip stopped part way through the 2017 zip and only warned, so use the
+    # system unzip. The 2017.zip on Zenodo matches its published MD5 but holds three members
+    # with bad CRCs (8, 16 and 17 September 2017). We set those days aside as *.nc.badcrc so
+    # that 05a treats them as missing rather than trusting possibly damaged values.
+    unzip_out <- suppressWarnings(system2("unzip", c("-oq", shQuote(zip_path), "-d", shQuote(year_dir)),
+                                          stdout = TRUE, stderr = TRUE))
+    bad_lines <- grep("bad CRC|invalid compressed data", unzip_out, value = TRUE)
+    bad <- unique(regmatches(bad_lines, regexpr("ozone-[0-9]{8}\\.nc", bad_lines)))
+    for (b in bad) {
+      f <- list.files(year_dir, pattern = paste0("^", b, "$"), recursive = TRUE, full.names = TRUE)
+      file.rename(f, paste0(f, ".badcrc"))
+      warning("Set aside ", b, " from ", row$key, " because of a bad CRC", call. = FALSE)
+    }
+    n_days <- length(list.files(year_dir, pattern = "^ozone-[0-9]{8}\\.nc$", recursive = TRUE))
+    expected <- if (row$year %% 4 == 0) 366 else 365
+    if (n_days + length(bad) != expected) {
+      stop("Unzipping ", row$key, " gave ", n_days, " daily files, expected ", expected)
+    }
     file.create(done)
   }
   invisible(year_dir)
