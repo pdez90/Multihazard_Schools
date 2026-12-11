@@ -6,6 +6,8 @@
 # CHANGES vs the Rmd:
 #   - The script sources R/00_config.R, and config variables replace the
 #     hardcoded absolute paths (1 lines, each marked "# CHANGED").
+#   - NEW CODE, not in the Rmd: a final section models the District Cost Database
+#     funding gap and outcome gap against hazards, with race interactions and BH q-values.
 # ============================================================
 
 source(here::here("R", "00_config.R"))
@@ -1119,6 +1121,58 @@ fwrite(
   si_output_inventory,
   file.path(tables_dir, "SI_output_inventory_finance_heterogeneity.csv")
 )
+
+
+# ------------------------------------------------------------
+# DISTRICT COST DATABASE ADEQUACY OUTCOMES  (NEW CODE, not in the Rmd)
+# Step 10 merges the School Finance Indicators Database / District Cost Database
+# (2026 release, years 2009-2023), but the Rmd never modeled it. The DCD funding gap is
+# actual spending per pupil (ppcstot) minus the estimated cost of reaching national average
+# test scores (predcost). Negative values mean the district spends less than that cost.
+# The actual-to-required ratio equals 1 + gap share, so it is reported through gap share.
+# Same specification, years (2013-2020) and clustering as the finance models above.
+# ------------------------------------------------------------
+
+dcd_vars <- c(
+  dcd_fundinggap = "DCD funding gap per pupil ($, actual minus required)",
+  dcd_gap_pct = "DCD funding gap (% of required spending)",
+  dcd_underfunded = "DCD underfunded district (gap < 0, percentage points)",
+  dcd_outcomegap = "DCD outcome gap (test scores vs national average, SD)"
+)
+
+if ("dcd_fundinggap" %in% names(dt)) {
+  dt[, dcd_fundinggap := safe_num(dcd_fundinggap)]
+  dt[, dcd_gap_pct := 100 * safe_num(dcd_funding_gap_pct_predcost)]
+  dt[, dcd_underfunded := fifelse(is.finite(dcd_fundinggap), 100 * as.numeric(dcd_fundinggap < 0), NA_real_)]
+  if ("dcd_outcomegap" %in% names(dt)) dt[, dcd_outcomegap := safe_num(dcd_outcomegap)]
+  dcd_use <- names(dcd_vars)[names(dcd_vars) %in% names(dt)]
+
+  dcd_results <- rbindlist(lapply(dcd_use, function(y) {
+    rbindlist(lapply(unname(hazard_vars), function(x) run_finance_model(y, x, dt)), fill = TRUE)
+  }), fill = TRUE)
+  dcd_results[, outcome_label := dcd_vars[outcome]]
+  dcd_results[, hazard_label := names(hazard_vars)[match(hazard, unname(hazard_vars))]]
+  dcd_results[status == "ok", q_bh := p.adjust(p, method = "BH")]
+  dcd_results[, cell := fmt_est(estimate, se, p)]
+  fwrite(dcd_results, file.path(tables_dir, "Table_National_DCD_adequacy_hazard_models_long.csv"))
+  dcd_wide <- dcast(dcd_results[status == "ok"], outcome_label ~ hazard_label, value.var = "cell")
+  setnames(dcd_wide, "outcome_label", "Outcome")
+  fwrite(dcd_wide, file.path(tables_dir, "Table_National_DCD_adequacy_hazard_models_wide_word_ready.csv"))
+
+  if (length(race_vars) > 0) {
+    dcd_race <- rbindlist(lapply(dcd_use, function(y) {
+      rbindlist(lapply(unname(hazard_vars), function(x) {
+        rbindlist(lapply(unname(race_vars), function(rv) run_interaction_model(y, x, rv, dt)), fill = TRUE)
+      }), fill = TRUE)
+    }), fill = TRUE)
+    dcd_race[, outcome_label := dcd_vars[outcome]]
+    dcd_race[, hazard_label := names(hazard_vars)[match(hazard, unname(hazard_vars))]]
+    dcd_race[, race_label := names(race_vars)[match(race_var, unname(race_vars))]]
+    dcd_race[status == "ok", q_bh := p.adjust(interaction_p, method = "BH")]
+    dcd_race[, interaction_cell := fmt_est(interaction_estimate, interaction_se, interaction_p)]
+    fwrite(dcd_race, file.path(tables_dir, "Table_National_DCD_adequacy_race_interactions_long.csv"))
+  }
+}
 
 cat("\nDONE: Comprehensive SI finance tables and figures created.\n")
 cat("Tables saved to:", tables_dir, "\n")
