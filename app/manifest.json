@@ -2984,13 +2984,16 @@
       "checksum": "ca2ea5981cf141d11189691ff8fd55b0"
     },
     "app.R": {
-      "checksum": "e2dbf738179a38e534c1baf53d1d7aa5"
+      "checksum": "eecde2eec4a541b74e813b45c6a1ea10"
+    },
+    "data/data_dictionary.csv": {
+      "checksum": "6e5eaed240dbb724eff8ccd1775fe641"
     },
     "data/disparities.rds": {
       "checksum": "6d75824f1b5ffc798dcb135a38385e6f"
     },
     "data/district_year.fst": {
-      "checksum": "99684b3a5631751e0a14c92b2d4f734a"
+      "checksum": "21454dece69a5a5c24efe4f5a1676f42"
     },
     "data/districts.rds": {
       "checksum": "1dc5111874156f19e115ff5fa898216e"
@@ -2998,8 +3001,11 @@
     "data/finance.rds": {
       "checksum": "6e8ea5f2e81393c2fd3547ba8fc2e8f4"
     },
-    "data/states.rds": {
-      "checksum": "bcc4e76ec691d864b32defa7975ad406"
+    "data/states_maps.rds": {
+      "checksum": "5c478706d2507013e5feb9351853e075"
+    },
+    "data/states_models.rds": {
+      "checksum": "03dde567b8b80261583038d6dd1cf0c7"
     },
     "data/trends.rds": {
       "checksum": "a8bae65a6c6ed2af68758027bf6949d8"
