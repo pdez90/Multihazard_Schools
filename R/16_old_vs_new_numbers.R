@@ -45,6 +45,7 @@ make_env <- function(coexp_dir) {
   fst_ <- rd(file.path(finance_dir, "Table_National_finance_heterogeneity_stratified_long.csv"))
   fri <- rd(file.path(finance_dir, "Table_National_finance_race_interactions_long.csv"))
   md  <- rd(file.path(md_dir, "MD_adjusted_hazard_facility_models_full.csv"))
+  co_m <- rd(file.path(co_dir, "CO_adjusted_hazard_facility_models_full.csv"))
 
   # ------------------------------------------------------------
   # Getters: each returns list(value, se)
@@ -75,6 +76,7 @@ make_env <- function(coexp_dir) {
   g_fin_n <- function(col) list(value = unique(fin[[col]])[1], se = NA_real_)
   g_fstr <- function(stratum, outc, haz) pick(fst_[strata_value == stratum & outcome == outc & hazard == haz], "estimate", "se")
   g_fri  <- function(race, outc, haz) pick(fri[race_var == race & outcome == outc & hazard == haz], "interaction_estimate", "interaction_se")
+  g_co   <- function(outc, haz) pick(co_m[spec == "main" & outcome_label == outc & hazard == haz], "estimate", "se")
   g_md   <- function(outc, haz) pick(md[outcome == outc & hazard == haz], "estimate", "se")
   g_nrow <- function(path) list(value = if (file.exists(path)) nrow(fread(path)) else NA_real_, se = NA_real_)
   g_none <- function() list(value = NA_real_, se = NA_real_)
@@ -197,9 +199,9 @@ rows <- list(
   list("Results p18", "Colorado districts (n)", 177, NA, quote(g_nrow(file.path(co_dir, "CO_state_case_study_analysis_dataset.csv")))),
   list("Results p18", "Maryland districts (n)", 24, NA, quote(g_nrow(file.path(md_dir, "MD_state_case_study_analysis_dataset.csv")))),
   list("Results p18", "Florida districts (n)", 67, NA, quote(g_nrow(file.path(fl_dir, "FL_state_case_study_analysis_dataset.csv")))),
-  list("Results p18", "Colorado ozone, Facility Condition Index", -0.008, 0.003, quote(g_none())),
-  list("Results p18", "Colorado ozone, poor-condition facilities (pp)", -1.685, 0.619, quote(g_none())),
-  list("Results p18", "Colorado smoke, facility adequacy score", -0.003, 0.001, quote(g_none())),
+  list("Results p18", "Colorado ozone, Facility Condition Index", -0.008, 0.003, quote(g_co("Mean FCI", "Ozone >=70 ppb"))),
+  list("Results p18", "Colorado ozone, poor-condition facilities (pp)", -1.685, 0.619, quote(g_co("Poor-condition facilities (%)", "Ozone >=70 ppb"))),
+  list("Results p18", "Colorado smoke, facility adequacy score", -0.003, 0.001, quote(g_co("Mean adequacy index", "Smoke >0 ug/m3"))),
   list("Results p18", "Maryland smoke, mean facility age (years)", 5.56, 2.43, quote(g_md("facility_age_mean", "Smoke >0 ug/m3")))
 )
 
@@ -241,9 +243,11 @@ out[, reproduced := !is.na(rebuilt_value) &
 # Reason for any difference.
 out[, involves_ozone := grepl(ozone_terms, quantity) | grepl("Table S16|Table S17|Tables S18", location) & grepl("hazards", quantity)]
 out[, reason := fcase(
-  is.na(rebuilt_value), "Not reproducible: the Rmd has no Colorado regression models",
+  is.na(rebuilt_value), "Not available in this run",
+  reproduced & grepl("Colorado", quantity), "Unchanged (Colorado models are new code, 13a section 7b)",
   reproduced, "Unchanged",
   grepl("Maryland", quantity), "Newer Maryland facility export (December 2026)",
+  grepl("Colorado", quantity) & involves_ozone, "Ozone: Liu et al. at 70 ppb replaces Wang at 140 ug/m3 with the flipped grid (Colorado models are new code)",
   grepl("Colorado|Florida", quantity), "Newer state facility file",
   !involves_ozone & abs(rel_change_pct) < 2, "Small difference (under 2%) from minor sample changes",
   involves_ozone, "Ozone: Liu et al. at 70 ppb replaces Wang at 140 ug/m3 with the flipped grid",
