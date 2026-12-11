@@ -27,7 +27,7 @@ suppressPackageStartupMessages({
   library(jsonlite)
 })
 
-years_to_run <- OZONE_YEARS
+years_to_run <- OZONE_LIU_YEARS
 dir.create(OZONE_LIU_DIR, recursive = TRUE, showWarnings = FALSE)
 
 out_daily_csv    <- file.path(DERIVED_DIR, "district_ozone_liu_daily_mean.csv")

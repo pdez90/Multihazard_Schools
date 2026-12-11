@@ -26,7 +26,7 @@ suppressPackageStartupMessages({
 })
 
 base_dir <- DERIVED_DIR  # CHANGED: path from R/00_config.R
-coexp_dir <- file.path(base_dir, "coexposure_outputs")
+coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZONE_MAIN
 
 in_fst <- file.path(coexp_dir, "district_year_hazard_combo_counts_2010_2023_urban_density.fst")
 in_csv <- file.path(coexp_dir, "district_year_hazard_combo_counts_2010_2023_urban_density.csv")

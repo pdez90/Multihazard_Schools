@@ -30,7 +30,7 @@ base_dir <- DERIVED_DIR  # CHANGED: path from R/00_config.R
 
 final_dir <- file.path(
   base_dir,
-  "coexposure_outputs",
+  COEXP_SUBDIR,  # CHANGED: folder depends on OZONE_MAIN
   "final_analytic_panel"
 )
 
@@ -188,7 +188,7 @@ if (!("log_pop_density" %in% names(dt))) {
 
 hazard_vars <- c(
   "Heat" = "days_heat_eh_paper",
-  "Ozone >=140 ug/m3" = "days_ozone_ge140_ugm3",
+  "Ozone >=70 ppb" = "days_ozone_ge140_ugm3",
   "Smoke >0 ug/m3" = "days_smoke_gt0",
   "Tropical storm" = "days_tc_storm_or_hurricane",
   "Wildfire burn" = "days_wildfire_burn_any",

@@ -35,7 +35,7 @@ gc()
 # PATHS
 # ------------------------------------------------------------
 base_dir <- DERIVED_DIR  # CHANGED: path from R/00_config.R
-coexp_dir <- file.path(base_dir, "coexposure_outputs")
+coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZONE_MAIN
 
 in_hazard_rdata <- file.path(
   coexp_dir,

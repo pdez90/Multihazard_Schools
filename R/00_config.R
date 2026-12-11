@@ -53,7 +53,10 @@ TC_OUT_DIR  <- file.path(DERIVED_DIR, "tc_stormr_district")
 # 05a main: Wang et al. 2025 Sci Data, Zenodo 10.5281/zenodo.16683952, MDA8, ug/m3, 0.1 deg, 2013-2022
 OZONE_WANG_DIR <- Sys.getenv("OZONE_WANG_DIR", file.path(RAW_DIR, "ozone_wang"))
 OZONE_WANG_ZENODO_RECORD <- "16683952"
-OZONE_WANG_THRESHOLD_UGM3 <- 140
+# 70 ppb x 1.96 (25 C, 1 atm, the reference state Wang et al. use). The submitted
+# manuscript used 140 ug/m3.
+OZONE_PPB_TO_UGM3 <- 1.96
+OZONE_WANG_THRESHOLD_UGM3 <- 70 * OZONE_PPB_TO_UGM3
 
 # 05b sensitivity: Liu, Chu, Deziel & Chen 2026 ES&T, Yale Dataverse doi:10.60600/YU/M1WT9R, MDA8, ppb, 0.01 deg
 OZONE_LIU_DIR <- Sys.getenv("OZONE_LIU_DIR", file.path(RAW_DIR, "ozone_liu"))
@@ -61,13 +64,30 @@ OZONE_LIU_DOI <- "doi:10.60600/YU/M1WT9R"
 OZONE_LIU_DATAVERSE <- "https://dataverse.yale.edu"
 OZONE_LIU_THRESHOLD_PPB <- 70
 
-OZONE_YEARS <- 2013:2022
+OZONE_YEARS <- 2013:2022            # Wang covers 2013-2022
+OZONE_LIU_YEARS <- 2010:2023        # Liu covers 1980-2023, so it spans the full panel
+
+# Main ozone input for step 08 onward: "liu" (Liu et al., >= 70 ppb) or "wang" (Wang et al.,
+# >= 137.2 ug/m3). The EPA monitor check in R/qa_ozone_units.R showed that Wang misses more
+# than half of monitor exceedance days, so Liu is the default and Wang is the sensitivity.
+# Each choice writes to its own coexposure folder. The original Wang run at 140 ug/m3 stays
+# in data/derived/coexposure_outputs.
+OZONE_MAIN <- Sys.getenv("OZONE_MAIN", "liu")
+stopifnot(OZONE_MAIN %in% c("liu", "wang"))
+# Step 08 works in ug/m3, so Liu ppb values are converted with the same factor, and the
+# cutoff 137.2 ug/m3 equals 70 ppb for both products. Column names such as
+# days_ozone_ge140_ugm3 keep their original names and now mean "days at or above the cutoff".
+OZONE_THRESHOLD_UGM3 <- 70 * OZONE_PPB_TO_UGM3
+OZONE_DAILY_CSV <- file.path(DERIVED_DIR, if (OZONE_MAIN == "liu") "district_ozone_liu_daily_mean.csv" else "district_ozone_daily_mean.csv")
+OZONE_DAILY_RDATA <- if (OZONE_MAIN == "liu") NA_character_ else file.path(DERIVED_DIR, "district_ozone_daily_mean.RData")
+OZONE_DAILY_TO_UGM3 <- if (OZONE_MAIN == "liu") OZONE_PPB_TO_UGM3 else 1
 
 # ---------------- Stage 08: co-exposure ----------------
 # Wilner et al. 2025 Sci Data, Harvard Dataverse doi:10.7910/DVN/DWILBW
 WFBZ_DIR     <- file.path(RAW_DIR, "wfbz")
 WFBZ_GEOJSON <- file.path(WFBZ_DIR, "wfbz_disasters_2000-2025.geojson")
-COEXP_DIR <- file.path(DERIVED_DIR, "coexposure_outputs")
+COEXP_SUBDIR <- if (OZONE_MAIN == "liu") "coexposure_outputs_liu" else "coexposure_outputs_wang137"
+COEXP_DIR <- file.path(DERIVED_DIR, COEXP_SUBDIR)
 FINAL_DIR <- file.path(COEXP_DIR, "final_analytic_panel")
 
 # ---------------- Stage 09: urban areas ----------------

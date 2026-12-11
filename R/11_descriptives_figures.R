@@ -54,7 +54,7 @@ sf::sf_use_s2(FALSE)
 # ------------------------------------------------------------
 
 base_dir  <- DERIVED_DIR  # CHANGED: path from R/00_config.R
-coexp_dir <- file.path(base_dir, "coexposure_outputs")
+coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZONE_MAIN
 final_dir <- file.path(coexp_dir, "final_analytic_panel")
 
 out_dir <- file.path(final_dir, "ozone_validation_QA")
@@ -951,7 +951,7 @@ suppressPackageStartupMessages({
 sf::sf_use_s2(FALSE)
 
 base_dir  <- DERIVED_DIR  # CHANGED: path from R/00_config.R
-coexp_dir <- file.path(base_dir, "coexposure_outputs")
+coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZONE_MAIN
 final_dir <- file.path(coexp_dir, "final_analytic_panel")
 
 in_final_rdata <- file.path(final_dir, "district_year_final_analytic_panel.RData")
@@ -1418,7 +1418,7 @@ suppressPackageStartupMessages({
 # PATHS
 # ------------------------------------------------------------
 base_dir  <- DERIVED_DIR  # CHANGED: path from R/00_config.R
-coexp_dir <- file.path(base_dir, "coexposure_outputs")
+coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZONE_MAIN
 final_dir <- file.path(coexp_dir, "final_analytic_panel")
 
 in_final_rdata <- file.path(final_dir, "district_year_final_analytic_panel.RData")
@@ -1575,7 +1575,7 @@ for (v in exposure_vars) {
 
 exposure_labels <- c(
   days_heat_eh_paper = "Extreme heat",
-  days_ozone_ge140_ugm3 = "Ozone >= 140 ug/m3",
+  days_ozone_ge140_ugm3 = "Ozone >= 70 ppb",
   days_smoke_gt0 = "Wildfire smoke > 0 ug/m3",
   days_smoke_gt5 = "Wildfire smoke > 5 ug/m3",
   days_wildfire_burn_any = "Wildfire burn",
@@ -1984,7 +1984,7 @@ p_b <- ggplot(fig2_b, aes(x = year, y = mean_district_days, color = exposure, sh
 fig2 <- p_a / p_b +
   plot_annotation(
     title = "Climate hazard exposure increased along both extensive and intensive margins",
-    subtitle = "Main hazards: extreme heat, ozone >= 140 ug/m3, wildfire smoke > 0 ug/m3, tropical cyclone exposure, and wildfire burn",
+    subtitle = "Main hazards: extreme heat, ozone >= 70 ppb, wildfire smoke > 0 ug/m3, tropical cyclone exposure, and wildfire burn",
     theme = theme(
       plot.title = element_text(face = "bold", size = 18),
       plot.subtitle = element_text(size = 12)
@@ -2318,7 +2318,7 @@ clean_exposure_label <- function(x) {
   dplyr::recode(
     x,
     "Extreme heat" = "Heat",
-    "Ozone >= 140 ug/m3" = "Ozone ≥ 140 μg/m³",
+    "Ozone >= 70 ppb" = "Ozone ≥ 70 ppb",
     "Wildfire smoke > 0 ug/m3" = "Smoke > 0 μg/m³",
     "Wildfire smoke > 5 ug/m3" = "Smoke > 5 μg/m³",
     "Tropical cyclone / storm" = "Tropical Storm",
@@ -2398,7 +2398,7 @@ write_word_tsv(table_s1_word, "Table_S1_extensive_margin_word_ready.tsv")
 
 table_s2_keep <- c(
   "Extreme heat",
-  "Ozone >= 140 ug/m3",
+  "Ozone >= 70 ppb",
   "Wildfire smoke > 0 ug/m3",
   "Tropical cyclone / storm",
   "Wildfire burn",
@@ -2471,7 +2471,7 @@ write_word_tsv(table_s2_word, "Table_S2_hazard_intensity_2013_2022_word_ready.ts
 
 table_s3_keep <- c(
   "Extreme heat",
-  "Ozone >= 140 ug/m3",
+  "Ozone >= 70 ppb",
   "Wildfire smoke > 0 ug/m3",
   "Tropical cyclone / storm",
   "Wildfire burn",
@@ -2524,7 +2524,7 @@ label_primary_pair <- function(x) {
     stringr::str_replace("^primary_", "") |>
     stringr::str_replace_all("__and__", " + ") |>
     stringr::str_replace_all("heat_eh_paper", "Heat") |>
-    stringr::str_replace_all("ozone_ge140_ugm3", "Ozone ≥ 140 μg/m³") |>
+    stringr::str_replace_all("ozone_ge140_ugm3", "Ozone ≥ 70 ppb") |>
     stringr::str_replace_all("smoke_gt0", "Smoke > 0 μg/m³") |>
     stringr::str_replace_all("tc_storm_or_hurricane", "Tropical Storm") |>
     stringr::str_replace_all("wildfire_burn_any", "Wildfire Burn")
@@ -2572,7 +2572,7 @@ label_supp_pair <- function(x) {
     stringr::str_replace("^supp_", "") |>
     stringr::str_replace_all("__and__", " + ") |>
     stringr::str_replace_all("heat_eh_paper", "Heat") |>
-    stringr::str_replace_all("ozone_ge140_ugm3", "Ozone ≥ 140 μg/m³") |>
+    stringr::str_replace_all("ozone_ge140_ugm3", "Ozone ≥ 70 ppb") |>
     stringr::str_replace_all("smoke_gt5", "Smoke > 5 μg/m³") |>
     stringr::str_replace_all("tc_hurricane", "Hurricane") |>
     stringr::str_replace_all("wildfire_burn_any", "Wildfire Burn")
@@ -2669,7 +2669,7 @@ write_word_tsv(table_s6_word, "Table_S6_top_pairwise_by_region_word_ready.tsv")
 
 table_s7_vars <- c(
   "Heat (days)" = "days_heat_eh_paper",
-  "Ozone ≥ 140 μg/m³ (days)" = "days_ozone_ge140_ugm3",
+  "Ozone ≥ 70 ppb (days)" = "days_ozone_ge140_ugm3",
   "Wildfire smoke > 0 μg/m³ (days)" = "days_smoke_gt0",
   "Tropical storm (days)" = tc_var,
   "Wildfire burn (days)" = "days_wildfire_burn_any",
@@ -2831,7 +2831,7 @@ sf::sf_use_s2(FALSE)
 # ------------------------------------------------------------
 
 base_dir <- DERIVED_DIR  # CHANGED: path from R/00_config.R
-coexp_dir <- file.path(base_dir, "coexposure_outputs")
+coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZONE_MAIN
 final_dir <- file.path(coexp_dir, "final_analytic_panel")
 
 out_dir <- file.path(
@@ -3261,7 +3261,7 @@ if (!("tc_hurricane" %in% names(daily_dt)) && "tc_hurricane_day" %in% names(dail
 
 annual_main_hazards <- c(
   "Heat" = "days_heat_eh_paper",
-  "Ozone >=140 ug/m3" = "days_ozone_ge140_ugm3",
+  "Ozone >=70 ppb" = "days_ozone_ge140_ugm3",
   "Smoke >0 ug/m3" = "days_smoke_gt0",
   "Tropical Storm" = "days_tc_storm_or_hurricane",
   "Wildfire Burn" = "days_wildfire_burn_any"
@@ -3288,35 +3288,35 @@ annual_aggregate <- annual_aggregate[annual_aggregate %in% names(annual_dt)]
 
 annual_main_pairs <- c(
   "Heat + Smoke >0 ug/m3" = "primary_heat_eh_paper__and__smoke_gt0",
-  "Smoke >0 ug/m3 + Ozone >=140 ug/m3" = "primary_smoke_gt0__and__ozone_ge140_ugm3",
-  "Heat + Ozone >=140 ug/m3" = "primary_heat_eh_paper__and__ozone_ge140_ugm3",
+  "Smoke >0 ug/m3 + Ozone >=70 ppb" = "primary_smoke_gt0__and__ozone_ge140_ugm3",
+  "Heat + Ozone >=70 ppb" = "primary_heat_eh_paper__and__ozone_ge140_ugm3",
   "Smoke >0 ug/m3 + Wildfire Burn" = "primary_smoke_gt0__and__wildfire_burn_any",
   "Heat + Wildfire Burn" = "primary_heat_eh_paper__and__wildfire_burn_any",
-  "Ozone >=140 ug/m3 + Wildfire Burn" = "primary_ozone_ge140_ugm3__and__wildfire_burn_any",
+  "Ozone >=70 ppb + Wildfire Burn" = "primary_ozone_ge140_ugm3__and__wildfire_burn_any",
   "Smoke >0 ug/m3 + Tropical Storm" = "primary_smoke_gt0__and__tc_storm_or_hurricane",
   "Heat + Tropical Storm" = "primary_heat_eh_paper__and__tc_storm_or_hurricane",
-  "Ozone >=140 ug/m3 + Tropical Storm" = "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane",
+  "Ozone >=70 ppb + Tropical Storm" = "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane",
   "Tropical Storm + Wildfire Burn" = "primary_tc_storm_or_hurricane__and__wildfire_burn_any"
 )
 annual_main_pairs <- annual_main_pairs[annual_main_pairs %in% names(annual_dt)]
 
 annual_supp_pairs <- c(
   "Heat + Smoke >5 ug/m3" = "supp_heat_eh_paper__and__smoke_gt5",
-  "Smoke >5 ug/m3 + Ozone >=140 ug/m3" = "supp_smoke_gt5__and__ozone_ge140_ugm3",
+  "Smoke >5 ug/m3 + Ozone >=70 ppb" = "supp_smoke_gt5__and__ozone_ge140_ugm3",
   "Heat + Hurricane" = "supp_heat_eh_paper__and__tc_hurricane",
   "Smoke >5 ug/m3 + Hurricane" = "supp_smoke_gt5__and__tc_hurricane",
-  "Ozone >=140 ug/m3 + Hurricane" = "supp_ozone_ge140_ugm3__and__tc_hurricane",
+  "Ozone >=70 ppb + Hurricane" = "supp_ozone_ge140_ugm3__and__tc_hurricane",
   "Smoke >5 ug/m3 + Wildfire Burn" = "supp_smoke_gt5__and__wildfire_burn_any",
   "Hurricane + Wildfire Burn" = "supp_tc_hurricane__and__wildfire_burn_any"
 )
 annual_supp_pairs <- annual_supp_pairs[annual_supp_pairs %in% names(annual_dt)]
 
 annual_main_threeplus <- c(
-  "Heat + Ozone >=140 ug/m3 + Tropical Storm" =
+  "Heat + Ozone >=70 ppb + Tropical Storm" =
     "primary_heat_eh_paper__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane",
-  "Heat + Ozone >=140 ug/m3 + Wildfire Burn" =
+  "Heat + Ozone >=70 ppb + Wildfire Burn" =
     "primary_heat_eh_paper__and__ozone_ge140_ugm3__and__wildfire_burn_any",
-  "Heat + Smoke >0 ug/m3 + Ozone >=140 ug/m3" =
+  "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb" =
     "primary_heat_eh_paper__and__smoke_gt0__and__ozone_ge140_ugm3",
   "Heat + Smoke >0 ug/m3 + Tropical Storm" =
     "primary_heat_eh_paper__and__smoke_gt0__and__tc_storm_or_hurricane",
@@ -3324,35 +3324,35 @@ annual_main_threeplus <- c(
     "primary_heat_eh_paper__and__smoke_gt0__and__wildfire_burn_any",
   "Heat + Tropical Storm + Wildfire Burn" =
     "primary_heat_eh_paper__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Ozone >=140 ug/m3 + Tropical Storm + Wildfire Burn" =
+  "Ozone >=70 ppb + Tropical Storm + Wildfire Burn" =
     "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Smoke >0 ug/m3 + Ozone >=140 ug/m3 + Tropical Storm" =
+  "Smoke >0 ug/m3 + Ozone >=70 ppb + Tropical Storm" =
     "primary_smoke_gt0__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane",
-  "Smoke >0 ug/m3 + Ozone >=140 ug/m3 + Wildfire Burn" =
+  "Smoke >0 ug/m3 + Ozone >=70 ppb + Wildfire Burn" =
     "primary_smoke_gt0__and__ozone_ge140_ugm3__and__wildfire_burn_any",
   "Smoke >0 ug/m3 + Tropical Storm + Wildfire Burn" =
     "primary_smoke_gt0__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Heat + Smoke >0 ug/m3 + Ozone >=140 ug/m3 + Tropical Storm" =
+  "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb + Tropical Storm" =
     "primary_heat_eh_paper__and__smoke_gt0__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane",
-  "Heat + Smoke >0 ug/m3 + Ozone >=140 ug/m3 + Wildfire Burn" =
+  "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb + Wildfire Burn" =
     "primary_heat_eh_paper__and__smoke_gt0__and__ozone_ge140_ugm3__and__wildfire_burn_any",
   "Heat + Smoke >0 ug/m3 + Tropical Storm + Wildfire Burn" =
     "primary_heat_eh_paper__and__smoke_gt0__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Heat + Ozone >=140 ug/m3 + Tropical Storm + Wildfire Burn" =
+  "Heat + Ozone >=70 ppb + Tropical Storm + Wildfire Burn" =
     "primary_heat_eh_paper__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Smoke >0 ug/m3 + Ozone >=140 ug/m3 + Tropical Storm + Wildfire Burn" =
+  "Smoke >0 ug/m3 + Ozone >=70 ppb + Tropical Storm + Wildfire Burn" =
     "primary_smoke_gt0__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Heat + Smoke >0 ug/m3 + Ozone >=140 ug/m3 + Tropical Storm + Wildfire Burn" =
+  "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb + Tropical Storm + Wildfire Burn" =
     "primary_heat_eh_paper__and__smoke_gt0__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane__and__wildfire_burn_any"
 )
 annual_main_threeplus <- annual_main_threeplus[annual_main_threeplus %in% names(annual_dt)]
 
 annual_supp_threeplus <- c(
-  "Heat + Ozone >=140 ug/m3 + Hurricane" =
+  "Heat + Ozone >=70 ppb + Hurricane" =
     "supp_heat_eh_paper__and__ozone_ge140_ugm3__and__tc_hurricane",
-  "Heat + Ozone >=140 ug/m3 + Wildfire Burn" =
+  "Heat + Ozone >=70 ppb + Wildfire Burn" =
     "supp_heat_eh_paper__and__ozone_ge140_ugm3__and__wildfire_burn_any",
-  "Heat + Smoke >5 ug/m3 + Ozone >=140 ug/m3" =
+  "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb" =
     "supp_heat_eh_paper__and__smoke_gt5__and__ozone_ge140_ugm3",
   "Heat + Smoke >5 ug/m3 + Hurricane" =
     "supp_heat_eh_paper__and__smoke_gt5__and__tc_hurricane",
@@ -3360,25 +3360,25 @@ annual_supp_threeplus <- c(
     "supp_heat_eh_paper__and__smoke_gt5__and__wildfire_burn_any",
   "Heat + Hurricane + Wildfire Burn" =
     "supp_heat_eh_paper__and__tc_hurricane__and__wildfire_burn_any",
-  "Ozone >=140 ug/m3 + Hurricane + Wildfire Burn" =
+  "Ozone >=70 ppb + Hurricane + Wildfire Burn" =
     "supp_ozone_ge140_ugm3__and__tc_hurricane__and__wildfire_burn_any",
-  "Smoke >5 ug/m3 + Ozone >=140 ug/m3 + Hurricane" =
+  "Smoke >5 ug/m3 + Ozone >=70 ppb + Hurricane" =
     "supp_smoke_gt5__and__ozone_ge140_ugm3__and__tc_hurricane",
-  "Smoke >5 ug/m3 + Ozone >=140 ug/m3 + Wildfire Burn" =
+  "Smoke >5 ug/m3 + Ozone >=70 ppb + Wildfire Burn" =
     "supp_smoke_gt5__and__ozone_ge140_ugm3__and__wildfire_burn_any",
   "Smoke >5 ug/m3 + Hurricane + Wildfire Burn" =
     "supp_smoke_gt5__and__tc_hurricane__and__wildfire_burn_any",
-  "Heat + Smoke >5 ug/m3 + Ozone >=140 ug/m3 + Hurricane" =
+  "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb + Hurricane" =
     "supp_heat_eh_paper__and__smoke_gt5__and__ozone_ge140_ugm3__and__tc_hurricane",
-  "Heat + Smoke >5 ug/m3 + Ozone >=140 ug/m3 + Wildfire Burn" =
+  "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb + Wildfire Burn" =
     "supp_heat_eh_paper__and__smoke_gt5__and__ozone_ge140_ugm3__and__wildfire_burn_any",
   "Heat + Smoke >5 ug/m3 + Hurricane + Wildfire Burn" =
     "supp_heat_eh_paper__and__smoke_gt5__and__tc_hurricane__and__wildfire_burn_any",
-  "Heat + Ozone >=140 ug/m3 + Hurricane + Wildfire Burn" =
+  "Heat + Ozone >=70 ppb + Hurricane + Wildfire Burn" =
     "supp_heat_eh_paper__and__ozone_ge140_ugm3__and__tc_hurricane__and__wildfire_burn_any",
-  "Smoke >5 ug/m3 + Ozone >=140 ug/m3 + Hurricane + Wildfire Burn" =
+  "Smoke >5 ug/m3 + Ozone >=70 ppb + Hurricane + Wildfire Burn" =
     "supp_smoke_gt5__and__ozone_ge140_ugm3__and__tc_hurricane__and__wildfire_burn_any",
-  "Heat + Smoke >5 ug/m3 + Ozone >=140 ug/m3 + Hurricane + Wildfire Burn" =
+  "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb + Hurricane + Wildfire Burn" =
     "supp_heat_eh_paper__and__smoke_gt5__and__ozone_ge140_ugm3__and__tc_hurricane__and__wildfire_burn_any"
 )
 annual_supp_threeplus <- annual_supp_threeplus[annual_supp_threeplus %in% names(annual_dt)]
@@ -3398,24 +3398,24 @@ if (length(missing_daily_primary) > 0) {
 
 daily_primary_pairs <- c(
   "Heat + Smoke >0 ug/m3" = "primary_heat_eh_paper__and__smoke_gt0",
-  "Smoke >0 ug/m3 + Ozone >=140 ug/m3" = "primary_smoke_gt0__and__ozone_ge140_ugm3",
-  "Heat + Ozone >=140 ug/m3" = "primary_heat_eh_paper__and__ozone_ge140_ugm3",
+  "Smoke >0 ug/m3 + Ozone >=70 ppb" = "primary_smoke_gt0__and__ozone_ge140_ugm3",
+  "Heat + Ozone >=70 ppb" = "primary_heat_eh_paper__and__ozone_ge140_ugm3",
   "Smoke >0 ug/m3 + Wildfire Burn" = "primary_smoke_gt0__and__wildfire_burn_any",
   "Heat + Wildfire Burn" = "primary_heat_eh_paper__and__wildfire_burn_any",
-  "Ozone >=140 ug/m3 + Wildfire Burn" = "primary_ozone_ge140_ugm3__and__wildfire_burn_any",
+  "Ozone >=70 ppb + Wildfire Burn" = "primary_ozone_ge140_ugm3__and__wildfire_burn_any",
   "Smoke >0 ug/m3 + Tropical Storm" = "primary_smoke_gt0__and__tc_storm_or_hurricane",
   "Heat + Tropical Storm" = "primary_heat_eh_paper__and__tc_storm_or_hurricane",
-  "Ozone >=140 ug/m3 + Tropical Storm" = "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane",
+  "Ozone >=70 ppb + Tropical Storm" = "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane",
   "Tropical Storm + Wildfire Burn" = "primary_tc_storm_or_hurricane__and__wildfire_burn_any"
 )
 daily_primary_pairs <- daily_primary_pairs[daily_primary_pairs %in% names(daily_dt)]
 
 daily_supp_pairs <- c(
   "Heat + Smoke >5 ug/m3" = "supp_heat_eh_paper__and__smoke_gt5",
-  "Smoke >5 ug/m3 + Ozone >=140 ug/m3" = "supp_smoke_gt5__and__ozone_ge140_ugm3",
+  "Smoke >5 ug/m3 + Ozone >=70 ppb" = "supp_smoke_gt5__and__ozone_ge140_ugm3",
   "Heat + Hurricane" = "supp_heat_eh_paper__and__tc_hurricane",
   "Smoke >5 ug/m3 + Hurricane" = "supp_smoke_gt5__and__tc_hurricane",
-  "Ozone >=140 ug/m3 + Hurricane" = "supp_ozone_ge140_ugm3__and__tc_hurricane",
+  "Ozone >=70 ppb + Hurricane" = "supp_ozone_ge140_ugm3__and__tc_hurricane",
   "Smoke >5 ug/m3 + Wildfire Burn" = "supp_smoke_gt5__and__wildfire_burn_any",
   "Hurricane + Wildfire Burn" = "supp_tc_hurricane__and__wildfire_burn_any"
 )
@@ -4321,7 +4321,7 @@ options(timeout = 600)
 sf::sf_use_s2(FALSE)
 
 base_dir <- DERIVED_DIR  # CHANGED: path from R/00_config.R
-final_dir <- file.path(base_dir, "coexposure_outputs", "final_analytic_panel")
+final_dir <- file.path(base_dir, COEXP_SUBDIR, "final_analytic_panel")  # CHANGED: folder depends on OZONE_MAIN
 
 out_dir <- file.path(final_dir, "methods_district_area_numbers")
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)

@@ -35,7 +35,7 @@ require_input(WFBZ_GEOJSON, "Download wfbz_disasters_2000-2025.geojson from Harv
 #   - wfbz_disasters_2000-2025.geojson
 #
 # Ozone exposure:
-#   ozone_ge140_ugm3 = 1 if mean_ozone >= 140 ug/m3
+#   ozone_ge140_ugm3 = 1 if mean_ozone >= 70 ppb
 # ============================================================
 
 suppressPackageStartupMessages({
@@ -60,15 +60,15 @@ prism_base_dir <- file.path(base_dir, "prism_district_outputs_all_years")
 smoke_rdata <- file.path(base_dir, "district_smoke_daily.RData")
 smoke_csv   <- file.path(base_dir, "district_smoke_daily.csv")
 
-ozone_rdata <- file.path(base_dir, "district_ozone_daily_mean.RData")
-ozone_csv   <- file.path(base_dir, "district_ozone_daily_mean.csv")
+ozone_rdata <- OZONE_DAILY_RDATA  # CHANGED: main ozone input set by OZONE_MAIN in R/00_config.R
+ozone_csv   <- OZONE_DAILY_CSV  # CHANGED
 
 tc_rdata <- file.path(base_dir, "tc_stormr_district/district_tc_stormr_outputs.RData")
 ib_clean_valid_csv <- file.path(base_dir, "tc_stormr_district/ibtracs_NA_EP_clean_valid_for_stormr.csv")
 
 wfbz_path <- WFBZ_GEOJSON  # CHANGED: path from R/00_config.R
 
-coexp_dir <- file.path(base_dir, "coexposure_outputs")
+coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZONE_MAIN
 dir.create(coexp_dir, recursive = TRUE, showWarnings = FALSE)
 
 out_daily_fst <- file.path(coexp_dir, "district_day_2010_2023_hazards_coexposures.fst")
@@ -85,7 +85,7 @@ out_geom_gpkg <- file.path(coexp_dir, "district_geometry_2023_with_hazard_summar
 date_start <- as.Date("2010-01-01")
 date_end   <- as.Date("2023-12-31")
 
-ozone_threshold_ugm3 <- 140
+ozone_threshold_ugm3 <- OZONE_THRESHOLD_UGM3  # CHANGED: 137.2 ug/m3 = 70 ppb (was 140)
 
 # ------------------------------------------------------------
 # HELPERS
@@ -344,14 +344,14 @@ cat("Smoke rows:", format(nrow(smoke_daily), big.mark = ","), "\n")
 # 4) OZONE DAILY — READ EXISTING DAILY MDA8 MEAN OZONE OUTPUT
 # ------------------------------------------------------------
 # Manuscript definition:
-#   ozone exposure = district-days when daily MDA8 ozone >= 140 ug/m3.
+#   ozone exposure = district-days when daily MDA8 ozone >= 70 ppb.
 #
 # This section assumes the ozone file contains daily district-level area-weighted
 # MDA8 ozone in ug/m3. It creates the exceedance indicator at the DAILY level,
 # then the annual aggregation later sums ozone_ge140_ugm3 to
 # days_ozone_ge140_ugm3.
 
-if (file.exists(ozone_rdata)) {
+if (!is.na(ozone_rdata) && file.exists(ozone_rdata)) {  # CHANGED
 
   load(ozone_rdata)
 
@@ -408,7 +408,7 @@ if (length(miss_ozone) > 0) {
 
 ozone_daily[, join_id := std_join_id(join_id)]
 ozone_daily[, date := as.Date(date)]
-ozone_daily[, mean_ozone_ugm3 := safe_num(get(ozone_value_col))]
+ozone_daily[, mean_ozone_ugm3 := safe_num(get(ozone_value_col)) * OZONE_DAILY_TO_UGM3]  # CHANGED: Liu ppb to ug/m3
 
 # Keep one row per district-day. This prevents accidental duplicated ozone rows
 # from inflating annual exceedance-day counts.
@@ -426,7 +426,7 @@ ozone_daily <- ozone_daily[
 ozone_daily[!is.finite(mean_ozone_ugm3), mean_ozone_ugm3 := NA_real_]
 
 # Correct manuscript exceedance indicator:
-# daily district MDA8 ozone >= 140 ug/m3.
+# daily district MDA8 ozone >= 70 ppb.
 ozone_daily[
   ,
   ozone_ge140_ugm3 := as.integer(
@@ -984,7 +984,7 @@ gc()
 # ------------------------------------------------------------
 # PATHS
 # ------------------------------------------------------------
-in_dir <- file.path(DERIVED_DIR, "coexposure_outputs")  # CHANGED: path from R/00_config.R
+in_dir <- file.path(DERIVED_DIR, COEXP_SUBDIR)  # CHANGED: path from R/00_config.R
 
 in_fst <- file.path(
   in_dir,

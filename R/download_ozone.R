@@ -123,7 +123,7 @@ liu_file_index <- function() {
   idx <- idx[grepl("^CONUS_O3_MDA8_p01_daily_[0-9]{6}\\.nc$", idx$filename), ]
   idx$ym <- sub(".*_([0-9]{6})\\.nc$", "\\1", idx$filename)
   idx$year <- as.integer(substr(idx$ym, 1, 4))
-  idx <- idx[idx$year %in% OZONE_YEARS, ]
+  idx <- idx[idx$year %in% OZONE_LIU_YEARS, ]
   idx[order(idx$ym), ]
 }
 
