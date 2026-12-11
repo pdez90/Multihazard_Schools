@@ -21,6 +21,10 @@ rev_dir <- file.path(OUTPUT_DIR, "revision")
 dir.create(rev_dir, recursive = TRUE, showWarnings = FALSE)
 
 # Reads one run's tables and returns an environment holding the getters below.
+# Missing tables (for example, a sensitivity run that skipped the state case studies)
+# read as empty, so their rows come out as NA.
+rd <- function(path, ...) if (file.exists(path)) fread(path, ...) else data.table()
+
 make_env <- function(coexp_dir) {
   if (!dir.exists(file.path(coexp_dir, "final_analytic_panel"))) return(NULL)
   trend_dir   <- file.path(coexp_dir, "final_analytic_panel", "updated_results_exposure_trends")
@@ -30,17 +34,17 @@ make_env <- function(coexp_dir) {
   fl_dir      <- file.path(coexp_dir, "final_analytic_panel", "florida_infrastructure_case_study_FINAL", "tables")
   co_dir      <- file.path(coexp_dir, "final_analytic_panel", "colorado_infrastructure_case_study_FINAL", "tables")
 
-  s1  <- fread(file.path(trend_dir, "Table_S1_extensive_margin_max_hazard_category_by_year.csv"))
-  s2  <- fread(file.path(trend_dir, "Table_S2_exposure_intensity_2013_2022.csv"))
-  s4  <- fread(file.path(trend_dir, "Table_S4_panel_FE_annual_trends.csv"))
-  s7  <- fread(file.path(trend_dir, "Table_S7_urbanicity_exposure_summary.csv"))
-  s8  <- fread(file.path(race_dir, "Table_S8_descriptive_quartile_gradients_word_ready.csv"))
-  rr  <- fread(file.path(race_dir, "race_disparity_regression_results_all_models.csv"))
-  rs  <- fread(file.path(race_dir, "race_disparity_stratified_results_region_nces.csv"))
-  fin <- fread(file.path(finance_dir, "Table_National_finance_hazard_models_long.csv"))
-  fst_ <- fread(file.path(finance_dir, "Table_National_finance_heterogeneity_stratified_long.csv"))
-  fri <- fread(file.path(finance_dir, "Table_National_finance_race_interactions_long.csv"))
-  md  <- fread(file.path(md_dir, "MD_adjusted_hazard_facility_models_full.csv"))
+  s1  <- rd(file.path(trend_dir, "Table_S1_extensive_margin_max_hazard_category_by_year.csv"))
+  s2  <- rd(file.path(trend_dir, "Table_S2_exposure_intensity_2013_2022.csv"))
+  s4  <- rd(file.path(trend_dir, "Table_S4_panel_FE_annual_trends.csv"))
+  s7  <- rd(file.path(trend_dir, "Table_S7_urbanicity_exposure_summary.csv"))
+  s8  <- rd(file.path(race_dir, "Table_S8_descriptive_quartile_gradients_word_ready.csv"))
+  rr  <- rd(file.path(race_dir, "race_disparity_regression_results_all_models.csv"))
+  rs  <- rd(file.path(race_dir, "race_disparity_stratified_results_region_nces.csv"))
+  fin <- rd(file.path(finance_dir, "Table_National_finance_hazard_models_long.csv"))
+  fst_ <- rd(file.path(finance_dir, "Table_National_finance_heterogeneity_stratified_long.csv"))
+  fri <- rd(file.path(finance_dir, "Table_National_finance_race_interactions_long.csv"))
+  md  <- rd(file.path(md_dir, "MD_adjusted_hazard_facility_models_full.csv"))
 
   # ------------------------------------------------------------
   # Getters: each returns list(value, se)
@@ -72,7 +76,7 @@ make_env <- function(coexp_dir) {
   g_fstr <- function(stratum, outc, haz) pick(fst_[strata_value == stratum & outcome == outc & hazard == haz], "estimate", "se")
   g_fri  <- function(race, outc, haz) pick(fri[race_var == race & outcome == outc & hazard == haz], "interaction_estimate", "interaction_se")
   g_md   <- function(outc, haz) pick(md[outcome == outc & hazard == haz], "estimate", "se")
-  g_nrow <- function(path) list(value = nrow(fread(path)), se = NA_real_)
+  g_nrow <- function(path) list(value = if (file.exists(path)) nrow(fread(path)) else NA_real_, se = NA_real_)
   g_none <- function() list(value = NA_real_, se = NA_real_)
 
   environment()
@@ -253,7 +257,7 @@ out[, significant_before := !is.na(manuscript_se) & abs(manuscript_value / manus
 out[, significant_now := !is.na(rebuilt_se) & abs(rebuilt_value / rebuilt_se) >= 1.96]
 
 num_cols <- c("rebuilt_value", "rebuilt_se", "change", "rel_change_pct", "wang137_value", "wang137_se", "liu_highest_cell_value")
-out[, (num_cols) := lapply(.SD, function(x) signif(x, 4)), .SDcols = num_cols]
+out[, (num_cols) := lapply(.SD, function(x) signif(x, 6)), .SDcols = num_cols]
 
 # ------------------------------------------------------------
 # Abstract and key point claims
