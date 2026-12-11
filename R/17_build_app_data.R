@@ -1,0 +1,195 @@
+# ============================================================
+# 17_build_app_data.R
+# Builds the compact data files the Shiny companion site reads (app/data/).
+#
+# NEW CODE, not in the Rmd. Run it after run_all.R and 15_reviewer_analyses.R.
+# Everything the app shows is computed here, so the app itself does no heavy work.
+# The district boundaries are simplified with rmapshaper so the map loads quickly.
+# ============================================================
+
+source(here::here("R", "00_config.R"))
+
+suppressPackageStartupMessages({
+  library(data.table)
+  library(fst)
+  library(sf)
+  library(rmapshaper)
+})
+
+app_dir  <- here::here("app", "data")
+rev_dir  <- here::here("output", "revision")
+final    <- FINAL_DIR
+dir.create(app_dir, recursive = TRUE, showWarnings = FALSE)
+
+keep_share <- as.numeric(Sys.getenv("APP_SIMPLIFY_KEEP", "0.03"))
+
+state_abb <- c(
+  "01" = "AL", "04" = "AZ", "05" = "AR", "06" = "CA", "08" = "CO", "09" = "CT", "10" = "DE",
+  "11" = "DC", "12" = "FL", "13" = "GA", "16" = "ID", "17" = "IL", "18" = "IN", "19" = "IA",
+  "20" = "KS", "21" = "KY", "22" = "LA", "23" = "ME", "24" = "MD", "25" = "MA", "26" = "MI",
+  "27" = "MN", "28" = "MS", "29" = "MO", "30" = "MT", "31" = "NE", "32" = "NV", "33" = "NH",
+  "34" = "NJ", "35" = "NM", "36" = "NY", "37" = "NC", "38" = "ND", "39" = "OH", "40" = "OK",
+  "41" = "OR", "42" = "PA", "44" = "RI", "45" = "SC", "46" = "SD", "47" = "TN", "48" = "TX",
+  "49" = "UT", "50" = "VT", "51" = "VA", "53" = "WA", "54" = "WV", "55" = "WI", "56" = "WY"
+)
+region_of <- function(st) {
+  fcase(
+    st %in% c("09", "23", "25", "33", "34", "36", "42", "44", "50"), "Northeast",
+    st %in% c("17", "18", "19", "20", "26", "27", "29", "31", "38", "39", "46", "55"), "Midwest",
+    st %in% c("01", "05", "10", "11", "12", "13", "21", "22", "24", "28", "37", "40", "45", "47", "48", "51", "54"), "South",
+    st %in% c("04", "06", "08", "16", "30", "32", "35", "41", "49", "53", "56"), "West",
+    default = NA_character_
+  )
+}
+std_id <- function(x) {
+  x <- gsub("[^0-9]", "", as.character(x))
+  fifelse(nchar(x) > 0 & nchar(x) < 7, formatC(as.integer(x), width = 7, flag = "0"), x)
+}
+
+hazards <- c(
+  heat = "days_heat_eh_paper",
+  smoke = "days_smoke_gt0",
+  ozone = "days_ozone_ge140_ugm3",
+  burn = "days_wildfire_burn_any",
+  storm = "days_tc_storm_or_hurricane",
+  at2 = "primary_days_atleast_2_hazards",
+  at3 = "primary_days_atleast_3_hazards"
+)
+
+# ------------------------------------------------------------
+# 1) District-year panel
+# ------------------------------------------------------------
+panel_file <- file.path(final, "district_year_final_analytic_panel_directory_dcd.fst")
+keep_cols <- c("join_id", "year", "district_name", "enrollment", "pct_hispanic", "pct_black",
+               "pct_asian", "pct_aian", "pct_white", "nces_locale_group4", "est_population_5_17_poverty_pct",
+               unname(hazards), "rev_total_pp", "rev_local_pp", "rev_local_prop_tax_pp",
+               "rev_state_pp", "rev_fed_pp", "dcd_fundinggap", "dcd_funding_gap_pct_predcost")
+avail <- names(read_fst(panel_file, from = 1, to = 1))
+dy <- as.data.table(read_fst(panel_file, columns = intersect(keep_cols, avail)))
+setnames(dy, unname(hazards), names(hazards))
+dy[, join_id := std_id(join_id)]
+dy[, st := substr(join_id, 1, 2)]
+dy <- dy[st %in% names(state_abb)]
+dy[, `:=`(state = unname(state_abb[st]), region = region_of(st), year = as.integer(year))]
+if ("nces_locale_group4" %in% names(dy)) {
+  dy[, urbanicity := fcase(grepl("city", tolower(nces_locale_group4)), "City",
+                           grepl("suburb", tolower(nces_locale_group4)), "Suburb",
+                           grepl("town", tolower(nces_locale_group4)), "Town",
+                           grepl("rural", tolower(nces_locale_group4)), "Rural",
+                           default = NA_character_)]
+  dy[, nces_locale_group4 := NULL]
+}
+dy[, composite := heat + smoke + ozone + burn + storm]
+for (r in c("hispanic", "black", "asian", "aian", "white")) {
+  v <- paste0("pct_", r)
+  if (v %in% names(dy)) dy[get(v) > 1.5, (v) := get(v) / 100]
+}
+num_cols <- setdiff(names(dy)[vapply(dy, is.numeric, logical(1))], "year")
+for (v in num_cols) set(dy, j = v, value = round(dy[[v]], 3))
+write_fst(dy, file.path(app_dir, "district_year.fst"), compress = 100)
+
+# ------------------------------------------------------------
+# 2) Simplified district boundaries, one per district
+# ------------------------------------------------------------
+geo_file <- file.path(COEXP_DIR, "district_geometry_2023_with_hazard_summaries.gpkg")
+lyr <- st_layers(geo_file)$name[1]
+g <- st_read(geo_file, query = sprintf('SELECT join_id, geom FROM "%s"', lyr), quiet = TRUE)
+g$join_id <- std_id(g$join_id)
+g <- g[!duplicated(g$join_id) & g$join_id %in% dy$join_id, ]
+g <- st_make_valid(st_transform(g, 4326))
+# The national file is too large for mapshaper's JavaScript engine in one piece,
+# so it is simplified one state at a time.
+g$st <- substr(g$join_id, 1, 2)
+g <- do.call(rbind, lapply(split(g, g$st), function(x) ms_simplify(x, keep = keep_share, keep_shapes = TRUE)))
+g$st <- NULL
+g <- st_make_valid(g)
+g <- st_cast(g, "MULTIPOLYGON")
+names_latest <- dy[order(-year), .(district_name = district_name[1], state = state[1]), by = join_id]
+g <- merge(g, names_latest, by = "join_id", all.x = TRUE)
+saveRDS(g, file.path(app_dir, "districts.rds"), compress = "xz")
+
+# ------------------------------------------------------------
+# 3) Trends
+# ------------------------------------------------------------
+hz <- c(names(hazards), "composite")
+long <- melt(dy, id.vars = c("join_id", "year", "region", "urbanicity"), measure.vars = hz,
+             variable.name = "hazard", value.name = "days")
+trend_nat <- long[, .(mean_days = mean(days, na.rm = TRUE), pct_any = 100 * mean(days > 0, na.rm = TRUE)), by = .(hazard, year)]
+trend_reg <- long[!is.na(region), .(mean_days = mean(days, na.rm = TRUE)), by = .(hazard, year, group = region)]
+trend_urb <- long[!is.na(urbanicity), .(mean_days = mean(days, na.rm = TRUE)), by = .(hazard, year, group = urbanicity)]
+saveRDS(list(
+  national = trend_nat, region = trend_reg, urbanicity = trend_urb,
+  fe_trends = fread(file.path(final, "updated_results_exposure_trends", "Table_S4_panel_FE_annual_trends.csv")),
+  obs_exp = fread(file.path(rev_dir, "D_observed_vs_expected_coexposure.csv")),
+  obs_exp_pairs = fread(file.path(rev_dir, "D_observed_vs_expected_pairs.csv"))
+), file.path(app_dir, "trends.rds"))
+
+# ------------------------------------------------------------
+# 4) Disparities
+# ------------------------------------------------------------
+race_b <- fread(file.path(rev_dir, "B_bh_qvalues_race.csv"))
+race_s <- fread(file.path(rev_dir, "B_bh_qvalues_race_strat.csv"))
+efg    <- fread(file.path(rev_dir, "EFG_race_model_robustness_long.csv"))
+saveRDS(list(race = race_b, strat = race_s, robust = efg), file.path(app_dir, "disparities.rds"))
+
+# ------------------------------------------------------------
+# 5) Finance
+# ------------------------------------------------------------
+fin_dir <- file.path(final, "national_finance_heterogeneity_analysis_UPDATED", "tables")
+dcd_long <- file.path(fin_dir, "Table_National_DCD_adequacy_hazard_models_long.csv")
+dcd_race <- file.path(fin_dir, "Table_National_DCD_adequacy_race_interactions_long.csv")
+
+# Revenue composition by quartile of each district's 2013-2022 average exposure.
+avg <- dy[year %between% c(2013, 2022), lapply(.SD, mean, na.rm = TRUE), by = join_id, .SDcols = hz]
+q_long <- melt(avg, id.vars = "join_id", variable.name = "hazard", value.name = "avg_days")
+q_long[, quartile := {
+  br <- unique(quantile(avg_days, seq(0, 1, 0.25), na.rm = TRUE))
+  if (length(br) < 5) {
+    # Many zeros: zero exposure versus thirds of the exposed districts.
+    pos <- avg_days > 0
+    b2 <- unique(quantile(avg_days[pos], c(0, 1/3, 2/3, 1), na.rm = TRUE))
+    fifelse(avg_days == 0, "None", paste0("Exposed group ", findInterval(avg_days, b2, rightmost.closed = TRUE)))
+  } else paste0("Q", findInterval(avg_days, br, rightmost.closed = TRUE))
+}, by = hazard]
+fin_vars <- intersect(c("rev_total_pp", "rev_local_pp", "rev_local_prop_tax_pp", "rev_state_pp", "rev_fed_pp", "dcd_fundinggap"), names(dy))
+fin_panel <- merge(dy[, c("join_id", "year", fin_vars), with = FALSE], q_long[, .(join_id, hazard, quartile)],
+                   by = "join_id", allow.cartesian = TRUE)
+explorer <- fin_panel[, lapply(.SD, median, na.rm = TRUE), by = .(hazard, quartile, year), .SDcols = fin_vars]
+
+saveRDS(list(
+  national = fread(file.path(rev_dir, "B_bh_qvalues_fin.csv")),
+  race = fread(file.path(rev_dir, "B_bh_qvalues_fin_race.csv")),
+  strat = fread(file.path(rev_dir, "B_bh_qvalues_fin_strat.csv")),
+  dcd = if (file.exists(dcd_long)) fread(dcd_long) else data.table(),
+  dcd_race = if (file.exists(dcd_race)) fread(dcd_race) else data.table(),
+  explorer = explorer
+), file.path(app_dir, "finance.rds"))
+
+# ------------------------------------------------------------
+# 6) State case studies
+# ------------------------------------------------------------
+st_dirs <- c(CO = "colorado_infrastructure_case_study_FINAL",
+             MD = "maryland_infrastructure_case_study_FINAL",
+             FL = "florida_infrastructure_case_study_FINAL")
+rd <- function(...) { p <- file.path(...); if (file.exists(p)) fread(p) else data.table() }
+states <- lapply(names(st_dirs), function(s) {
+  t <- file.path(final, st_dirs[[s]], "tables")
+  out <- list(
+    data = rd(t, paste0(s, "_state_case_study_analysis_dataset.csv")),
+    models = rd(t, paste0(s, "_adjusted_hazard_facility_models_full.csv"))
+  )
+  if (nrow(out$data)) out$data[, join_id := std_id(join_id)]
+  if (s == "CO") {
+    out$hvac <- rd(t, "CO_hvac_analysis_dataset.csv")
+    if (nrow(out$hvac)) out$hvac[, join_id := std_id(join_id)]
+    out$hvac_models <- rd(t, "CO_hvac_hazard_models_full.csv")
+    out$hvac_quartiles <- rd(t, "Table_CO_hvac_by_hazard_quartile.csv")
+  }
+  out
+})
+names(states) <- names(st_dirs)
+saveRDS(states, file.path(app_dir, "states.rds"))
+
+sizes <- file.info(list.files(app_dir, full.names = TRUE))
+print(data.table(file = basename(rownames(sizes)), MB = round(sizes$size / 1e6, 2)))
+cat("Total MB:", round(sum(sizes$size) / 1e6, 1), "\n")

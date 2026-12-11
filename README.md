@@ -47,7 +47,9 @@ the files that no script can download. Everything the scripts write goes in
 | 12 | `12_race_disparities.R` | Race disparity models |
 | 13 | `13_state_case_studies.R` | Runs the Colorado, Maryland and Florida facility case studies (`13a`, `13b`, `13c`) |
 | 14 | `14_national_finance.R` | National finance and heterogeneity analyses |
-| 15 | `15_reviewer_analyses.R` | Placeholder for analyses requested by reviewers |
+| 15 | `15_reviewer_analyses.R` | Analyses requested by reviewers (ozone sensitivity, BH q-values, composite index, co-exposure under independence, robustness) |
+| 16 | `16_old_vs_new_numbers.R` | Compares every number cited in the manuscript with the rebuilt results |
+| 17 | `17_build_app_data.R` | Builds the compact data files for the Shiny companion site |
 
 A district has a heat day when its mean daily maximum temperature reaches both
 its own May-September 2010-2014 95th percentile and 90 F.
@@ -92,5 +94,6 @@ Every reference below was checked against its DOI record or landing page on 2026
 
 ## Website
 
-The `site/` folder holds a Quarto website that renders into `docs/` for GitHub
-Pages. Build it with `quarto render site`.
+The companion site is the Shiny app in `app/`, which [app/README.md](app/README.md) describes.
+`R/17_build_app_data.R` builds its data. The older Quarto skeleton in `site/` is kept for
+reference but is no longer the companion site.
