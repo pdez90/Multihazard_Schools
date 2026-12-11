@@ -30,11 +30,17 @@ suppressPackageStartupMessages({
 years_to_run <- OZONE_LIU_YEARS
 dir.create(OZONE_LIU_DIR, recursive = TRUE, showWarnings = FALSE)
 
-out_daily_csv    <- file.path(DERIVED_DIR, "district_ozone_liu_daily_mean.csv")
-out_annual_csv   <- file.path(DERIVED_DIR, "district_year_ozone_liu.csv")
-out_annual_rdata <- file.path(DERIVED_DIR, "district_year_ozone_liu.RData")
-out_diag_csv     <- file.path(DERIVED_DIR, "district_ozone_liu_daily_diagnostics.csv")
-done_dir         <- file.path(DERIVED_DIR, "ozone_liu_monthly_done")   # resume markers
+# OZONE_LIU_STAT=max takes each district's highest cell instead of its area-weighted mean,
+# for the sensitivity analysis on spatial averaging. The value column stays mean_ozone so
+# that step 08 reads either file the same way.
+liu_stat <- Sys.getenv("OZONE_LIU_STAT", "mean")
+stopifnot(liu_stat %in% c("mean", "max"))
+sfx <- if (liu_stat == "max") "_max" else ""
+out_daily_csv    <- file.path(DERIVED_DIR, if (liu_stat == "max") "district_ozone_liu_daily_max.csv" else "district_ozone_liu_daily_mean.csv")
+out_annual_csv   <- file.path(DERIVED_DIR, paste0("district_year_ozone_liu", sfx, ".csv"))
+out_annual_rdata <- file.path(DERIVED_DIR, paste0("district_year_ozone_liu", sfx, ".RData"))
+out_diag_csv     <- file.path(DERIVED_DIR, paste0("district_ozone_liu_daily", sfx, "_diagnostics.csv"))
+done_dir         <- file.path(DERIVED_DIR, paste0("ozone_liu_monthly_done", sfx))   # resume markers
 dir.create(done_dir, recursive = TRUE, showWarnings = FALSE)
 
 # Test mode: OZONE_TEST_MONTH=201301 (and optionally OZONE_TEST_DAYS=3) processes only that
@@ -154,7 +160,7 @@ for (i in seq_len(nrow(liu_index))) {
     d <- month_start + (k - 1)
     t_day <- Sys.time()
     r <- read_day(nc, lay, lon, lat, k)
-    vals <- exactextractr::exact_extract(r, d_y, "mean", progress = FALSE)
+    vals <- exactextractr::exact_extract(r, d_y, liu_stat, progress = FALSE)
     message("  ", d, " extracted in ", round(as.numeric(difftime(Sys.time(), t_day, units = "secs")), 1), " s")
     vals[!is.finite(vals)] <- NA_real_
     month_rows[[k]] <- data.table(
