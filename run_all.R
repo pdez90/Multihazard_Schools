@@ -31,6 +31,7 @@ steps <- list(
   list(id = "07",  script = "07_finance.R",              done = function() file.exists(file.path(DERIVED_DIR, "educationdata_big_revenue_panel_2010_2020_analytic.RData"))),
   list(id = "08",  script = "08_coexposure.R",           done = function() file.exists(file.path(COEXP_DIR, "district_year_hazard_combo_counts_2010_2023.RData"))),
   list(id = "09",  script = "09_urbanicity_density.R",   done = function() file.exists(file.path(COEXP_DIR, "district_year_hazard_combo_counts_2010_2023_urban_density.RData"))),
+  list(id = "09b", script = "09b_spatial_coverage_check.R", done = function() file.exists(file.path(COEXP_DIR, "rigorous_state_territory_coverage_check", "state_panel_coverage_rigorous.csv"))),
   list(id = "10",  script = "10_merge_analytic_panel.R", done = function() file.exists(file.path(FINAL_DIR, "district_year_final_analytic_panel_directory_dcd.RData"))),
   # analysis steps are cheap relative to the builds above and always rerun
   list(id = "11",  script = "11_descriptives_figures.R", done = function() FALSE),

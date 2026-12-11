@@ -41,6 +41,7 @@ the files that no script can download. Everything the scripts write goes in
 | 07 | `07_finance.R` | District finance panel (Education Data API) |
 | 08 | `08_coexposure.R` | Daily hazard indicators and co-exposure, district-year counts |
 | 09 | `09_urbanicity_density.R` | NCES locale, Census urban areas, population density |
+| 09b | `09b_spatial_coverage_check.R` | Hazard coverage check for CONUS, Alaska, Hawaii and the territories |
 | 10 | `10_merge_analytic_panel.R` | Merge race, finance, CCD directory, District Cost Database |
 | 11 | `11_descriptives_figures.R` | Ozone QA, maps, descriptive tables and main figures |
 | 12 | `12_race_disparities.R` | Race disparity models |
