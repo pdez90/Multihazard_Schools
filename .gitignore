@@ -35,3 +35,6 @@ site/.quarto/
 site/_freeze/
 
 .DS_Store
+
+# Shiny app data: built by R/17_build_app_data.R, added at publication
+app/data/
