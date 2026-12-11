@@ -58,6 +58,23 @@ wang_file_index <- function() {
   idx[idx$year %in% OZONE_YEARS, ][order(idx$year[idx$year %in% OZONE_YEARS]), ]
 }
 
+# Two 2015 members (8 and 9 June 2015) pass the zip CRC check but contain only zero bytes,
+# so they are not NetCDF files at all. This renames any such file to *.nc.badformat so
+# that 05a treats the day as missing.
+set_aside_non_netcdf <- function(year_dir) {
+  files <- list.files(year_dir, pattern = "^ozone-[0-9]{8}\\.nc$", recursive = TRUE, full.names = TRUE)
+  magic <- vapply(files, function(f) {
+    con <- file(f, "rb"); on.exit(close(con))
+    paste(as.character(readBin(con, "raw", 4)), collapse = "")
+  }, character(1))
+  ok <- startsWith(magic, "434446") | magic == "89484446"   # "CDF" classic or HDF5 (NetCDF-4)
+  for (f in files[!ok]) {
+    file.rename(f, paste0(f, ".badformat"))
+    warning("Set aside ", basename(f), " because it is not a NetCDF file", call. = FALSE)
+  }
+  basename(files[!ok])
+}
+
 # Downloads one year's zip and unpacks it into ozone_wang/<year>/.
 download_wang_year <- function(row) {
   dir.create(OZONE_WANG_DIR, recursive = TRUE, showWarnings = FALSE)
@@ -81,6 +98,7 @@ download_wang_year <- function(row) {
       file.rename(f, paste0(f, ".badcrc"))
       warning("Set aside ", b, " from ", row$key, " because of a bad CRC", call. = FALSE)
     }
+    bad <- c(bad, set_aside_non_netcdf(year_dir))
     n_days <- length(list.files(year_dir, pattern = "^ozone-[0-9]{8}\\.nc$", recursive = TRUE))
     expected <- if (row$year %% 4 == 0) 366 else 365
     if (n_days + length(bad) != expected) {
