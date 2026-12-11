@@ -7,6 +7,10 @@
 #   - The script sources R/00_config.R, and config variables replace the
 #     hardcoded absolute paths (lines marked "# CHANGED").
 #   - It reads the state facility files from data/raw/state_facilities/colorado.
+#   - NEW CODE, not in the Rmd: section 7b adds the adjusted hazard-facility regressions,
+#     which the Rmd never contained. They mirror the Maryland and Florida models, add
+#     specification variants (unadjusted, unweighted, excluding CDE-modeled campuses) and
+#     report Benjamini-Hochberg q-values within the Colorado family.
 #   - The two CDE HVAC files in data/raw/state_facilities/colorado are documented but not used yet.
 # ============================================================
 
@@ -837,6 +841,179 @@ ggsave(file.path(fig_dir, "Figure_CO_facility_maps_combined_4panel.png"),
 ggsave(file.path(fig_dir, "Figure_CO_facility_maps_combined_4panel.pdf"),
        combined_maps, width = 16, height = 11, bg = "white")
 
+
+# ------------------------------------------------------------
+# 7b) ADJUSTED HAZARD-FACILITY MODELS  (NEW CODE, not in the Rmd)
+# The Rmd's Colorado chunk stops at descriptives and maps. These models mirror the
+# Maryland and Florida case studies: one lm per facility outcome and hazard, with the
+# 2013-2020 district hazard average as the predictor and log population density and NCES
+# urbanicity as covariates. Variants test how the results depend on the specification.
+# ------------------------------------------------------------
+
+sig_stars <- function(p) {
+  fifelse(
+    is.na(p), "",
+    fifelse(p < 0.001, "***",
+            fifelse(p < 0.01, "**",
+                    fifelse(p < 0.05, "*",
+                            fifelse(p < 0.10, "†", ""))))
+  )
+}
+
+fmt_est <- function(est, se, p, digits = 3) {
+  fifelse(
+    is.na(est) | is.na(se),
+    "",
+    paste0(
+      sprintf(paste0("%.", digits, "f"), est),
+      " (", sprintf(paste0("%.", digits, "f"), se), ")",
+      sig_stars(p)
+    )
+  )
+}
+
+fit_lm_one <- function(dt, y, x, covars = character(0)) {
+  use_vars <- unique(c(y, x, covars))
+  use_vars <- use_vars[use_vars %in% names(dt)]
+  z <- copy(dt[, ..use_vars])
+
+  z[, (y) := safe_num(get(y))]
+  z[, (x) := safe_num(get(x))]
+  z <- z[is.finite(get(y)) & is.finite(get(x))]
+
+  covars_use <- covars[covars %in% names(z)]
+  covars_use <- covars_use[vapply(covars_use, function(v) {
+    if (is.numeric(z[[v]])) {
+      length(unique(z[[v]][is.finite(z[[v]])])) >= 2
+    } else {
+      length(unique(na.omit(as.character(z[[v]])))) >= 2
+    }
+  }, logical(1))]
+
+  z <- z[complete.cases(z[, c(y, x, covars_use), with = FALSE])]
+
+  if (nrow(z) < 20 || length(unique(z[[y]])) < 3 || length(unique(z[[x]])) < 3) {
+    return(data.table(
+      outcome = y, predictor = x, n = nrow(z),
+      estimate = NA_real_, se = NA_real_, p = NA_real_, r2 = NA_real_,
+      status = "skipped_low_n_or_low_variation"
+    ))
+  }
+
+  f <- as.formula(paste(y, "~", paste(c(x, covars_use), collapse = " + ")))
+  mod <- tryCatch(lm(f, data = z), error = function(e) NULL)
+
+  if (is.null(mod)) {
+    return(data.table(
+      outcome = y, predictor = x, n = nrow(z),
+      estimate = NA_real_, se = NA_real_, p = NA_real_, r2 = NA_real_,
+      status = "model_error"
+    ))
+  }
+
+  co <- summary(mod)$coefficients
+  if (!(x %in% rownames(co))) {
+    return(data.table(
+      outcome = y, predictor = x, n = nrow(z),
+      estimate = NA_real_, se = NA_real_, p = NA_real_,
+      r2 = summary(mod)$r.squared,
+      status = "term_missing"
+    ))
+  }
+
+  data.table(
+    outcome = y,
+    predictor = x,
+    n = nrow(z),
+    estimate = co[x, "Estimate"],
+    se = co[x, "Std. Error"],
+    p = co[x, "Pr(>|t|)"],
+    r2 = summary(mod)$r.squared,
+    status = "ok"
+  )
+}
+
+# Aggregates joined facility rows to districts. weighted = TRUE matches the descriptives
+# (square-footage weights). drop_modeled = TRUE keeps only campuses CDE assessed in person.
+co_aggregate <- function(rows, weighted = TRUE, drop_modeled = FALSE) {
+  r <- copy(rows[!is.na(join_id)])
+  if (drop_modeled) r <- r[!(tolower(trimws(as.character(modeled))) %in% c("yes", "y", "true", "1"))]
+  r[, w_use := if (weighted) facility_sqft else 1]
+  r[, .(
+    n_facilities = .N,
+    facility_age_mean = safe_weighted_mean(facility_age, w_use),
+    facility_age_p75 = safe_weighted_quantile(facility_age, w_use, 0.75),
+    facility_age_max = max_nonmissing(facility_age),
+    fci_mean = safe_weighted_mean(fci, w_use),
+    fci_p75 = safe_weighted_quantile(fci, w_use, 0.75),
+    adequacy_mean = safe_weighted_mean(adequacy_index, w_use),
+    poor_condition_pct = ifelse(sum(is.finite(fci)) > 0,
+                                100 * safe_weighted_mean(as.integer(fci >= 0.30), w_use), NA_real_)
+  ), by = join_id]
+}
+
+co_specs <- list(
+  main = list(label = "Adjusted, sqft-weighted, all campuses", weighted = TRUE, drop_modeled = FALSE,
+              covars = c("log_pop_density", "nces_urbanicity_4cat")),
+  unadjusted = list(label = "Unadjusted, sqft-weighted, all campuses", weighted = TRUE, drop_modeled = FALSE,
+                    covars = character(0)),
+  unweighted = list(label = "Adjusted, unweighted campus means, all campuses", weighted = FALSE, drop_modeled = FALSE,
+                    covars = c("log_pop_density", "nces_urbanicity_4cat")),
+  no_modeled = list(label = "Adjusted, sqft-weighted, excluding CDE-modeled campuses", weighted = TRUE, drop_modeled = TRUE,
+                    covars = c("log_pop_density", "nces_urbanicity_4cat"))
+)
+
+co_model_results <- rbindlist(lapply(names(co_specs), function(s) {
+  sp <- co_specs[[s]]
+  d <- merge(co_aggregate(co_raw_joined, sp$weighted, sp$drop_modeled), co_covars, by = "join_id", all.x = TRUE)
+  res <- rbindlist(lapply(facility_outcomes, function(y) {
+    rbindlist(lapply(names(hazard_avg_vars), function(h) {
+      ans <- fit_lm_one(d, y = y, x = hazard_avg_vars[[h]], covars = sp$covars)
+      ans[, `:=`(hazard = h, outcome_label = outcome_labels[y])]
+      ans
+    }), fill = TRUE)
+  }), fill = TRUE)
+  # Benjamini-Hochberg q-values within the Colorado family for this specification,
+  # as in 15_reviewer_analyses.R.
+  res[status == "ok", q_bh := p.adjust(p, method = "BH")]
+  res[, `:=`(spec = s, spec_label = sp$label, n_campuses_used = sum(d$n_facilities, na.rm = TRUE))]
+  res
+}), fill = TRUE)
+
+fwrite(co_model_results, file.path(tables_dir, "CO_adjusted_hazard_facility_models_full.csv"))
+fwrite(co_model_results[status != "ok"], file.path(tables_dir, "CHECK_CO_skipped_or_failed_models.csv"))
+
+co_model_ok <- co_model_results[status == "ok"]
+co_model_ok[, cell := fmt_est(estimate, se, p, 3)]
+
+table_s17_co <- dcast(co_model_ok[spec == "main"], outcome_label ~ hazard, value.var = "cell")
+setnames(table_s17_co, "outcome_label", "Outcome")
+save_word_table(table_s17_co, "Table_S17_CO_adjusted_hazard_facility_models_word_ready")
+
+table_s17_co_specs <- dcast(co_model_ok, outcome_label + hazard ~ spec, value.var = "cell")
+save_word_table(table_s17_co_specs, "Table_S17b_CO_models_by_specification_word_ready")
+
+plot_co <- co_model_ok[spec == "main" & outcome_label %in% c("Mean FCI", "Mean adequacy index",
+                                                             "Poor-condition facilities (%)", "Mean facility age")]
+if (nrow(plot_co) > 0) {
+  plot_co[, `:=`(ci_low = estimate - 1.96 * se, ci_high = estimate + 1.96 * se,
+                 hazard = factor(hazard, levels = rev(names(hazard_avg_vars))))]
+  p_coef_co <- ggplot(plot_co, aes(x = estimate, y = hazard)) +
+    geom_vline(xintercept = 0, linetype = "dashed") +
+    geom_errorbar(aes(xmin = ci_low, xmax = ci_high), width = 0, orientation = "y") +
+    geom_point(size = 1.8) +
+    facet_wrap(~ outcome_label, scales = "free_x") +
+    labs(
+      title = "Colorado case study: adjusted associations between climate hazards and facility conditions",
+      subtitle = "Models control for NCES urbanicity and log(population density + 1)",
+      x = "Coefficient estimate with 95% CI", y = NULL
+    ) +
+    theme_minimal(base_size = 11) +
+    theme(plot.title = element_text(face = "bold"), strip.text = element_text(face = "bold"))
+  ggsave(file.path(fig_dir, "Figure_CO_hazard_facility_coefficients.png"), p_coef_co, width = 12, height = 7, dpi = 300, bg = "white")
+  ggsave(file.path(fig_dir, "Figure_CO_hazard_facility_coefficients.pdf"), p_coef_co, width = 12, height = 7, bg = "white")
+}
+
 # ------------------------------------------------------------
 # 8) SAVE FINAL OBJECTS
 # ------------------------------------------------------------
@@ -850,6 +1027,7 @@ save(
   co_raw_joined,
   co_join_facility_agg,
   co_joined,
+  co_model_results,
   co_geom_map,
   table_s16_co,
   grey_by_metric,
