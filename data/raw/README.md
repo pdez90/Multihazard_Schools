@@ -13,7 +13,7 @@ variables named there.
 | SAIPE school district poverty estimates | `01_district_panel.R` | Urban Institute Education Data API (`educationdata` package) |
 | PRISM 800 m daily maximum temperature, 2010-2023 | `02_prism_heat.R` | https://data.prism.oregonstate.edu (the script deletes each zip after extraction) |
 | IBTrACS v04r01, North Atlantic + East Pacific | `04_tropical_cyclones.R` | https://www.ncei.noaa.gov/products/international-best-track-archive (to `ibtracs/`) |
-| Global daily MDA8 ozone 2013-2022 (Wang et al. 2025), ug/m3 | `05a_ozone_wang.R` | Zenodo 10.5281/zenodo.16683952, ~2 GB per year (to `ozone_wang/`) |
+| Global daily MDA8 ozone 2013-2022 (Wang et al. 2025), ug/m3 | `05a_ozone_wang.R` | Zenodo 10.5281/zenodo.16683952, ~2 GB per year (to `ozone_wang/`). The published 2017.zip matches its MD5 checksum but holds three damaged members (8, 16 and 17 September 2017). The downloader renames those files to `*.nc.badcrc`, so the pipeline treats the three days as missing. |
 | CONUS daily MDA8 ozone 1980-2023 (Liu et al. 2026), ppb | `05b_ozone_liu.R` | Yale Dataverse doi:10.60600/YU/M1WT9R, ~0.8 GB per month (to `ozone_liu/`) |
 | Enrollment by race, finance, CCD directory | `06`, `07`, `10` | Urban Institute Education Data API |
 | District Cost Database, 2026 v6 release, and its codebook | `10_merge_analytic_panel.R` | School Finance Indicators Database, Albert Shanker Institute and Rutgers Graduate School of Education, https://schoolfinancedata.org/download-data/ (to `dcd/`). The file covers about 12,000 districts each year from school year 2008-09 to 2022-23 (coded 2009 to 2023). The submitted manuscript used the 2025 release, which the site no longer lists, so the funding gap figures may shift slightly. |
