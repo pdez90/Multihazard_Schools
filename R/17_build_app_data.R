@@ -188,7 +188,59 @@ states <- lapply(names(st_dirs), function(s) {
   out
 })
 names(states) <- names(st_dirs)
-saveRDS(states, file.path(app_dir, "states.rds"))
+# Model results and group summaries are safe to publish. The district-level facility
+# measures come from state files whose reuse terms we have not confirmed (Colorado's came
+# by email from CDE), so they go in a separate file that stays out of the public repository
+# until those terms are clear. The app draws the state maps only when that file is present.
+states_models <- lapply(states, function(x) x[intersect(names(x), c("models", "hvac_models", "hvac_quartiles"))])
+states_maps   <- lapply(states, function(x) x[intersect(names(x), c("data", "hvac"))])
+saveRDS(states_models, file.path(app_dir, "states_models.rds"))
+saveRDS(states_maps, file.path(app_dir, "states_maps.rds"))
+if (file.exists(file.path(app_dir, "states.rds"))) file.remove(file.path(app_dir, "states.rds"))
+
+# The public district-year file leaves out the District Cost Database columns. Readers can
+# get those directly from schoolfinancedata.org. The app's finance explorer uses only the
+# group medians computed above.
+dy_public <- dy[, setdiff(names(dy), grep("^dcd_", names(dy), value = TRUE)), with = FALSE]
+write_fst(dy_public, file.path(app_dir, "district_year.fst"), compress = 100)
+
+# ------------------------------------------------------------
+# 7) Data dictionary for the downloadable district-year file
+# ------------------------------------------------------------
+dict <- data.table(
+  column = c("join_id", "district_name", "state", "st", "region", "urbanicity", "year", "enrollment",
+             "pct_hispanic", "pct_black", "pct_asian", "pct_aian", "pct_white", "est_population_5_17_poverty_pct",
+             "heat", "smoke", "ozone", "burn", "storm", "at2", "at3", "composite",
+             "rev_total_pp", "rev_local_pp", "rev_local_prop_tax_pp", "rev_state_pp", "rev_fed_pp"),
+  description = c(
+    "NCES local education agency ID (7 digits)", "District name", "State postal code", "State FIPS code",
+    "Census region", "NCES locale group (City, Suburb, Town, Rural)", "Calendar year", "Total enrollment",
+    "Share of students who are Hispanic", "Share of students who are Black", "Share of students who are Asian",
+    "Share of students who are American Indian or Alaska Native", "Share of students who are White",
+    "Share of children aged 5-17 living in poverty",
+    "Extreme heat days: district mean daily maximum temperature at or above both its May-September 2010-2014 95th percentile and 90 F",
+    "Wildfire smoke days: district mean smoke PM2.5 above 0",
+    "Ozone days: district mean maximum daily 8-hour ozone at or above 70 ppb (Liu et al.)",
+    "Wildfire burn days: days the district overlaps an active wildfire burn zone",
+    "Tropical storm days: days with tropical storm or hurricane force winds over the district",
+    "Days with two or more of the five hazards", "Days with three or more of the five hazards",
+    "Sum of the five hazards' days (a day with two hazards counts twice)",
+    "Total revenue per pupil", "Local revenue per pupil", "Local property tax revenue per pupil",
+    "State revenue per pupil", "Federal revenue per pupil"),
+  units = c("", "", "", "", "", "", "", "students", "proportion (0-1)", "proportion (0-1)", "proportion (0-1)",
+            "proportion (0-1)", "proportion (0-1)", "proportion (0-1)", rep("days per year", 8), rep("US dollars, nominal", 5)),
+  source = c(rep("NCES EDGE boundaries and Common Core of Data, via the Urban Institute Education Data Portal (ODC-By 1.0)", 2),
+             rep("Derived from the NCES district ID", 3), "NCES locale codes", "", "Common Core of Data, via the Urban Institute Education Data Portal (ODC-By 1.0)",
+             rep("Common Core of Data enrollment by race, via the Urban Institute Education Data Portal (ODC-By 1.0)", 5),
+             "Census SAIPE, via the Urban Institute Education Data Portal (ODC-By 1.0)",
+             "PRISM Climate Group, Oregon State University (free reproduction with attribution)",
+             "Childs et al. (2022), Harvard Dataverse (CC BY-SA 4.0)", "Liu et al. (2026), Yale Dataverse (CC BY 4.0)",
+             "Wilner et al. (2025), Harvard Dataverse (CC0 1.0)", "IBTrACS, NOAA NCEI (open access), with StormR wind fields",
+             rep("Computed from the five hazards above", 3),
+             rep("Common Core of Data finance (F-33), via the Urban Institute Education Data Portal (ODC-By 1.0)", 5))
+)
+stopifnot(all(dict$column %in% names(dy_public)))
+fwrite(dict, file.path(app_dir, "data_dictionary.csv"))
 
 sizes <- file.info(list.files(app_dir, full.names = TRUE))
 print(data.table(file = basename(rownames(sizes)), MB = round(sizes$size / 1e6, 2)))

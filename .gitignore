@@ -37,4 +37,9 @@ site/_freeze/
 .DS_Store
 
 # Shiny app data: built by R/17_build_app_data.R, added at publication
-app/data/
+# District-level state facility records stay local until their reuse terms are confirmed.
+!app/data/
+!app/data/*.rds
+!app/data/*.fst
+!app/data/*.csv
+app/data/states_maps.rds

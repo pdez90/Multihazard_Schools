@@ -1,0 +1,28 @@
+column,description,units,source
+join_id,NCES local education agency ID (7 digits),"","NCES EDGE boundaries and Common Core of Data, via the Urban Institute Education Data Portal (ODC-By 1.0)"
+district_name,District name,"","NCES EDGE boundaries and Common Core of Data, via the Urban Institute Education Data Portal (ODC-By 1.0)"
+state,State postal code,"",Derived from the NCES district ID
+st,State FIPS code,"",Derived from the NCES district ID
+region,Census region,"",Derived from the NCES district ID
+urbanicity,"NCES locale group (City, Suburb, Town, Rural)","",NCES locale codes
+year,Calendar year,"",""
+enrollment,Total enrollment,students,"Common Core of Data, via the Urban Institute Education Data Portal (ODC-By 1.0)"
+pct_hispanic,Share of students who are Hispanic,proportion (0-1),"Common Core of Data enrollment by race, via the Urban Institute Education Data Portal (ODC-By 1.0)"
+pct_black,Share of students who are Black,proportion (0-1),"Common Core of Data enrollment by race, via the Urban Institute Education Data Portal (ODC-By 1.0)"
+pct_asian,Share of students who are Asian,proportion (0-1),"Common Core of Data enrollment by race, via the Urban Institute Education Data Portal (ODC-By 1.0)"
+pct_aian,Share of students who are American Indian or Alaska Native,proportion (0-1),"Common Core of Data enrollment by race, via the Urban Institute Education Data Portal (ODC-By 1.0)"
+pct_white,Share of students who are White,proportion (0-1),"Common Core of Data enrollment by race, via the Urban Institute Education Data Portal (ODC-By 1.0)"
+est_population_5_17_poverty_pct,Share of children aged 5-17 living in poverty,proportion (0-1),"Census SAIPE, via the Urban Institute Education Data Portal (ODC-By 1.0)"
+heat,Extreme heat days: district mean daily maximum temperature at or above both its May-September 2010-2014 95th percentile and 90 F,days per year,"PRISM Climate Group, Oregon State University (free reproduction with attribution)"
+smoke,Wildfire smoke days: district mean smoke PM2.5 above 0,days per year,"Childs et al. (2022), Harvard Dataverse (CC BY-SA 4.0)"
+ozone,Ozone days: district mean maximum daily 8-hour ozone at or above 70 ppb (Liu et al.),days per year,"Liu et al. (2026), Yale Dataverse (CC BY 4.0)"
+burn,Wildfire burn days: days the district overlaps an active wildfire burn zone,days per year,"Wilner et al. (2025), Harvard Dataverse (CC0 1.0)"
+storm,Tropical storm days: days with tropical storm or hurricane force winds over the district,days per year,"IBTrACS, NOAA NCEI (open access), with StormR wind fields"
+at2,Days with two or more of the five hazards,days per year,Computed from the five hazards above
+at3,Days with three or more of the five hazards,days per year,Computed from the five hazards above
+composite,Sum of the five hazards' days (a day with two hazards counts twice),days per year,Computed from the five hazards above
+rev_total_pp,Total revenue per pupil,"US dollars, nominal","Common Core of Data finance (F-33), via the Urban Institute Education Data Portal (ODC-By 1.0)"
+rev_local_pp,Local revenue per pupil,"US dollars, nominal","Common Core of Data finance (F-33), via the Urban Institute Education Data Portal (ODC-By 1.0)"
+rev_local_prop_tax_pp,Local property tax revenue per pupil,"US dollars, nominal","Common Core of Data finance (F-33), via the Urban Institute Education Data Portal (ODC-By 1.0)"
+rev_state_pp,State revenue per pupil,"US dollars, nominal","Common Core of Data finance (F-33), via the Urban Institute Education Data Portal (ODC-By 1.0)"
+rev_fed_pp,Federal revenue per pupil,"US dollars, nominal","Common Core of Data finance (F-33), via the Urban Institute Education Data Portal (ODC-By 1.0)"

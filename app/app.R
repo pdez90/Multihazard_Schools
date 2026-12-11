@@ -23,7 +23,36 @@ dy        <- as.data.table(read_fst(dd("district_year.fst")))
 trends    <- readRDS(dd("trends.rds"))
 disp      <- readRDS(dd("disparities.rds"))
 fin       <- readRDS(dd("finance.rds"))
-states    <- readRDS(dd("states.rds"))
+states    <- readRDS(dd("states_models.rds"))
+dict      <- fread(dd("data_dictionary.csv"))
+# District-level facility maps appear only when their data file is present (see R/17_build_app_data.R).
+has_state_maps <- file.exists(dd("states_maps.rds"))
+if (has_state_maps) {
+  sm <- readRDS(dd("states_maps.rds"))
+  for (s in names(states)) states[[s]] <- c(states[[s]], sm[[s]])
+}
+
+result_tables <- list(
+  "Trends: national averages by year" = function() trends$national,
+  "Trends: averages by census region" = function() trends$region,
+  "Trends: averages by type of place" = function() trends$urbanicity,
+  "Trends: yearly change per hazard, 2013-2022" = function() trends$fe_trends,
+  "Trends: how often hazards coincide compared with chance" = function() rbind(trends$obs_exp, trends$obs_exp_pairs, fill = TRUE),
+  "Disparities: estimates for each model" = function() disp$race,
+  "Disparities: robustness checks (county, poverty, size)" = function() disp$robust,
+  "Disparities: estimates by region and type of place" = function() disp$strat,
+  "Finance: hazards and revenue, all districts" = function() fin$national,
+  "Finance: hazards and revenue by region and type of place" = function() fin$strat,
+  "Finance: race interactions" = function() fin$race,
+  "Funding adequacy: hazards and the funding gap" = function() fin$dcd,
+  "Funding adequacy: race interactions" = function() fin$dcd_race,
+  "Finance explorer: median revenue by exposure group" = function() fin$explorer,
+  "State case study: Colorado facility models" = function() states$CO$models,
+  "State case study: Colorado HVAC models" = function() states$CO$hvac_models,
+  "State case study: Colorado HVAC by exposure group" = function() states$CO$hvac_quartiles,
+  "State case study: Maryland facility models" = function() states$MD$models,
+  "State case study: Florida facility models" = function() states$FL$models
+)
 
 hazard_labels <- c(
   heat = "Extreme heat days",
@@ -119,7 +148,8 @@ ui <- page_navbar(
       ),
       card(card_header("How much each hazard changed per year, 2013 to 2022"),
            note("Each value is the average yearly change in a district's hazard days. The model compares each district with itself over time, so differences between places do not drive the result."),
-           DTOutput("tr_fe"))
+           DTOutput("tr_fe"),
+           downloadLink("dl_page_trends", "Download these results (CSV)"))
     )
   ),
 
@@ -153,7 +183,8 @@ ui <- page_navbar(
         card(card_header("How fast each gap changed"), plotlyOutput("dp_year"),
              note("How fast the gap between districts with more and fewer students of each group grew or shrank each year from 2013 to 2022. Positive values mean the gap widened. Labels give the adjusted p-value for each estimate.")),
         card(card_header("Where each gap is largest"), plotlyOutput("dp_strat", height = "360px"),
-             note("Each cell repeats the analysis within one region or one type of place. Red cells mean more exposure for districts serving that group, and blue cells mean less. Stars mark p-values below 0.05 (*), 0.01 (**) and 0.001 (***)."))
+             note("Each cell repeats the analysis within one region or one type of place. Red cells mean more exposure for districts serving that group, and blue cells mean less. Stars mark p-values below 0.05 (*), 0.01 (**) and 0.001 (***)."),
+             downloadLink("dl_page_disp", "Download these results (CSV)"))
       )
     )
   ),
@@ -173,7 +204,8 @@ ui <- page_navbar(
             bh_note
           ),
           plotlyOutput("fn_coef", height = "420px"),
-          DTOutput("fn_table")
+          DTOutput("fn_table"),
+          downloadLink("dl_page_fin", "Download these results (CSV)")
         )
       ),
       nav_panel(
@@ -194,7 +226,8 @@ ui <- page_navbar(
             bh_note
           ),
           plotlyOutput("fa_coef", height = "320px"),
-          card(card_header("How race shapes the link between hazards and the funding gap"), DTOutput("fa_race"))
+          card(card_header("How race shapes the link between hazards and the funding gap"), DTOutput("fa_race"),
+               downloadLink("dl_page_dcd", "Download these results (CSV)"))
         )
       ),
       nav_panel(
@@ -221,6 +254,53 @@ ui <- page_navbar(
       nav_panel("Colorado", uiOutput("co_ui")),
       nav_panel("Maryland", uiOutput("md_ui")),
       nav_panel("Florida", uiOutput("fl_ui"))
+    )
+  ),
+
+  nav_panel(
+    "Download data",
+    summary_box("Everything on this site is free to download. You can take the district-year hazard data for any states and years, the boundaries we used for the map, and every results table behind the charts. Please cite our paper and the original data sources below when you use them. Because the smoke data carry a share-alike license, the district hazard file is shared under CC BY-SA 4.0."),
+    layout_columns(
+      col_widths = c(6, 6, 6, 6),
+      card(
+        card_header("District hazard data, 2010-2023"),
+        p("One row per district and year, with each hazard's days, days with two or more and three or more hazards, enrollment, the share of students in each group, child poverty and revenue per pupil."),
+        selectizeInput("dl_states", "States (leave empty for all)", choices = sort(unique(dy$state)), multiple = TRUE),
+        sliderInput("dl_years", "Years", min = 2010, max = 2023, value = c(2010, 2023), sep = "", step = 1),
+        textOutput("dl_count"),
+        downloadButton("dl_panel", "Download CSV", class = "mt-2 btn-primary")
+      ),
+      card(
+        card_header("Results tables"),
+        p("The estimates behind each chart, with standard errors, p-values and adjusted p-values."),
+        selectInput("dl_table", "Table", names(result_tables)),
+        downloadButton("dl_results", "Download CSV", class = "mt-2 btn-primary")
+      ),
+      card(
+        card_header("District boundaries"),
+        p("NCES school district boundaries for 2023, simplified for the web. Each district carries the same ID (join_id) as the hazard data."),
+        downloadButton("dl_geo", "Download GeoJSON", class = "mt-2 btn-primary")
+      ),
+      card(
+        card_header("Data dictionary"),
+        p("Each column in the district hazard file, with its units and source."),
+        downloadButton("dl_dict", "Download CSV", class = "mt-2 btn-primary")
+      )
+    ),
+    card(card_header("Columns in the district hazard file"), DTOutput("dict_table")),
+    card(
+      card_header("Sources and terms of use"),
+      tags$ul(
+        tags$li("Ozone: Liu, R., Chu, L., Deziel, N. C. & Chen, K. (2026), Environmental Science & Technology 60, 14292-14306. Data on Yale Dataverse (doi:10.60600/YU/M1WT9R) under CC BY 4.0."),
+        tags$li("Ozone sensitivity analysis: Wang, R. et al. (2025), Scientific Data 12, 1710. Data on Zenodo (doi:10.5281/zenodo.16683952) under CC BY 4.0."),
+        tags$li("Extreme heat: PRISM Climate Group, Oregon State University, daily 800 m maximum temperature. PRISM's terms allow free reproduction and distribution with credit to PRISM, its web address and the date of access."),
+        tags$li("Wildfire smoke: Childs, M. L. et al. (2022), Environmental Science & Technology 56, 13607-13621. Data on Harvard Dataverse (doi:10.7910/DVN/DJVMTV) under CC BY-SA 4.0, so tables that include our smoke values are shared under the same license."),
+        tags$li("Wildfire burn zones: Wilner, L. et al. (2025), Scientific Data 12, 1948. Data on Harvard Dataverse (doi:10.7910/DVN/DWILBW) under CC0 1.0."),
+        tags$li("Tropical storms: Knapp, K. R. et al. (2010), Bulletin of the American Meteorological Society 91, 363-376 (IBTrACS, NOAA NCEI, open access), with wind fields from the StormR R package."),
+        tags$li("Boundaries, enrollment, poverty and finance: NCES EDGE, the Common Core of Data and Census SAIPE, through the Urban Institute Education Data Portal under the Open Data Commons Attribution License (ODC-By) 1.0."),
+        tags$li("Funding gaps: School Finance Indicators Database, District Cost Database (2026 release). The district file leaves these columns out, so please download them from schoolfinancedata.org. Our results tables include our estimates only."),
+        tags$li("State facility data: the Colorado Department of Education, the Maryland school facilities list and the Florida Inventory of School Houses. We share our model results here, not the facility records themselves.")
+      )
     )
   ),
 
@@ -464,6 +544,36 @@ server <- function(input, output, session) {
              legend = list(title = list(text = "Exposure group")))
   })
 
+  # ---------------- Downloads ----------------
+  dl_subset <- reactive({
+    d <- dy[year >= input$dl_years[1] & year <= input$dl_years[2]]
+    if (length(input$dl_states)) d <- d[state %in% input$dl_states]
+    d[, c("join_id", "district_name", "state", "st", "region", "urbanicity", "year", setdiff(dict$column, c("join_id", "district_name", "state", "st", "region", "urbanicity", "year"))), with = FALSE]
+  })
+  output$dl_count <- renderText(sprintf("%s rows selected", format(nrow(dl_subset()), big.mark = ",")))
+  output$dl_panel <- downloadHandler(
+    filename = function() sprintf("school_district_hazards_%s_%s.csv", input$dl_years[1], input$dl_years[2]),
+    content = function(file) fwrite(dl_subset(), file)
+  )
+  output$dl_results <- downloadHandler(
+    filename = function() paste0(gsub("[^a-z0-9]+", "_", tolower(input$dl_table)), ".csv"),
+    content = function(file) fwrite(result_tables[[input$dl_table]](), file)
+  )
+  output$dl_dict <- downloadHandler(filename = "data_dictionary.csv", content = function(file) fwrite(dict, file))
+  output$dl_geo <- downloadHandler(
+    filename = "school_district_boundaries_2023_simplified.geojson",
+    content = function(file) sf::st_write(districts[, c("join_id", "district_name", "state")], file, driver = "GeoJSON", quiet = TRUE)
+  )
+  output$dict_table <- renderDT(datatable(dict, rownames = FALSE, class = "compact stripe", options = list(pageLength = 30, dom = "t", scrollX = TRUE)))
+  page_download <- function(tables) downloadHandler(
+    filename = function() paste0(gsub("[^a-z0-9]+", "_", tolower(tables[1])), ".csv"),
+    content = function(file) fwrite(rbindlist(lapply(tables, function(t) copy(result_tables[[t]]())[, table := t]), fill = TRUE), file)
+  )
+  output$dl_page_trends  <- page_download(c("Trends: national averages by year", "Trends: yearly change per hazard, 2013-2022"))
+  output$dl_page_disp    <- page_download(c("Disparities: estimates for each model", "Disparities: robustness checks (county, poverty, size)"))
+  output$dl_page_fin     <- page_download(c("Finance: hazards and revenue, all districts", "Finance: race interactions"))
+  output$dl_page_dcd     <- page_download(c("Funding adequacy: hazards and the funding gap", "Funding adequacy: race interactions"))
+
   # ---------------- State case studies ----------------
   state_metrics <- list(
     CO = c("Mean facility condition index" = "fci_mean", "Poor-condition facilities (%)" = "poor_condition_pct",
@@ -479,12 +589,13 @@ server <- function(input, output, session) {
   state_ui <- function(s, intro) {
     layout_sidebar(
       sidebar = sidebar(
-        selectInput(paste0(s, "_metric"), "Map", c(state_metrics[[s]], hazard_avg_cols)),
+        if (has_state_maps) selectInput(paste0(s, "_metric"), "Map", c(state_metrics[[s]], hazard_avg_cols)),
         note(intro)
       ),
       layout_columns(
         col_widths = c(5, 7),
-        card(full_screen = TRUE, leafletOutput(paste0(s, "_map"), height = "420px")),
+        if (has_state_maps) card(full_screen = TRUE, leafletOutput(paste0(s, "_map"), height = "420px"))
+        else card(card_header("District map"), p("The district map for this state will appear once we confirm the terms for sharing the state's facility records. The model results on the right use the full data.")),
         card(card_header("How facility measures relate to average hazard days, 2013-2020"), DTOutput(paste0(s, "_models")),
              note("Each row compares districts with more and fewer hazard days, accounting for population density and type of place."), bh_note)
       ),
@@ -502,7 +613,7 @@ server <- function(input, output, session) {
   make_state_map <- function(s) {
     renderLeaflet({
       met <- input[[paste0(s, "_metric")]]
-      req(met)
+      req(met, has_state_maps)
       dat <- states[[s]]$data
       if (s == "CO" && met %in% names(states$CO$hvac)) dat <- merge(dat, states$CO$hvac[, c("join_id", met), with = FALSE], by = "join_id", all.x = TRUE)
       g <- merge(districts[districts$join_id %in% dat$join_id, ], dat[, c("join_id", met), with = FALSE], by = "join_id")
