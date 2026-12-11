@@ -18,6 +18,11 @@ suppressPackageStartupMessages({
 # Data
 # ------------------------------------------------------------
 dd <- function(f) file.path("data", f)
+
+# The site's main trend window and the window it is compared with. Each must match a
+# window in R/18_trend_windows.R. Swap the two lines to make 2010-2023 the main window.
+TREND_WINDOW   <- "2013-2022"
+COMPARE_WINDOW <- "2010-2023"
 districts <- readRDS(dd("districts.rds"))
 dy        <- as.data.table(read_fst(dd("district_year.fst")))
 trends    <- readRDS(dd("trends.rds"))
@@ -36,7 +41,7 @@ result_tables <- list(
   "Trends: national averages by year" = function() trends$national,
   "Trends: averages by census region" = function() trends$region,
   "Trends: averages by type of place" = function() trends$urbanicity,
-  "Trends: yearly change per hazard, 2013-2022" = function() trends$fe_trends,
+  "Trends: yearly change per hazard, by year window" = function() trends$windows,
   "Trends: how often hazards coincide compared with chance" = function() rbind(trends$obs_exp, trends$obs_exp_pairs, fill = TRUE),
   "Disparities: estimates for each model" = function() disp$race,
   "Disparities: robustness checks (county, poverty, size)" = function() disp$robust,
@@ -128,7 +133,7 @@ ui <- page_navbar(
 
   nav_panel(
     "Trends",
-    summary_box("Days when two or more hazards hit a district at once roughly tripled, from 2.1 per district in 2013 to 6.6 in 2022. Wildfire smoke and extreme heat drove that rise, while ozone days stayed rare and edged down. The hot summer of 2012 stands out as an early peak. These hazards also tend to arrive together, so districts saw about 2.7 times as many days with two or more hazards, and about 17 times as many with three or more, as they would if each hazard kept its own schedule."),
+    summary_box("Wildfire smoke days rose strongly in every period we tested. The average district saw 21 smoke days in 2010, 38 in 2013, 114 in 2022 and 153 in 2023. Extreme heat swings with hot years instead of climbing steadily. 2011 and 2012 were the hottest years in our record, so heat days rise from 2013 to 2022 but dip slightly when we start the clock in 2010, and days with two or more hazards rise much more slowly over the longer period. Ozone days above the federal standard fell over every period. The hazards also tend to arrive together, so districts saw about 2.7 times as many days with two or more hazards, and about 17 times as many with three or more, as they would if each hazard kept its own schedule."),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
@@ -146,8 +151,9 @@ ui <- page_navbar(
              plotlyOutput("tr_obsexp", height = "380px"),
              note("Each bar compares how often a combination happened from 2013 to 2022 with how often it would happen if each hazard arrived independently. A value of 3 means three times as often as chance would predict. Combinations that occur on fewer than 0.01 days a year are left out."))
       ),
-      card(card_header("How much each hazard changed per year, 2013 to 2022"),
-           note("Each value is the average yearly change in a district's hazard days. The model compares each district with itself over time, so differences between places do not drive the result."),
+      card(card_header("How much each hazard changed per year depends on the years you start and end with"),
+           note("Each bar shows the average yearly change in a district's hazard days, with a 95% confidence interval. The model compares each district with itself over time, so differences between places do not drive the result. Smoke rises whichever years we use. Heat and multi-hazard days rise from 2013 to 2022 but not from 2010 to 2023, because the longer window begins with the hot years 2010 to 2012."),
+           plotlyOutput("tr_win", height = "380px"),
            DTOutput("tr_fe"),
            downloadLink("dl_page_trends", "Download these results (CSV)"))
     )
@@ -430,10 +436,24 @@ server <- function(input, output, session) {
              shapes = list(list(type = "line", x0 = 1, x1 = 1, y0 = -0.5, y1 = nrow(d) - 0.5, line = list(dash = "dash", color = "#888888"))),
              margin = list(l = 110, r = 40))
   })
+  win <- copy(trends$windows)[, years := sub(" .*", "", window)]
+  output$tr_win <- renderPlotly({
+    d <- win[years %in% c(TREND_WINDOW, COMPARE_WINDOW)]
+    d[, hazard := factor(hazard, levels = rev(unique(win$hazard)))]
+    d[, years := factor(years, levels = c(COMPARE_WINDOW, TREND_WINDOW))]
+    plot_ly(d, y = ~hazard, x = ~slope_days_per_year, color = ~years, colors = c("#9bb8cf", "#1f5f8b"),
+            type = "bar", orientation = "h",
+            error_x = list(type = "data", array = 1.96 * d$std_error, color = "#444444"),
+            hovertext = ~sprintf("%s, %s: %+.2f days per year", hazard, years, slope_days_per_year), hoverinfo = "text") |>
+      layout(barmode = "group", xaxis = list(title = "Change in days per year", zeroline = TRUE),
+             yaxis = list(title = ""), legend = list(orientation = "h", y = 1.08, traceorder = "reversed"),
+             margin = list(l = 150))
+  })
   output$tr_fe <- renderDT({
-    d <- trends$fe_trends[, .(Hazard = exposure, `Change per year (days)` = round(annual_change_days, 3),
-                              `Standard error` = round(std_error, 4), `p-value` = fifelse(p_value < 0.001, "< 0.001", sprintf("%.3f", p_value)),
-                              `District-years` = format(n_obs, big.mark = ","))]
+    d <- win[years %in% c(TREND_WINDOW, COMPARE_WINDOW),
+             .(cell = sprintf("%+.2f (%+.2f to %+.2f)", slope_days_per_year, ci_low, ci_high)), by = .(Hazard = hazard, years)]
+    d <- dcast(d, Hazard ~ years, value.var = "cell")[match(unique(win$hazard), Hazard)]
+    setcolorder(d, c("Hazard", TREND_WINDOW, COMPARE_WINDOW))
     datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 20))
   })
 
@@ -569,7 +589,7 @@ server <- function(input, output, session) {
     filename = function() paste0(gsub("[^a-z0-9]+", "_", tolower(tables[1])), ".csv"),
     content = function(file) fwrite(rbindlist(lapply(tables, function(t) copy(result_tables[[t]]())[, table := t]), fill = TRUE), file)
   )
-  output$dl_page_trends  <- page_download(c("Trends: national averages by year", "Trends: yearly change per hazard, 2013-2022"))
+  output$dl_page_trends  <- page_download(c("Trends: national averages by year", "Trends: yearly change per hazard, by year window"))
   output$dl_page_disp    <- page_download(c("Disparities: estimates for each model", "Disparities: robustness checks (county, poverty, size)"))
   output$dl_page_fin     <- page_download(c("Finance: hazards and revenue, all districts", "Finance: race interactions"))
   output$dl_page_dcd     <- page_download(c("Funding adequacy: hazards and the funding gap", "Funding adequacy: race interactions"))

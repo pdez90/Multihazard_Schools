@@ -121,7 +121,9 @@ saveRDS(list(
   national = trend_nat, region = trend_reg, urbanicity = trend_urb,
   fe_trends = fread(file.path(final, "updated_results_exposure_trends", "Table_S4_panel_FE_annual_trends.csv")),
   obs_exp = fread(file.path(rev_dir, "D_observed_vs_expected_coexposure.csv")),
-  obs_exp_pairs = fread(file.path(rev_dir, "D_observed_vs_expected_pairs.csv"))
+  obs_exp_pairs = fread(file.path(rev_dir, "D_observed_vs_expected_pairs.csv")),
+  # Slopes over several year windows, from R/18_trend_windows.R
+  windows = fread(here::here("output", "revision", "trend_window_sensitivity.csv"))
 ), file.path(app_dir, "trends.rds"))
 
 # ------------------------------------------------------------
