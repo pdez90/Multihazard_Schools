@@ -73,20 +73,23 @@ OZONE_LIU_YEARS <- 2010:2023        # Liu covers 1980-2023, so it spans the full
 # Each choice writes to its own coexposure folder. The original Wang run at 140 ug/m3 stays
 # in data/derived/coexposure_outputs.
 OZONE_MAIN <- Sys.getenv("OZONE_MAIN", "liu")
-stopifnot(OZONE_MAIN %in% c("liu", "wang"))
+# "liumax" is the Liu sensitivity that uses each district's highest cell (05b with OZONE_LIU_STAT=max).
+stopifnot(OZONE_MAIN %in% c("liu", "liumax", "wang"))
 # Step 08 works in ug/m3, so Liu ppb values are converted with the same factor, and the
 # cutoff 137.2 ug/m3 equals 70 ppb for both products. Column names such as
 # days_ozone_ge140_ugm3 keep their original names and now mean "days at or above the cutoff".
 OZONE_THRESHOLD_UGM3 <- 70 * OZONE_PPB_TO_UGM3
-OZONE_DAILY_CSV <- file.path(DERIVED_DIR, if (OZONE_MAIN == "liu") "district_ozone_liu_daily_mean.csv" else "district_ozone_daily_mean.csv")
-OZONE_DAILY_RDATA <- if (OZONE_MAIN == "liu") NA_character_ else file.path(DERIVED_DIR, "district_ozone_daily_mean.RData")
-OZONE_DAILY_TO_UGM3 <- if (OZONE_MAIN == "liu") OZONE_PPB_TO_UGM3 else 1
+OZONE_DAILY_CSV <- file.path(DERIVED_DIR, switch(OZONE_MAIN, liu = "district_ozone_liu_daily_mean.csv",
+  liumax = "district_ozone_liu_daily_max.csv", wang = "district_ozone_daily_mean.csv"))
+OZONE_DAILY_RDATA <- if (OZONE_MAIN != "wang") NA_character_ else file.path(DERIVED_DIR, "district_ozone_daily_mean.RData")
+OZONE_DAILY_TO_UGM3 <- if (OZONE_MAIN == "wang") 1 else OZONE_PPB_TO_UGM3
 
 # ---------------- Stage 08: co-exposure ----------------
 # Wilner et al. 2025 Sci Data, Harvard Dataverse doi:10.7910/DVN/DWILBW
 WFBZ_DIR     <- file.path(RAW_DIR, "wfbz")
 WFBZ_GEOJSON <- file.path(WFBZ_DIR, "wfbz_disasters_2000-2025.geojson")
-COEXP_SUBDIR <- if (OZONE_MAIN == "liu") "coexposure_outputs_liu" else "coexposure_outputs_wang137"
+COEXP_SUBDIR <- switch(OZONE_MAIN, liu = "coexposure_outputs_liu", liumax = "coexposure_outputs_liumax",
+  wang = "coexposure_outputs_wang137")
 COEXP_DIR <- file.path(DERIVED_DIR, COEXP_SUBDIR)
 FINAL_DIR <- file.path(COEXP_DIR, "final_analytic_panel")
 
