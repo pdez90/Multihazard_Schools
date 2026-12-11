@@ -26,7 +26,7 @@ steps <- list(
   list(id = "03",  script = "03_smoke.R",                done = function() file.exists(file.path(DERIVED_DIR, "district_smoke_annual.RData"))),
   list(id = "04",  script = "04_tropical_cyclones.R",    done = function() file.exists(file.path(TC_OUT_DIR, "district_tc_stormr_outputs.RData"))),
   list(id = "05a", script = "05a_ozone_wang.R",          done = function() file.exists(file.path(DERIVED_DIR, "district_year_ozone_mean.RData"))),
-  list(id = "05b", script = "05b_ozone_liu.R",           done = function() file.exists(file.path(DERIVED_DIR, "district_year_ozone_liu.RData"))),
+  list(id = "05b", script = "05b_ozone_liu.R",           done = function() length(list.files(file.path(DERIVED_DIR, "ozone_liu_monthly_done"), "\\.done$")) == 12 * length(OZONE_LIU_YEARS)),
   list(id = "06",  script = "06_enrollment_race.R",      done = function() file.exists(file.path(DERIVED_DIR, "educationdata_enrollment_race_2010_2023.RData"))),
   list(id = "07",  script = "07_finance.R",              done = function() file.exists(file.path(DERIVED_DIR, "educationdata_big_revenue_panel_2010_2020_analytic.RData"))),
   list(id = "08",  script = "08_coexposure.R",           done = function() file.exists(file.path(COEXP_DIR, "district_year_hazard_combo_counts_2010_2023.RData"))),
