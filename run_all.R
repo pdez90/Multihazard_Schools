@@ -50,7 +50,7 @@ for (s in steps) {
     message(sprintf("[%s] %s: output exists, skipping", s$id, s$script))
     next
   }
-  log_file <- file.path(LOG_DIR, sub("\\.R$", ".log", s$script))
+  log_file <- file.path(LOG_DIR, sub("\\.R$", if (OZONE_MAIN == "wang") "_wang137.log" else ".log", s$script))
   message(sprintf("[%s] %s: running (log: %s)", s$id, s$script, log_file))
   t0 <- Sys.time()
   status <- system2(
