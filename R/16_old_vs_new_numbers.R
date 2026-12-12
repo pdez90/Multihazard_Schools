@@ -2,9 +2,9 @@
 # 16_old_vs_new_numbers.R
 # Compares every number the submitted manuscript cites with the rebuilt pipeline.
 #
-# The rebuilt values use the main ozone choice in R/00_config.R (Liu et al., >= 70 ppb).
-# Extra columns give the Wang (137.2 ug/m3) and Liu highest-cell sensitivity values when
-# those runs exist.
+# The rebuilt values use the main ozone choice in R/00_config.R (Liu et al., >= 70 ppb) over
+# the manuscript's 2013-2022 window. Further columns give the main 2010-2023 values and the
+# Wang (137.2 ug/m3) and Liu highest-cell sensitivity values when those runs exist.
 # The manuscript values come from the submitted text (Schooldistricts_combined_SSRN.pdf).
 # The rebuilt values are read from the tables that steps 11 to 14 write, so this script
 # stays current when the pipeline reruns. It writes output/revision/old_vs_new_numbers.csv
@@ -25,17 +25,20 @@ dir.create(rev_dir, recursive = TRUE, showWarnings = FALSE)
 # read as empty, so their rows come out as NA.
 rd <- function(path, ...) if (file.exists(path)) fread(path, ...) else data.table()
 
-make_env <- function(coexp_dir) {
-  if (!dir.exists(file.path(coexp_dir, "final_analytic_panel"))) return(NULL)
+# results_dir is the folder that holds one window's results, and tag names that window
+# (for example "2013_2022"), which appears in some folder and file names.
+make_env <- function(results_dir, tag) {
+  coexp_dir <- results_dir
+  if (!dir.exists(file.path(coexp_dir, "final_analytic_panel", "updated_results_exposure_trends"))) return(NULL)
   trend_dir   <- file.path(coexp_dir, "final_analytic_panel", "updated_results_exposure_trends")
-  race_dir    <- file.path(coexp_dir, "race_disparity_outputs_2013_2022_CONUS_DC_UPDATED", "tables")
+  race_dir    <- file.path(coexp_dir, paste0("race_disparity_outputs_", tag, "_CONUS_DC_UPDATED"), "tables")
   finance_dir <- file.path(coexp_dir, "final_analytic_panel", "national_finance_heterogeneity_analysis_UPDATED", "tables")
   md_dir      <- file.path(coexp_dir, "final_analytic_panel", "maryland_infrastructure_case_study_FINAL", "tables")
   fl_dir      <- file.path(coexp_dir, "final_analytic_panel", "florida_infrastructure_case_study_FINAL", "tables")
   co_dir      <- file.path(coexp_dir, "final_analytic_panel", "colorado_infrastructure_case_study_FINAL", "tables")
 
   s1  <- rd(file.path(trend_dir, "Table_S1_extensive_margin_max_hazard_category_by_year.csv"))
-  s2  <- rd(file.path(trend_dir, "Table_S2_exposure_intensity_2013_2022.csv"))
+  s2  <- rd(file.path(trend_dir, paste0("Table_S2_exposure_intensity_", tag, ".csv")))
   s4  <- rd(file.path(trend_dir, "Table_S4_panel_FE_annual_trends.csv"))
   s7  <- rd(file.path(trend_dir, "Table_S7_urbanicity_exposure_summary.csv"))
   s8  <- rd(file.path(race_dir, "Table_S8_descriptive_quartile_gradients_word_ready.csv"))
@@ -207,25 +210,33 @@ rows <- list(
 
 ozone_terms <- "ozone|Ozone|3\\+|2\\+|Q1|Q4|single hazard|Northeast|Suburban ozone"
 
-env_main <- make_env(COEXP_DIR)
-env_wang <- make_env(file.path(DERIVED_DIR, "coexposure_outputs_wang137"))
-env_liumax <- make_env(file.path(DERIVED_DIR, "coexposure_outputs_liumax"))
-if (is.null(env_main)) stop("Main run outputs not found in ", COEXP_DIR)
+# The manuscript used 2013-2022, so the rebuilt values that sit beside it use the same years
+# (the sensitivity window). The main analysis now covers 2010-2023, and its values get their
+# own columns. Wang ozone only covers 2013-2022. The Liu highest-cell run uses the main window.
+main_tag <- sprintf("%d_%d", min(MAIN_YEARS), max(MAIN_YEARS))
+sens_tag <- sprintf("%d_%d", min(SENSITIVITY_YEARS), max(SENSITIVITY_YEARS))
+env_sens   <- make_env(SENS_RESULTS_DIR, sens_tag)
+env_main   <- make_env(COEXP_DIR, main_tag)
+env_wang   <- make_env(file.path(DERIVED_DIR, "coexposure_outputs_wang137"), sens_tag)
+env_liumax <- make_env(file.path(DERIVED_DIR, "coexposure_outputs_liumax"), main_tag)
+if (is.null(env_sens)) stop("2013-2022 results not found in ", SENS_RESULTS_DIR)
 safe_eval <- function(expr, env) {
   if (is.null(env)) return(list(value = NA_real_, se = NA_real_))
   tryCatch(eval(expr, env), error = function(e) list(value = NA_real_, se = NA_real_))
 }
 
 out <- rbindlist(lapply(rows, function(r) {
-  got <- safe_eval(r[[5]], env_main)
+  got <- safe_eval(r[[5]], env_sens)
+  mn <- safe_eval(r[[5]], env_main)
   w <- safe_eval(r[[5]], env_wang)
   lm_ <- safe_eval(r[[5]], env_liumax)
   data.table(
     location = r[[1]], quantity = r[[2]],
     manuscript_value = r[[3]], manuscript_se = r[[4]],
     rebuilt_value = got$value, rebuilt_se = got$se,
+    main_2010_2023_value = mn$value, main_2010_2023_se = mn$se,
     wang137_value = w$value, wang137_se = w$se,
-    liu_highest_cell_value = lm_$value
+    liu_highest_cell_2010_2023_value = lm_$value
   )
 }))
 
@@ -260,13 +271,14 @@ out[, sign_flipped := !is.na(rebuilt_value) & sign(rebuilt_value) != sign(manusc
 out[, significant_before := !is.na(manuscript_se) & abs(manuscript_value / manuscript_se) >= 1.96]
 out[, significant_now := !is.na(rebuilt_se) & abs(rebuilt_value / rebuilt_se) >= 1.96]
 
-num_cols <- c("rebuilt_value", "rebuilt_se", "change", "rel_change_pct", "wang137_value", "wang137_se", "liu_highest_cell_value")
+num_cols <- c("rebuilt_value", "rebuilt_se", "change", "rel_change_pct", "main_2010_2023_value", "main_2010_2023_se",
+              "wang137_value", "wang137_se", "liu_highest_cell_2010_2023_value")
 out[, (num_cols) := lapply(.SD, function(x) signif(x, 6)), .SDcols = num_cols]
 
 # ------------------------------------------------------------
 # Abstract and key point claims
 # ------------------------------------------------------------
-claims <- with(env_main, data.table(
+claims <- with(env_sens, data.table(
   location = c("Abstract", "Abstract", "Abstract", "Abstract", "Discussion p18"),
   sentence = c(
     "Districts with multi-hazard exposure increased sharply over the study period, rising from 1.6% to 27.4%.",

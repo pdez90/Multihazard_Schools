@@ -94,6 +94,36 @@ COEXP_SUBDIR <- Sys.getenv("COEXP_SUBDIR_OVERRIDE", COEXP_SUBDIR)   # for tests 
 COEXP_DIR <- file.path(DERIVED_DIR, COEXP_SUBDIR)
 FINAL_DIR <- file.path(COEXP_DIR, "final_analytic_panel")
 
+# ---------------- Analysis window (steps 11 onward) ----------------
+# The main analysis covers every year in the panel, 2010-2023. The submitted manuscript used
+# 2013-2022, which stays as a sensitivity analysis: run any step with ANALYSIS_WINDOW=2013_2022.
+# 2011 and 2012 were the hottest years in the panel and 2013-2014 among the calmest, so the
+# start year changes the heat and multi-hazard trends (see R/18_trend_windows.R).
+MAIN_YEARS        <- 2010:2023
+SENSITIVITY_YEARS <- 2013:2022
+ANALYSIS_WINDOW   <- Sys.getenv("ANALYSIS_WINDOW", "main")
+stopifnot(ANALYSIS_WINDOW %in% c("main", "2013_2022"))
+ANALYSIS_YEARS <- if (ANALYSIS_WINDOW == "main") MAIN_YEARS else SENSITIVITY_YEARS
+# Wang ozone only covers 2013-2022, so its runs keep to those years.
+if (OZONE_MAIN == "wang") ANALYSIS_YEARS <- intersect(ANALYSIS_YEARS, OZONE_YEARS)
+ANALYSIS_START <- min(ANALYSIS_YEARS)
+ANALYSIS_END   <- max(ANALYSIS_YEARS)
+WINDOW_TAG     <- sprintf("%d_%d", ANALYSIS_START, ANALYSIS_END)
+WINDOW_LABEL   <- sprintf("%d-%d", ANALYSIS_START, ANALYSIS_END)
+# CCD finance (F-33) ends in 2020, so finance models use every analysis year through 2020.
+FINANCE_YEARS  <- intersect(ANALYSIS_YEARS, 2010:2020)
+# Results for the main window go in COEXP_DIR as before. Results for the sensitivity window go
+# in a parallel folder, so both sets can sit side by side.
+RESULTS_DIR       <- if (ANALYSIS_WINDOW == "main") COEXP_DIR else file.path(COEXP_DIR, paste0("window_", WINDOW_TAG))
+RESULTS_FINAL_DIR <- file.path(RESULTS_DIR, "final_analytic_panel")
+SENS_RESULTS_DIR  <- file.path(COEXP_DIR, "window_2013_2022")
+# Early and late halves of the window, for the early-versus-late comparison (Table S3) and the
+# recent-period urbanicity table (Table S7). 2010-2023 splits into 2010-2016 and 2017-2023.
+EARLY_YEARS <- ANALYSIS_YEARS[seq_len(ceiling(length(ANALYSIS_YEARS) / 2))]
+LATE_YEARS  <- setdiff(ANALYSIS_YEARS, EARLY_YEARS)
+EARLY_LABEL <- sprintf("%d-%d", min(EARLY_YEARS), max(EARLY_YEARS))
+LATE_LABEL  <- sprintf("%d-%d", min(LATE_YEARS), max(LATE_YEARS))
+
 # ---------------- Stage 09: urban areas ----------------
 URBAN_TMP_DIR <- file.path(RAW_DIR, "tmp_urban_areas_2020")
 

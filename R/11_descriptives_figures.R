@@ -57,7 +57,7 @@ base_dir  <- DERIVED_DIR  # CHANGED: path from R/00_config.R
 coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZONE_MAIN
 final_dir <- file.path(coexp_dir, "final_analytic_panel")
 
-out_dir <- file.path(final_dir, "ozone_validation_QA")
+out_dir <- file.path(RESULTS_FINAL_DIR, "ozone_validation_QA")
 tables_dir <- file.path(out_dir, "tables")
 fig_dir <- file.path(out_dir, "figures")
 
@@ -65,7 +65,7 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 dir.create(tables_dir, recursive = TRUE, showWarnings = FALSE)
 dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
 
-years_use <- 2013:2022
+years_use <- ANALYSIS_YEARS
 nonconus_fips <- c("02", "15", "72") # Alaska, Hawaii, Puerto Rico
 
 # Annual final analytic panel
@@ -762,7 +762,7 @@ if (!is.null(districts_sf)) {
     geom_sf(data = us_outline, fill = NA, color = "grey35", linewidth = 0.18) +
     scale_fill_viridis_c(option = "magma", trans = "sqrt", na.value = "grey95", labels = comma) +
     labs(
-      title = "QA map: total ozone exceedance days by district, 2013–2022",
+      title = paste0("QA map: total ozone exceedance days by district, ", WINDOW_LABEL, ""),
       subtitle = "Annual panel variable: days_ozone_ge140_ugm3; contiguous U.S. + DC only",
       fill = "Days"
     ) +
@@ -888,10 +888,10 @@ diagnostic_summary <- data.table(
     "annual_rows_conus_dc",
     "annual_districts_conus_dc",
     "annual_ozone_variable",
-    "annual_ozone_2013_mean_days",
-    "annual_ozone_2022_mean_days",
-    "annual_ozone_2013_pct_any",
-    "annual_ozone_2022_pct_any",
+    paste0("annual_ozone_", ANALYSIS_START, "_mean_days"),
+    paste0("annual_ozone_", ANALYSIS_END, "_mean_days"),
+    paste0("annual_ozone_", ANALYSIS_START, "_pct_any"),
+    paste0("annual_ozone_", ANALYSIS_END, "_pct_any"),
     "region_with_highest_mean_annual_ozone_days"
   ),
   value = c(
@@ -903,10 +903,10 @@ diagnostic_summary <- data.table(
     as.character(nrow(annual_dt)),
     as.character(uniqueN(annual_dt$join_id)),
     annual_o3_var,
-    as.character(annual_o3_by_year[year == 2013, mean_days]),
-    as.character(annual_o3_by_year[year == 2022, mean_days]),
-    as.character(annual_o3_by_year[year == 2013, pct_any]),
-    as.character(annual_o3_by_year[year == 2022, pct_any]),
+    as.character(annual_o3_by_year[year == ANALYSIS_START, mean_days]),
+    as.character(annual_o3_by_year[year == ANALYSIS_END, mean_days]),
+    as.character(annual_o3_by_year[year == ANALYSIS_START, pct_any]),
+    as.character(annual_o3_by_year[year == ANALYSIS_END, pct_any]),
     as.character(annual_o3_total_region[1, region])
   )
 )
@@ -959,11 +959,11 @@ in_final_fst   <- file.path(final_dir, "district_year_final_analytic_panel.fst")
 in_final_csv   <- file.path(final_dir, "district_year_final_analytic_panel.csv")
 district_geom_rdata <- file.path(base_dir, "district_saipe_panel_final.RData")
 
-out_dir <- file.path(final_dir, "maps_descriptives")
+out_dir <- file.path(RESULTS_FINAL_DIR, "maps_descriptives")
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 fig1_png <- file.path(out_dir, "figure_urbanicity_density_enrollment_2020.png")
-fig2_png <- file.path(out_dir, "figure_race_composition_mean_2013_2022.png")
+fig2_png <- file.path(out_dir, paste0("figure_race_composition_mean_", WINDOW_TAG, ".png"))
 fig3_png <- file.path(out_dir, "figure_finance_mean_2013_2020.png")
 
 fig1_pdf <- sub("\\.png$", ".pdf", fig1_png)
@@ -1214,7 +1214,7 @@ race_vars <- c(
 )
 
 race_dt <- dt[
-  year %in% 2013:2022,
+  year %in% ANALYSIS_YEARS,
   .(
     pct_white = mean(safe_num(get(race_vars["pct_white"])), na.rm = TRUE),
     pct_black = mean(safe_num(get(race_vars["pct_black"])), na.rm = TRUE),
@@ -1243,7 +1243,7 @@ fig2 <- (
       plot_spacer()
   ) +
   plot_annotation(
-    title = "Mean district racial/ethnic composition, 2013-2022"
+    title = paste0("Mean district racial/ethnic composition, ", WINDOW_LABEL, "")
   )
 
 save_map(fig2, fig2_png, fig2_pdf, width = 15, height = 9)
@@ -1268,7 +1268,7 @@ finance_vars <- c(
 )
 
 finance_dt <- dt[
-  year %in% 2013:2020,
+  year %in% FINANCE_YEARS,
   .(
     rev_total_pp = mean(safe_num(get(finance_vars["rev_total_pp"])), na.rm = TRUE),
     rev_fed_pp = mean(safe_num(get(finance_vars["rev_fed_pp"])), na.rm = TRUE),
@@ -1316,7 +1316,7 @@ fig3 <- (
       )
   ) +
   plot_annotation(
-    title = "Mean district finance variables, 2013-2020"
+    title = sprintf("Mean district finance variables, %d-%d", min(FINANCE_YEARS), max(FINANCE_YEARS))
   )
 
 save_map(fig3, fig3_png, fig3_pdf, width = 15, height = 13)
@@ -1425,7 +1425,7 @@ in_final_rdata <- file.path(final_dir, "district_year_final_analytic_panel.RData
 in_final_fst   <- file.path(final_dir, "district_year_final_analytic_panel.fst")
 in_final_csv   <- file.path(final_dir, "district_year_final_analytic_panel.csv")
 
-out_dir <- file.path(final_dir, "updated_results_exposure_trends")
+out_dir <- file.path(RESULTS_FINAL_DIR, "updated_results_exposure_trends")
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 # ------------------------------------------------------------
@@ -1485,7 +1485,7 @@ dt[, join_id := std_join_id(join_id)]
 dt[, year := as.integer(year)]
 
 dt <- remove_nonconus(dt)
-dt <- dt[year %in% 2013:2022]
+dt <- dt[year %in% ANALYSIS_YEARS]
 
 # ------------------------------------------------------------
 # KEY VARIABLES
@@ -1723,14 +1723,14 @@ setcolorder(
 
 fwrite(table_s2_all_years, file.path(out_dir, "Table_S2_exposure_intensity_all_years.csv"))
 
-table_s2_2013_2022 <- table_s2_all_years[year %in% c(2013, 2022)]
-fwrite(table_s2_2013_2022, file.path(out_dir, "Table_S2_exposure_intensity_2013_2022.csv"))
+table_s2_2013_2022 <- table_s2_all_years[year %in% c(ANALYSIS_START, ANALYSIS_END)]
+fwrite(table_s2_2013_2022, file.path(out_dir, paste0("Table_S2_exposure_intensity_", WINDOW_TAG, ".csv")))
 
 # ------------------------------------------------------------
 # TABLE S3: EARLY VS LATE PERIOD
 # ------------------------------------------------------------
-dt[, period := fifelse(year %in% 2013:2017, "2013-2017",
-                       fifelse(year %in% 2018:2022, "2018-2022", NA_character_))]
+dt[, period := fifelse(year %in% EARLY_YEARS, "early",
+                       fifelse(year %in% LATE_YEARS, "late", NA_character_))]
 
 table_period <- rbindlist(lapply(exposure_vars, function(v) {
   dt[
@@ -1755,12 +1755,12 @@ table_period_wide <- dcast(
   value.var = c("mean_district_days", "pct_districts_any", "mean_student_days_per_district")
 )
 
-if (all(c("mean_district_days_2013-2017", "mean_district_days_2018-2022") %in% names(table_period_wide))) {
+if (all(c("mean_district_days_early", "mean_district_days_late") %in% names(table_period_wide))) {
   table_period_wide[
     ,
     pct_change_mean_district_days :=
-      100 * (`mean_district_days_2018-2022` - `mean_district_days_2013-2017`) /
-      `mean_district_days_2013-2017`
+      100 * (`mean_district_days_late` - `mean_district_days_early`) /
+      `mean_district_days_early`
   ]
 }
 
@@ -1771,7 +1771,7 @@ fwrite(table_period_wide, file.path(out_dir, "Table_S3_early_late_period_wide.cs
 # TABLE S4: PANEL FIXED-EFFECTS TREND MODELS
 # district FE only because state-year FE absorbs year trend
 # ------------------------------------------------------------
-dt[, year_centered := year - 2013]
+dt[, year_centered := year - ANALYSIS_START]
 
 trend_vars <- c(
   "days_heat_eh_paper",
@@ -1965,7 +1965,7 @@ p_b <- ggplot(fig2_b, aes(x = year, y = mean_district_days, color = exposure, sh
   geom_point(size = 2.5) +
   scale_color_manual(values = panel_b_cols, drop = FALSE) +
   scale_shape_manual(values = c("At least 2 hazards" = 16, "At least 3 hazards" = 17), drop = FALSE) +
-  scale_x_continuous(breaks = 2013:2022) +
+  scale_x_continuous(breaks = ANALYSIS_YEARS) +
   labs(
     title = "B) Intensive margin: days with overlapping hazards",
     x = NULL,
@@ -2014,40 +2014,40 @@ ggsave(
 
 main_text_numbers <- data.table(
   metric = c(
-    "Pct districts max 3+ hazards, 2013",
-    "Pct districts max 3+ hazards, 2022",
-    "N districts max 3+ hazards, 2013",
-    "N districts max 3+ hazards, 2022",
-    "Pct districts max 1 hazard, 2013",
-    "Pct districts max 1 hazard, 2022",
-    "Pct districts max 2 hazards, 2013",
-    "Pct districts max 2 hazards, 2022",
-    "Pct districts any >=2 hazard days, 2013",
-    "Pct districts any >=2 hazard days, 2022",
-    "Pct districts any >=3 hazard days, 2013",
-    "Pct districts any >=3 hazard days, 2022",
-    "Mean days >=2 hazards, 2013",
-    "Mean days >=2 hazards, 2022",
-    "Mean days >=3 hazards, 2013",
-    "Mean days >=3 hazards, 2022"
+    paste0("Pct districts max 3+ hazards, ", ANALYSIS_START),
+    paste0("Pct districts max 3+ hazards, ", ANALYSIS_END),
+    paste0("N districts max 3+ hazards, ", ANALYSIS_START),
+    paste0("N districts max 3+ hazards, ", ANALYSIS_END),
+    paste0("Pct districts max 1 hazard, ", ANALYSIS_START),
+    paste0("Pct districts max 1 hazard, ", ANALYSIS_END),
+    paste0("Pct districts max 2 hazards, ", ANALYSIS_START),
+    paste0("Pct districts max 2 hazards, ", ANALYSIS_END),
+    paste0("Pct districts any >=2 hazard days, ", ANALYSIS_START),
+    paste0("Pct districts any >=2 hazard days, ", ANALYSIS_END),
+    paste0("Pct districts any >=3 hazard days, ", ANALYSIS_START),
+    paste0("Pct districts any >=3 hazard days, ", ANALYSIS_END),
+    paste0("Mean days >=2 hazards, ", ANALYSIS_START),
+    paste0("Mean days >=2 hazards, ", ANALYSIS_END),
+    paste0("Mean days >=3 hazards, ", ANALYSIS_START),
+    paste0("Mean days >=3 hazards, ", ANALYSIS_END)
   ),
   value = c(
-    fig2_a[hazard_count_category == "3+ hazards" & year == 2013, pct_districts],
-    fig2_a[hazard_count_category == "3+ hazards" & year == 2022, pct_districts],
-    fig2_a[hazard_count_category == "3+ hazards" & year == 2013, n_districts],
-    fig2_a[hazard_count_category == "3+ hazards" & year == 2022, n_districts],
-    fig2_a[hazard_count_category == "1 hazard" & year == 2013, pct_districts],
-    fig2_a[hazard_count_category == "1 hazard" & year == 2022, pct_districts],
-    fig2_a[hazard_count_category == "2 hazards" & year == 2013, pct_districts],
-    fig2_a[hazard_count_category == "2 hazards" & year == 2022, pct_districts],
-    fig2_b[exposure == "At least 2 hazards" & year == 2013, pct_districts_any],
-    fig2_b[exposure == "At least 2 hazards" & year == 2022, pct_districts_any],
-    fig2_b[exposure == "At least 3 hazards" & year == 2013, pct_districts_any],
-    fig2_b[exposure == "At least 3 hazards" & year == 2022, pct_districts_any],
-    fig2_b[exposure == "At least 2 hazards" & year == 2013, mean_district_days],
-    fig2_b[exposure == "At least 2 hazards" & year == 2022, mean_district_days],
-    fig2_b[exposure == "At least 3 hazards" & year == 2013, mean_district_days],
-    fig2_b[exposure == "At least 3 hazards" & year == 2022, mean_district_days]
+    fig2_a[hazard_count_category == "3+ hazards" & year == ANALYSIS_START, pct_districts],
+    fig2_a[hazard_count_category == "3+ hazards" & year == ANALYSIS_END, pct_districts],
+    fig2_a[hazard_count_category == "3+ hazards" & year == ANALYSIS_START, n_districts],
+    fig2_a[hazard_count_category == "3+ hazards" & year == ANALYSIS_END, n_districts],
+    fig2_a[hazard_count_category == "1 hazard" & year == ANALYSIS_START, pct_districts],
+    fig2_a[hazard_count_category == "1 hazard" & year == ANALYSIS_END, pct_districts],
+    fig2_a[hazard_count_category == "2 hazards" & year == ANALYSIS_START, pct_districts],
+    fig2_a[hazard_count_category == "2 hazards" & year == ANALYSIS_END, pct_districts],
+    fig2_b[exposure == "At least 2 hazards" & year == ANALYSIS_START, pct_districts_any],
+    fig2_b[exposure == "At least 2 hazards" & year == ANALYSIS_END, pct_districts_any],
+    fig2_b[exposure == "At least 3 hazards" & year == ANALYSIS_START, pct_districts_any],
+    fig2_b[exposure == "At least 3 hazards" & year == ANALYSIS_END, pct_districts_any],
+    fig2_b[exposure == "At least 2 hazards" & year == ANALYSIS_START, mean_district_days],
+    fig2_b[exposure == "At least 2 hazards" & year == ANALYSIS_END, mean_district_days],
+    fig2_b[exposure == "At least 3 hazards" & year == ANALYSIS_START, mean_district_days],
+    fig2_b[exposure == "At least 3 hazards" & year == ANALYSIS_END, mean_district_days]
   )
 )
 
@@ -2098,7 +2098,7 @@ fig_s4 <- ggplot(region_fig_dt, aes(x = year, y = mean_district_days, color = ce
   geom_line(linewidth = 1) +
   geom_point(size = 1.8) +
   facet_wrap(~ exposure, scales = "free_y") +
-  scale_x_continuous(breaks = 2013:2022) +
+  scale_x_continuous(breaks = ANALYSIS_YEARS) +
   labs(
     title = "Main-hazard co-exposure trends by region",
     x = NULL,
@@ -2170,7 +2170,7 @@ fig_s5 <- ggplot(
   facet_wrap(~ census_region, scales = "free") +
   scale_y_continuous(labels = comma) +
   labs(
-    title = "Most common pairwise main-hazard co-exposures by region, 2013-2022",
+    title = paste0("Most common pairwise main-hazard co-exposures by region, ", WINDOW_LABEL, ""),
     x = NULL,
     y = "Total district-days"
   ) +
@@ -2208,7 +2208,7 @@ fig_s8 <- ggplot(urban_fig_dt, aes(x = year, y = mean_district_days, color = nce
   geom_line(linewidth = 1) +
   geom_point(size = 1.8) +
   facet_wrap(~ exposure, scales = "free_y") +
-  scale_x_continuous(breaks = 2013:2022) +
+  scale_x_continuous(breaks = ANALYSIS_YEARS) +
   labs(
     title = "Main-hazard co-exposure trends by NCES urbanicity",
     x = NULL,
@@ -2232,32 +2232,32 @@ ggsave(file.path(out_dir, "Figure_S8_urbanicity_coexposure_trends.pdf"),
 # ------------------------------------------------------------
 main_text_numbers <- data.table(
   metric = c(
-    "Pct districts max 3+ hazards, 2013",
-    "Pct districts max 3+ hazards, 2022",
-    "N districts max 3+ hazards, 2013",
-    "N districts max 3+ hazards, 2022",
-    "Pct districts max exactly 1 hazard, 2013",
-    "Pct districts max exactly 1 hazard, 2022",
-    "Pct districts max exactly 2 hazards, 2013",
-    "Pct districts max exactly 2 hazards, 2022",
-    "Mean days >=2 hazards, 2013",
-    "Mean days >=2 hazards, 2022",
-    "Mean days >=3 hazards, 2013",
-    "Mean days >=3 hazards, 2022"
+    paste0("Pct districts max 3+ hazards, ", ANALYSIS_START),
+    paste0("Pct districts max 3+ hazards, ", ANALYSIS_END),
+    paste0("N districts max 3+ hazards, ", ANALYSIS_START),
+    paste0("N districts max 3+ hazards, ", ANALYSIS_END),
+    paste0("Pct districts max exactly 1 hazard, ", ANALYSIS_START),
+    paste0("Pct districts max exactly 1 hazard, ", ANALYSIS_END),
+    paste0("Pct districts max exactly 2 hazards, ", ANALYSIS_START),
+    paste0("Pct districts max exactly 2 hazards, ", ANALYSIS_END),
+    paste0("Mean days >=2 hazards, ", ANALYSIS_START),
+    paste0("Mean days >=2 hazards, ", ANALYSIS_END),
+    paste0("Mean days >=3 hazards, ", ANALYSIS_START),
+    paste0("Mean days >=3 hazards, ", ANALYSIS_END)
   ),
   value = c(
-    fig2_a[hazard_count_category == "3+ hazards" & year == 2013, pct_districts],
-    fig2_a[hazard_count_category == "3+ hazards" & year == 2022, pct_districts],
-    fig2_a[hazard_count_category == "3+ hazards" & year == 2013, n_districts],
-    fig2_a[hazard_count_category == "3+ hazards" & year == 2022, n_districts],
-    fig2_a[hazard_count_category == "1 hazard" & year == 2013, pct_districts],
-    fig2_a[hazard_count_category == "1 hazard" & year == 2022, pct_districts],
-    fig2_a[hazard_count_category == "2 hazards" & year == 2013, pct_districts],
-    fig2_a[hazard_count_category == "2 hazards" & year == 2022, pct_districts],
-    table_s2_all_years[exposure == "At least 2 hazards" & year == 2013, mean_district_days],
-    table_s2_all_years[exposure == "At least 2 hazards" & year == 2022, mean_district_days],
-    table_s2_all_years[exposure == "At least 3 hazards" & year == 2013, mean_district_days],
-    table_s2_all_years[exposure == "At least 3 hazards" & year == 2022, mean_district_days]
+    fig2_a[hazard_count_category == "3+ hazards" & year == ANALYSIS_START, pct_districts],
+    fig2_a[hazard_count_category == "3+ hazards" & year == ANALYSIS_END, pct_districts],
+    fig2_a[hazard_count_category == "3+ hazards" & year == ANALYSIS_START, n_districts],
+    fig2_a[hazard_count_category == "3+ hazards" & year == ANALYSIS_END, n_districts],
+    fig2_a[hazard_count_category == "1 hazard" & year == ANALYSIS_START, pct_districts],
+    fig2_a[hazard_count_category == "1 hazard" & year == ANALYSIS_END, pct_districts],
+    fig2_a[hazard_count_category == "2 hazards" & year == ANALYSIS_START, pct_districts],
+    fig2_a[hazard_count_category == "2 hazards" & year == ANALYSIS_END, pct_districts],
+    table_s2_all_years[exposure == "At least 2 hazards" & year == ANALYSIS_START, mean_district_days],
+    table_s2_all_years[exposure == "At least 2 hazards" & year == ANALYSIS_END, mean_district_days],
+    table_s2_all_years[exposure == "At least 3 hazards" & year == ANALYSIS_START, mean_district_days],
+    table_s2_all_years[exposure == "At least 3 hazards" & year == ANALYSIS_END, mean_district_days]
   )
 )
 
@@ -2281,7 +2281,7 @@ cat("Figure_2_extensive_intensive_margins.png/pdf\n")
 cat("Table_S1_extensive_margin_max_hazard_category_by_year.csv\n")
 cat("Table_S1b_exact_hazard_day_categories_by_year.csv\n")
 cat("Table_S2_exposure_intensity_all_years.csv\n")
-cat("Table_S2_exposure_intensity_2013_2022.csv\n")
+cat(paste0("Table_S2_exposure_intensity_", WINDOW_TAG, ".csv\n"))
 cat("Table_S3_early_late_period_wide.csv\n")
 cat("Table_S4_panel_FE_annual_trends.csv\n")
 cat("Table_S5_regional_exposure_summary.csv\n")
@@ -2407,7 +2407,7 @@ table_s2_keep <- c(
 )
 
 table_s2_tmp <- table_s2_all_years[
-  exposure %in% table_s2_keep & year %in% c(2013, 2022)
+  exposure %in% table_s2_keep & year %in% c(ANALYSIS_START, ANALYSIS_END)
 ]
 
 table_s2_word <- dcast(
@@ -2425,45 +2425,22 @@ table_s2_word[
   Exposure := clean_exposure_label(exposure)
 ]
 
-table_s2_word[
-  ,
-  `District-days 2013` := fmt_num(`mean_district_days_2013`, 2)
-]
-table_s2_word[
-  ,
-  `District-days 2022` := fmt_num(`mean_district_days_2022`, 2)
-]
-table_s2_word[
-  ,
-  `Impacted 2013` := fmt_pct(`pct_districts_any_2013`, 1)
-]
-table_s2_word[
-  ,
-  `Impacted 2022` := fmt_pct(`pct_districts_any_2022`, 1)
-]
-table_s2_word[
-  ,
-  `Person-days 2013` := fmt_n(`mean_student_days_per_district_2013`)
-]
-table_s2_word[
-  ,
-  `Person-days 2022` := fmt_n(`mean_student_days_per_district_2022`)
-]
+# Columns for the first and last year of the analysis window
+y0 <- as.character(ANALYSIS_START)
+y1 <- as.character(ANALYSIS_END)
+table_s2_word <- table_s2_word[, .(
+  Exposure,
+  d0 = fmt_num(get(paste0("mean_district_days_", y0)), 2),
+  d1 = fmt_num(get(paste0("mean_district_days_", y1)), 2),
+  i0 = fmt_pct(get(paste0("pct_districts_any_", y0)), 1),
+  i1 = fmt_pct(get(paste0("pct_districts_any_", y1)), 1),
+  p0 = fmt_n(get(paste0("mean_student_days_per_district_", y0))),
+  p1 = fmt_n(get(paste0("mean_student_days_per_district_", y1)))
+)]
+setnames(table_s2_word, c("d0", "d1", "i0", "i1", "p0", "p1"),
+         paste(rep(c("District-days", "Impacted", "Person-days"), each = 2), c(y0, y1)))
 
-table_s2_word <- table_s2_word[
-  ,
-  .(
-    Exposure,
-    `District-days 2013`,
-    `District-days 2022`,
-    `Impacted 2013`,
-    `Impacted 2022`,
-    `Person-days 2013`,
-    `Person-days 2022`
-  )
-]
-
-write_word_tsv(table_s2_word, "Table_S2_hazard_intensity_2013_2022_word_ready.tsv")
+write_word_tsv(table_s2_word, paste0("Table_S2_hazard_intensity_", WINDOW_TAG, "_word_ready.tsv"))
 
 # ------------------------------------------------------------
 # TABLE S3: Early vs late + FE trend
@@ -2483,7 +2460,7 @@ table_s3_base <- table_period_wide[exposure %in% table_s3_keep]
 
 table_s3_base[
   ,
-  Difference := `mean_district_days_2018-2022` - `mean_district_days_2013-2017`
+  Difference := `mean_district_days_late` - `mean_district_days_early`
 ]
 
 table_s3_base <- merge(
@@ -2502,14 +2479,15 @@ table_s3_word <- table_s3_base[
   ,
   .(
     Exposure,
-    `2013-2017 mean` = fmt_num(`mean_district_days_2013-2017`, 2),
-    `2018-2022 mean` = fmt_num(`mean_district_days_2018-2022`, 2),
+    early_mean = fmt_num(`mean_district_days_early`, 2),
+    late_mean = fmt_num(`mean_district_days_late`, 2),
     Difference = fmt_signed(Difference, 2),
     `% change` = paste0(fmt_signed(pct_change_mean_district_days, 1), "%"),
     `FE annual trend` = fmt_signed(annual_change_days, 2)
   )
 ]
 
+setnames(table_s3_word, c("early_mean", "late_mean"), paste(c(EARLY_LABEL, LATE_LABEL), "mean"))
 write_word_tsv(table_s3_word, "Table_S3_time_trend_tests_word_ready.tsv")
 
 # ------------------------------------------------------------
@@ -2683,7 +2661,7 @@ table_s7_long <- rbindlist(lapply(names(table_s7_vars), function(lbl) {
   v <- table_s7_vars[[lbl]]
 
   dt[
-    year %in% 2018:2022 & !is.na(nces_urbanicity_word),
+    year %in% LATE_YEARS & !is.na(nces_urbanicity_word),
     .(
       mean_days = mean(safe_num(get(v)), na.rm = TRUE)
     ),
@@ -2715,7 +2693,7 @@ table_s7_word <- table_s7_word[
   )
 ]
 
-write_word_tsv(table_s7_word, "Table_S7_NCES_urbanicity_mean_exposure_2018_2022_word_ready.tsv")
+write_word_tsv(table_s7_word, paste0("Table_S7_NCES_urbanicity_mean_exposure_", sub("-", "_", LATE_LABEL), "_word_ready.tsv"))
 
 # ------------------------------------------------------------
 # Optional: one DOCX with all Word-ready tables
@@ -2745,14 +2723,14 @@ if (requireNamespace("officer", quietly = TRUE) &&
 
   doc <- add_table(
     doc,
-    "Table S1. Extensive margin: distribution of districts by number of main hazards, 2013–2022",
+    paste0("Table S1. Extensive margin: distribution of districts by number of main hazards, ", WINDOW_LABEL, ""),
     "Values are the number of districts and the percentage of districts.",
     table_s1_word
   )
 
   doc <- add_table(
     doc,
-    "Table S2. Hazard exposure intensity and population-weighted exposure, 2013 and 2022",
+    paste0("Table S2. Hazard exposure intensity and population-weighted exposure, ", ANALYSIS_START, " and ", ANALYSIS_END, ""),
     "District-days are mean days per district-year. Person-days are mean student-days per district-year. Impacted refers to the percentage of districts with any exposure.",
     table_s2_word
   )
@@ -2766,28 +2744,28 @@ if (requireNamespace("officer", quietly = TRUE) &&
 
   doc <- add_table(
     doc,
-    "Table S4. Most common pairwise main-hazard co-exposures, 2013–2022",
+    paste0("Table S4. Most common pairwise main-hazard co-exposures, ", WINDOW_LABEL, ""),
     "Ranked by total district-days.",
     table_s4_word
   )
 
   doc <- add_table(
     doc,
-    "Table S5. Supplementary pairwise co-exposures, 2013–2022",
+    paste0("Table S5. Supplementary pairwise co-exposures, ", WINDOW_LABEL, ""),
     "Supplementary definitions include smoke >5 μg/m³ and hurricane exposure.",
     table_s5_word
   )
 
   doc <- add_table(
     doc,
-    "Table S6. Top five pairwise main-hazard co-exposures by region, 2013–2022",
+    paste0("Table S6. Top five pairwise main-hazard co-exposures by region, ", WINDOW_LABEL, ""),
     "",
     table_s6_word
   )
 
   doc <- add_table(
     doc,
-    "Table S7. Mean annual hazard exposure by NCES urbanicity, 2018–2022",
+    paste0("Table S7. Mean annual hazard exposure by NCES urbanicity, ", LATE_LABEL, ""),
     "",
     table_s7_word
   )
@@ -2835,8 +2813,8 @@ coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZO
 final_dir <- file.path(coexp_dir, "final_analytic_panel")
 
 out_dir <- file.path(
-  coexp_dir,
-  "district_overlap_outputs_2013_2022_INTENSIVE_EXTENSIVE_NCES_CONUS_DC"
+  RESULTS_DIR,
+  paste0("district_overlap_outputs_", WINDOW_TAG, "_INTENSIVE_EXTENSIVE_NCES_CONUS_DC")
 )
 
 tables_dir <- file.path(out_dir, "tables")
@@ -2855,8 +2833,8 @@ for (dd in c(
   dir.create(dd, recursive = TRUE, showWarnings = FALSE)
 }
 
-year_start <- 2013L
-year_end <- 2022L
+year_start <- as.integer(ANALYSIS_START)
+year_end <- as.integer(ANALYSIS_END)
 years_use <- year_start:year_end
 date_start <- as.Date(sprintf("%d-01-01", year_start))
 date_end <- as.Date(sprintf("%d-12-31", year_end))
@@ -3824,7 +3802,7 @@ save_map_pages <- function(
 save_map_pages(
   single_map_dt,
   file.path(fig_dir, "figureS1_total_single_hazard_days"),
-  "Total individual hazard days by district, 2013–2022",
+  paste0("Total individual hazard days by district, ", WINDOW_LABEL, ""),
   "Contiguous U.S. + DC only; existing annual final-panel variables",
   per_page = 8,
   ncol = 3,
@@ -3836,7 +3814,7 @@ save_map_pages(
 save_map_pages(
   primary_pair_map_dt,
   file.path(fig_dir, "figureS2_total_pairwise_overlap_days_primary"),
-  "Total pairwise overlap days by district, 2013–2022",
+  paste0("Total pairwise overlap days by district, ", WINDOW_LABEL, ""),
   "Primary definitions: smoke >0 µg/m3 and tropical storm exposure. Contiguous U.S. + DC only.",
   per_page = 10,
   ncol = 4,
@@ -3848,7 +3826,7 @@ save_map_pages(
 save_map_pages(
   supp_pair_map_dt,
   file.path(fig_dir, "figureS3_total_pairwise_overlap_days_sensitivity"),
-  "Total pairwise overlap days by district, 2013–2022",
+  paste0("Total pairwise overlap days by district, ", WINDOW_LABEL, ""),
   "Sensitivity definitions: smoke >5 µg/m3 and hurricane exposure. Contiguous U.S. + DC only.",
   per_page = 10,
   ncol = 4,
@@ -3860,7 +3838,7 @@ save_map_pages(
 save_map_pages(
   threeplus_aggregate_map_dt,
   file.path(fig_dir, "figureS4_total_threeplus_overlap_days_aggregate"),
-  "Total aggregate 3+ overlap days by district, 2013–2022",
+  paste0("Total aggregate 3+ overlap days by district, ", WINDOW_LABEL, ""),
   "Contiguous U.S. + DC only; aggregate 3+ co-exposure columns.",
   per_page = 4,
   ncol = 2,
@@ -4014,7 +3992,7 @@ primary_specific_3plus_single_map <- make_all_nonzero_specific_3plus_map(
   var_map = annual_main_threeplus,
   map_label = "Primary specific 3+ combinations",
   out_stub = "figureS5_all_nonzero_specific_3plus_days_primary_single_map",
-  title_text = "Total specific 3+ hazard overlap days by district, 2013–2022",
+  title_text = paste0("Total specific 3+ hazard overlap days by district, ", WINDOW_LABEL, ""),
   subtitle_text = "Contiguous U.S. + DC only; sums all nonzero specific 3+ primary hazard combinations. White districts had zero days."
 )
 
@@ -4022,7 +4000,7 @@ sensitivity_specific_3plus_single_map <- make_all_nonzero_specific_3plus_map(
   var_map = annual_supp_threeplus,
   map_label = "Sensitivity specific 3+ combinations",
   out_stub = "figureS5b_all_nonzero_specific_3plus_days_sensitivity_single_map",
-  title_text = "Total specific 3+ hazard overlap days by district, 2013–2022",
+  title_text = paste0("Total specific 3+ hazard overlap days by district, ", WINDOW_LABEL, ""),
   subtitle_text = "Sensitivity definitions: smoke >5 µg/m3 and hurricane exposure. White districts had zero days."
 )
 
@@ -4072,7 +4050,7 @@ if (length(top_primary_pairs) > 0 && nrow(fig_main_dt) > 0) {
     p_main <- p_main_1 / p_main_2 +
       plot_annotation(
         title = "Spatial distribution of the most common pairwise hazard overlaps by year",
-        subtitle = "Contiguous U.S. + DC only; primary existing co-exposure columns, 2013–2022",
+        subtitle = paste0("Contiguous U.S. + DC only; primary existing co-exposure columns, ", WINDOW_LABEL, ""),
         theme = theme(
           plot.title = element_text(face = "bold", size = 14),
           plot.subtitle = element_text(size = 11)
@@ -4270,7 +4248,7 @@ save(
   final_diagnostics,
   primary_specific_3plus_single_map,
   sensitivity_specific_3plus_single_map,
-  file = file.path(objects_dir, "district_overlap_outputs_2013_2022_intensive_extensive_nces_CONUS_DC_WITH_SINGLE_3PLUS_MAPS.RData")
+  file = file.path(objects_dir, paste0("district_overlap_outputs_", WINDOW_TAG, "_intensive_extensive_nces_CONUS_DC_WITH_SINGLE_3PLUS_MAPS.RData"))
 )
 
 cat("\nDONE — updated district-day overlap figures/tables complete.\n")
@@ -4323,7 +4301,7 @@ sf::sf_use_s2(FALSE)
 base_dir <- DERIVED_DIR  # CHANGED: path from R/00_config.R
 final_dir <- file.path(base_dir, COEXP_SUBDIR, "final_analytic_panel")  # CHANGED: folder depends on OZONE_MAIN
 
-out_dir <- file.path(final_dir, "methods_district_area_numbers")
+out_dir <- file.path(RESULTS_FINAL_DIR, "methods_district_area_numbers")
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 district_panel_rdata <- file.path(base_dir, "district_saipe_panel_final.RData")
@@ -4332,7 +4310,7 @@ final_panel_rdata <- file.path(final_dir, "district_year_final_analytic_panel_di
 final_panel_fst   <- file.path(final_dir, "district_year_final_analytic_panel_directory_dcd.fst")
 final_panel_csv   <- file.path(final_dir, "district_year_final_analytic_panel_directory_dcd.csv")
 
-study_years <- 2013:2022
+study_years <- ANALYSIS_YEARS
 aea_crs <- 5070
 
 # 48 contiguous states + DC
@@ -4632,8 +4610,8 @@ methods_sentence_dt <- data.table(methods_sentence = methods_sentence)
 # 4) Save outputs
 # ------------------------------------------------------------
 
-fwrite(district_counts_by_year, file.path(out_dir, "district_counts_by_year_2013_2022.csv"))
-fwrite(district_area_all, file.path(out_dir, "district_area_all_analytic_sample_2013_2022.csv"))
+fwrite(district_counts_by_year, file.path(out_dir, paste0("district_counts_by_year_", WINDOW_TAG, ".csv")))
+fwrite(district_area_all, file.path(out_dir, paste0("district_area_all_analytic_sample_", WINDOW_TAG, ".csv")))
 fwrite(area_overall_methods, file.path(out_dir, "district_area_overall_methods_numbers.csv"))
 fwrite(methods_numbers, file.path(out_dir, "METHODS_numbers_to_insert.csv"))
 fwrite(methods_sentence_dt, file.path(out_dir, "METHODS_ready_sentence.txt"), sep = "\t")
