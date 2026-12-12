@@ -69,15 +69,20 @@ expo <- daily[, .(heat = sum(heat), heat90 = sum(heat90), heat95 = sum(heat95), 
 elev_cache <- file.path(DERIVED_DIR, "co_campus_elevation_usgs.csv")
 elev <- if (file.exists(elev_cache)) fread(elev_cache, colClasses = list(character = "ncessch")) else data.table(ncessch = character(), elevation_m = numeric())
 todo <- pts[!ncessch %in% elev$ncessch]
-if (nrow(todo)) {
-  new <- rbindlist(lapply(seq_len(nrow(todo)), function(i) {
-    u <- sprintf("https://epqs.nationalmap.gov/v1/json?x=%.6f&y=%.6f&units=Meters&wkid=4326", todo$longitude[i], todo$latitude[i])
+# Saved every 100 points, so an interrupted run picks up where it stopped
+# Set CAMPUS_SKIP_ELEVATION=1 to fit the models with whatever elevations are cached so far.
+if (Sys.getenv("CAMPUS_SKIP_ELEVATION") == "1") todo <- todo[0]
+for (k in if (nrow(todo)) seq(1, nrow(todo), by = 100) else integer()) {
+  chunk <- todo[k:min(k + 99, nrow(todo))]
+  new <- rbindlist(lapply(seq_len(nrow(chunk)), function(i) {
+    u <- sprintf("https://epqs.nationalmap.gov/v1/json?x=%.6f&y=%.6f&units=Meters&wkid=4326", chunk$longitude[i], chunk$latitude[i])
     v <- tryCatch(as.numeric(fromJSON(u)$value), error = function(e) NA_real_)
     Sys.sleep(0.2)
-    data.table(ncessch = todo$ncessch[i], elevation_m = v)
+    data.table(ncessch = chunk$ncessch[i], elevation_m = v)
   }))
-  elev <- rbind(elev, new)
+  elev <- rbind(elev, new[is.finite(elevation_m)])
   fwrite(elev, elev_cache)
+  message("Elevations: ", nrow(elev), " of ", nrow(pts))
 }
 
 # ---------------- Campus table ----------------
@@ -124,6 +129,7 @@ models <- rbindlist(lapply(names(specs), function(sp) {
     ct <- coeftable(m)[x, ]
     data.table(spec = sp, outcome = outcomes[[y]], exposure = xl, estimate = ct[[1]], se = ct[[2]], p = ct[[4]], n = nobs(m))
   }))))
+  if (!nrow(res)) return(NULL)
   res[, q_bh := p.adjust(p, "BH")][]
 }))
 models[, cell := sprintf("%.3f (%.3f)%s", estimate, se, fcase(q_bh < 0.001, "***", q_bh < 0.01, "**", q_bh < 0.05, "*", default = ""))]
