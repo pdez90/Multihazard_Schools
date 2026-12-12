@@ -3,7 +3,7 @@
 # Analyses added in response to reviewers, GeoHealth 2026GH002075.
 #
 # All analyses use the main ozone choice in R/00_config.R (Liu et al., >= 70 ppb) and the
-# 2013-2022 window of the submitted manuscript, unless a section says otherwise. Outputs go
+# analysis window set in R/00_config.R (2010-2023 by default), unless a section says otherwise. Outputs go
 # to output/revision/, and output/revision/README.md describes each file.
 #
 #   A. Ozone sensitivity: main results with Liu (district mean), Liu (highest cell) and
@@ -26,9 +26,12 @@ suppressPackageStartupMessages({
   library(fixest)
 })
 
-rev_dir <- file.path(OUTPUT_DIR, "revision")
+rev_dir <- if (ANALYSIS_WINDOW == "main") file.path(OUTPUT_DIR, "revision") else file.path(OUTPUT_DIR, "revision", paste0("window_", WINDOW_TAG))
 dir.create(rev_dir, recursive = TRUE, showWarnings = FALSE)
-YEARS <- 2013:2022
+YEARS <- ANALYSIS_YEARS
+# Wang ozone covers only 2013-2022, so the ozone comparison in section A uses the years every
+# product shares.
+A_YEARS <- intersect(ANALYSIS_YEARS, OZONE_YEARS)
 setFixest_notes(FALSE)
 
 std_join_id <- function(x) {
@@ -75,7 +78,7 @@ load_panel <- function(coexp_dir) {
   d <- d[year %in% YEARS & st %in% names(state_abb)]
   d[, region := region_of(st)]
   d[, state_year := paste0(st, "_", year)]
-  d[, year_centered := year - 2013L]
+  d[, year_centered := year - ANALYSIS_START]
   for (r in c("hispanic", "black", "asian", "aian", "white")) {
     v <- as.numeric(d[[paste0("pct_", r)]])
     if (max(v, na.rm = TRUE) > 1.5) v <- v / 100
@@ -89,7 +92,7 @@ load_panel <- function(coexp_dir) {
                      grepl("suburb", tolower(nces_locale_group4)), "Suburb",
                      grepl("town", tolower(nces_locale_group4)), "Town",
                      grepl("rural", tolower(nces_locale_group4)), "Rural")]
-  # C. Composite index: equal-weight sum of hazard days standardized over 2013-2022
+  # C. Composite index: equal-weight sum of hazard days standardized over the analysis window
   # district-years, and the plain sum of hazard days.
   for (h in HAZ) d[, (paste0("z_", h)) := (get(h) - mean(get(h), na.rm = TRUE)) / sd(get(h), na.rm = TRUE)]
   d[, composite_z := rowSums(.SD), .SDcols = paste0("z_", HAZ)]
@@ -142,6 +145,7 @@ sens <- list()
 for (v in names(variants)) {
   dv <- if (v == OZONE_MAIN) dt else load_panel(file.path(DERIVED_DIR, variant_dirs[[v]]))
   if (is.null(dv)) { message("A. Skipping ", v, ": panel not built yet"); next }
+  dv <- dv[year %in% A_YEARS]
   means <- dv[, lapply(.SD, mean, na.rm = TRUE), by = year, .SDcols = unname(OUTCOMES[1:7])]
   means <- melt(means, id.vars = "year", variable.name = "variable", value.name = "mean_days")
   means[, outcome := names(OUTCOMES)[match(variable, OUTCOMES)]]
@@ -172,7 +176,7 @@ add_q <- function(d, p_col, family_cols) {
   d[, `:=`(sig_p05 = get(p_col) < 0.05, sig_q05 = q_bh < 0.05)]
   d[]
 }
-race_dir <- file.path(COEXP_DIR, "race_disparity_outputs_2013_2022_CONUS_DC_UPDATED", "tables")
+race_dir <- file.path(RESULTS_DIR, paste0("race_disparity_outputs_", WINDOW_TAG, "_CONUS_DC_UPDATED"), "tables")
 fin_dir  <- file.path(FINAL_DIR, "national_finance_heterogeneity_analysis_UPDATED", "tables")
 b_out <- list()
 f <- file.path(race_dir, "race_disparity_regression_results_all_models.csv")
@@ -254,8 +258,8 @@ if (file.exists(dd_file)) {
   }
   d_year <- dy[, summ(.SD), by = year][order(year)]
   d_region <- dy[!is.na(region), summ(.SD), by = region]
-  d_all <- cbind(scope = "CONUS 2013-2022", summ(dy))
-  fwrite(rbind(cbind(scope = "CONUS 2013-2022", year = NA_integer_, summ(dy)),
+  d_all <- cbind(scope = paste("CONUS", WINDOW_LABEL), summ(dy))
+  fwrite(rbind(cbind(scope = paste("CONUS", WINDOW_LABEL), year = NA_integer_, summ(dy)),
                cbind(scope = "CONUS", d_year), cbind(scope = d_region$region, year = NA_integer_, d_region[, -"region"]),
                fill = TRUE),
          file.path(rev_dir, "D_observed_vs_expected_coexposure.csv"))
@@ -300,7 +304,7 @@ h_vars <- c(unname(HAZ), "primary_days_atleast_2_hazards", "composite_days", "ra
             "race_white", "child_poverty", "log_pop_density_plus1", "rev_total_pp", "rev_local_pp",
             "rev_state_pp", "outlay_capital_total_pp", "enrollment")
 h_vars <- intersect(h_vars, names(dt))
-davg <- dt[year %in% 2013:2020, lapply(.SD, function(x) mean(as.numeric(x), na.rm = TRUE)),
+davg <- dt[year %in% ANALYSIS_YEARS, lapply(.SD, function(x) mean(as.numeric(x), na.rm = TRUE)),
            by = .(join_id, st, nces4), .SDcols = h_vars]
 davg[, group := fcase(st == "08", "Colorado", st == "24", "Maryland", st == "12", "Florida", default = "Rest of U.S.")]
 long <- melt(davg, id.vars = c("join_id", "st", "nces4", "group"), variable.name = "variable", value.name = "value")

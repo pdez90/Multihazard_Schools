@@ -36,7 +36,7 @@ steps <- list(
   # analysis steps are cheap relative to the builds above and always rerun
   list(id = "11",  script = "11_descriptives_figures.R", done = function() FALSE),
   list(id = "12",  script = "12_race_disparities.R",     done = function() FALSE),
-  list(id = "13",  script = "13_state_case_studies.R",   done = function() FALSE),  # runs 13a, 13b, 13c
+  list(id = "13",  script = "13_state_case_studies.R",   done = function() FALSE),  # runs 13a, 13d, 13b, 13c
   list(id = "14",  script = "14_national_finance.R",     done = function() FALSE),
   list(id = "15",  script = "15_reviewer_analyses.R",    done = function() FALSE)
 )

@@ -10,6 +10,8 @@ source(here::here("R", "00_config.R"))
 states <- list(
   list(script = "13a_colorado.R", input = CO_FACILITIES_XLSX,
        how = "Request the CDE Statewide Facility Assessment school results export (260212-Statewide_School_Results.xlsx) from CDE Capital Construction and put it in data/raw/state_facilities/colorado."),
+  list(script = "13d_colorado_hvac_systems.R", input = file.path(dirname(CO_FACILITIES_XLSX), "261211-State_HVAC_Systems.xlsx"),
+       how = "Request the CDE Statewide Facility Assessment HVAC systems export (261211-State_HVAC_Systems.xlsx) from CDE and put it in data/raw/state_facilities/colorado."),
   list(script = "13b_maryland.R", input = MD_FACILITIES_CSV,
        how = "Export the facilities list from https://www.devmdschoolconstruction.org/web/facilities/list into data/raw/state_facilities/maryland."),
   list(script = "13c_florida.R", input = FL_FACILITIES_CSV,

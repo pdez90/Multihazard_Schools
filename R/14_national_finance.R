@@ -40,7 +40,7 @@ panel_rdata <- file.path(final_dir, "district_year_final_analytic_panel_director
 panel_fst   <- file.path(final_dir, "district_year_final_analytic_panel_directory_dcd.fst")
 panel_csv   <- file.path(final_dir, "district_year_final_analytic_panel_directory_dcd.csv")
 
-out_dir <- file.path(final_dir, "national_finance_heterogeneity_analysis_UPDATED")
+out_dir <- file.path(RESULTS_FINAL_DIR, "national_finance_heterogeneity_analysis_UPDATED")
 tables_dir <- file.path(out_dir, "tables")
 fig_dir <- file.path(out_dir, "figures")
 objects_dir <- file.path(out_dir, "objects")
@@ -49,8 +49,8 @@ for (dd in c(out_dir, tables_dir, fig_dir, objects_dir)) {
   dir.create(dd, recursive = TRUE, showWarnings = FALSE)
 }
 
-analysis_year_start <- 2013L
-analysis_year_end <- 2020L
+analysis_year_start <- as.integer(ANALYSIS_START)
+analysis_year_end <- as.integer(ANALYSIS_END)
 
 safe_num <- function(x) {
   if (is.numeric(x) || is.integer(x)) {
@@ -153,6 +153,9 @@ dt[, year := as.integer(year)]
 dt[, state_fips := substr(join_id, 1, 2)]
 
 dt <- dt[!state_fips %in% c("02", "15", "72")]
+# The panel keeps every analysis year. CCD finance outcomes are missing after 2020, so the
+# finance models use FINANCE_YEARS automatically when they drop incomplete rows, while the
+# District Cost Database models below use every analysis year (its data run through 2023).
 dt <- dt[year >= analysis_year_start & year <= analysis_year_end]
 dt[, region := make_region(state_fips)]
 
@@ -1130,7 +1133,7 @@ fwrite(
 # actual spending per pupil (ppcstot) minus the estimated cost of reaching national average
 # test scores (predcost). Negative values mean the district spends less than that cost.
 # The actual-to-required ratio equals 1 + gap share, so it is reported through gap share.
-# Same specification, years (2013-2020) and clustering as the finance models above.
+# Same specification and clustering as the finance models above, over every analysis year.
 # ------------------------------------------------------------
 
 dcd_vars <- c(

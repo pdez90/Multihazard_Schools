@@ -52,7 +52,7 @@ panel_csv   <- file.path(final_dir, "district_year_final_analytic_panel_director
 district_panel_rdata <- file.path(base_dir, "district_saipe_panel_final.RData")
 md_file <- MD_FACILITIES_CSV  # CHANGED: path from R/00_config.R
 
-out_dir <- file.path(final_dir, "maryland_infrastructure_case_study_FINAL")
+out_dir <- file.path(RESULTS_FINAL_DIR, "maryland_infrastructure_case_study_FINAL")
 tables_dir <- file.path(out_dir, "tables")
 fig_dir <- file.path(out_dir, "figures")
 objects_dir <- file.path(out_dir, "objects")
@@ -61,8 +61,8 @@ for (dd in c(out_dir, tables_dir, fig_dir, objects_dir)) {
   dir.create(dd, recursive = TRUE, showWarnings = FALSE)
 }
 
-hazard_avg_year_start <- 2013L
-hazard_avg_year_end <- 2020L
+hazard_avg_year_start <- as.integer(ANALYSIS_START)
+hazard_avg_year_end <- as.integer(ANALYSIS_END)
 reference_year_for_age <- 2026L
 
 if (!any(file.exists(c(panel_rdata, panel_fst, panel_csv)))) {

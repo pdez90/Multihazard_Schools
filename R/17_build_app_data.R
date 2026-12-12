@@ -18,6 +18,7 @@ suppressPackageStartupMessages({
 
 app_dir  <- here::here("app", "data")
 rev_dir  <- here::here("output", "revision")
+res_final <- RESULTS_FINAL_DIR   # results for the analysis window in R/00_config.R
 final    <- FINAL_DIR
 dir.create(app_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -119,7 +120,7 @@ trend_reg <- long[!is.na(region), .(mean_days = mean(days, na.rm = TRUE)), by = 
 trend_urb <- long[!is.na(urbanicity), .(mean_days = mean(days, na.rm = TRUE)), by = .(hazard, year, group = urbanicity)]
 saveRDS(list(
   national = trend_nat, region = trend_reg, urbanicity = trend_urb,
-  fe_trends = fread(file.path(final, "updated_results_exposure_trends", "Table_S4_panel_FE_annual_trends.csv")),
+  fe_trends = fread(file.path(res_final, "updated_results_exposure_trends", "Table_S4_panel_FE_annual_trends.csv")),
   obs_exp = fread(file.path(rev_dir, "D_observed_vs_expected_coexposure.csv")),
   obs_exp_pairs = fread(file.path(rev_dir, "D_observed_vs_expected_pairs.csv")),
   # Slopes over several year windows, from R/18_trend_windows.R
@@ -137,12 +138,12 @@ saveRDS(list(race = race_b, strat = race_s, robust = efg), file.path(app_dir, "d
 # ------------------------------------------------------------
 # 5) Finance
 # ------------------------------------------------------------
-fin_dir <- file.path(final, "national_finance_heterogeneity_analysis_UPDATED", "tables")
+fin_dir <- file.path(res_final, "national_finance_heterogeneity_analysis_UPDATED", "tables")
 dcd_long <- file.path(fin_dir, "Table_National_DCD_adequacy_hazard_models_long.csv")
 dcd_race <- file.path(fin_dir, "Table_National_DCD_adequacy_race_interactions_long.csv")
 
-# Revenue composition by quartile of each district's 2013-2022 average exposure.
-avg <- dy[year %between% c(2013, 2022), lapply(.SD, mean, na.rm = TRUE), by = join_id, .SDcols = hz]
+# Revenue composition by quartile of each district's average exposure over the analysis window.
+avg <- dy[year %in% ANALYSIS_YEARS, lapply(.SD, mean, na.rm = TRUE), by = join_id, .SDcols = hz]
 q_long <- melt(avg, id.vars = "join_id", variable.name = "hazard", value.name = "avg_days")
 q_long[, quartile := {
   br <- unique(quantile(avg_days, seq(0, 1, 0.25), na.rm = TRUE))
@@ -175,7 +176,7 @@ st_dirs <- c(CO = "colorado_infrastructure_case_study_FINAL",
              FL = "florida_infrastructure_case_study_FINAL")
 rd <- function(...) { p <- file.path(...); if (file.exists(p)) fread(p) else data.table() }
 states <- lapply(names(st_dirs), function(s) {
-  t <- file.path(final, st_dirs[[s]], "tables")
+  t <- file.path(res_final, st_dirs[[s]], "tables")
   out <- list(
     data = rd(t, paste0(s, "_state_case_study_analysis_dataset.csv")),
     models = rd(t, paste0(s, "_adjusted_hazard_facility_models_full.csv"))

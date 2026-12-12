@@ -39,7 +39,7 @@ base_dir  <- DERIVED_DIR  # CHANGED: path from R/00_config.R
 coexp_dir <- file.path(base_dir, COEXP_SUBDIR)  # CHANGED: folder depends on OZONE_MAIN
 final_dir <- file.path(coexp_dir, "final_analytic_panel")
 
-out_dir <- file.path(coexp_dir, "race_disparity_outputs_2013_2022_CONUS_DC_UPDATED")
+out_dir <- file.path(RESULTS_DIR, paste0("race_disparity_outputs_", WINDOW_TAG, "_CONUS_DC_UPDATED"))
 tables_dir <- file.path(out_dir, "tables")
 fig_dir <- file.path(out_dir, "figures")
 models_dir <- file.path(out_dir, "models")
@@ -252,14 +252,14 @@ dt[, state := state_from_join_id(join_id)]
 
 dt <- dt[
   !is.na(join_id) &
-    year %in% 2013:2022 &
+    year %in% ANALYSIS_YEARS &
     !(state_fips %in% c("02", "15", "72")) &
     !(state %in% c("AK", "HI", "PR"))
 ]
 
 dt[, region := factor(region_from_state(state), levels = c("Northeast", "Midwest", "South", "West"))]
 dt[, state_year := paste0(state, "_", year)]
-dt[, year_centered := year - 2013]
+dt[, year_centered := year - ANALYSIS_START]
 
 nces_col <- pick_first(
   c("nces_urbanicity_4cat", "nces_locale_group4", "nces_urbanicity", "locale_4cat"),
@@ -795,7 +795,7 @@ save_word_table(table_s15, "Table_S15_NCES_urbanicity_stratified_models_word_rea
 captions_s8_s15 <- data.table(
   Table = paste0("Table S", 8:15),
   Caption = c(
-    "Descriptive exposure gradients across quartiles of district racial/ethnic composition, 2013–2022. Values show mean annual exposure days [median; P90; percentage with any exposure].",
+    paste0("Descriptive exposure gradients across quartiles of district racial/ethnic composition, ", WINDOW_LABEL, ". Values show mean annual exposure days [median; P90; percentage with any exposure]."),
     "Kruskal-Wallis and pairwise Wilcoxon tests for differences in exposure distributions across racial/ethnic composition quartiles. Pairwise p-values are Benjamini-Hochberg adjusted.",
     "State-year fixed-effects models of racial/ethnic composition and climate hazard exposure, controlling for log(population density + 1). White student share is omitted as the reference category.",
     "District fixed-effects models with state-year fixed effects estimating associations between racial/ethnic composition and climate hazard exposure. White student share is omitted as the reference category.",
