@@ -187,6 +187,8 @@ states <- lapply(names(st_dirs), function(s) {
     if (nrow(out$hvac)) out$hvac[, join_id := std_id(join_id)]
     out$hvac_models <- rd(t, "CO_hvac_hazard_models_full.csv")
     out$hvac_quartiles <- rd(t, "Table_CO_hvac_by_hazard_quartile.csv")
+    # Statewide HVAC systems inventory (R/13d): campus shares by group only, never campus rows
+    out$hvac_systems <- rd(file.path(t, "..", "hvac_systems", "tables"), "Table_CO_hvac_campus_summary_by_group.csv")
   }
   out
 })
@@ -195,7 +197,7 @@ names(states) <- names(st_dirs)
 # measures come from state files whose reuse terms we have not confirmed (Colorado's came
 # by email from CDE), so they go in a separate file that stays out of the public repository
 # until those terms are clear. The app draws the state maps only when that file is present.
-states_models <- lapply(states, function(x) x[intersect(names(x), c("models", "hvac_models", "hvac_quartiles"))])
+states_models <- lapply(states, function(x) x[intersect(names(x), c("models", "hvac_models", "hvac_quartiles", "hvac_systems"))])
 states_maps   <- lapply(states, function(x) x[intersect(names(x), c("data", "hvac"))])
 saveRDS(states_models, file.path(app_dir, "states_models.rds"))
 saveRDS(states_maps, file.path(app_dir, "states_maps.rds"))
