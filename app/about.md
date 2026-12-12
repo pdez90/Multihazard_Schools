@@ -25,8 +25,6 @@ An earlier version of this analysis used a global ozone product whose grid was r
 - US Census Bureau SAIPE estimates and the Common Core of Data enrollment, directory and finance files, through the Urban Institute [Education Data Portal](https://educationdata.urban.org)
 - School Finance Indicators Database, District Cost Database, 2026 release. Albert Shanker Institute and Rutgers Graduate School of Education. [schoolfinancedata.org](https://schoolfinancedata.org/download-data/)
 - Colorado Department of Education, Statewide Facility Assessment school results and district HVAC summary
-- Maryland school facilities list. [devmdschoolconstruction.org](https://www.devmdschoolconstruction.org/web/facilities/list)
-- Florida Department of Education, Florida Inventory of School Houses. [fldoe.org](https://www.fldoe.org/finance/edual-facilities/fl-inventory-of-school-houses-fish.stml)
 
 ### Code and citation
 

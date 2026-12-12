@@ -15,7 +15,7 @@
 #   E. Unified districts only, and models that add log district area.
 #   F. Race models with county fixed effects.
 #   G. Race models that add child poverty (SAIPE).
-#   H. How Colorado, Maryland and Florida districts compare with the national distribution.
+#   H. How Colorado districts compare with the national distribution (the paper's state case study).
 # ============================================================
 
 source(here::here("R", "00_config.R"))
@@ -162,9 +162,11 @@ if (length(sens)) {
   tr_all <- rbindlist(lapply(sens, `[[`, "trend"))
   tr_all[, cell := fmt(estimate, se, p)]
   fwrite(dcast(tr_all, outcome ~ variant, value.var = "cell"), file.path(rev_dir, "A_ozone_sensitivity_trends.csv"))
+  fwrite(tr_all, file.path(rev_dir, "A_ozone_sensitivity_trends_long.csv"))
   rc_all <- rbindlist(lapply(sens, `[[`, "race"))
   rc_all[, cell := fmt(estimate, se, p)]
   fwrite(dcast(rc_all, outcome + term ~ variant, value.var = "cell"), file.path(rev_dir, "A_ozone_sensitivity_race.csv"))
+  fwrite(rc_all, file.path(rev_dir, "A_ozone_sensitivity_race_long.csv"))
 }
 
 # ------------------------------------------------------------
@@ -306,7 +308,9 @@ h_vars <- c(unname(HAZ), "primary_days_atleast_2_hazards", "composite_days", "ra
 h_vars <- intersect(h_vars, names(dt))
 davg <- dt[year %in% ANALYSIS_YEARS, lapply(.SD, function(x) mean(as.numeric(x), na.rm = TRUE)),
            by = .(join_id, st, nces4), .SDcols = h_vars]
-davg[, group := fcase(st == "08", "Colorado", st == "24", "Maryland", st == "12", "Florida", default = "Rest of U.S.")]
+# Maryland and Florida were dropped from the paper. INCLUDE_MD_FL=1 adds them back.
+davg[, group := fcase(st == "08", "Colorado", default = "Rest of U.S.")]
+if (Sys.getenv("INCLUDE_MD_FL") == "1") davg[st %in% c("24", "12"), group := fifelse(st == "24", "Maryland", "Florida")]
 long <- melt(davg, id.vars = c("join_id", "st", "nces4", "group"), variable.name = "variable", value.name = "value")
 nat_q <- long[, .(nat_p25 = quantile(value, 0.25, na.rm = TRUE), nat_median = median(value, na.rm = TRUE),
                   nat_p75 = quantile(value, 0.75, na.rm = TRUE), nat_mean = mean(value, na.rm = TRUE)), by = variable]
