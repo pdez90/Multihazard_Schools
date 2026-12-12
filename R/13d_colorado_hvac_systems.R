@@ -296,7 +296,8 @@ for (lv in c("campus", "district")) for (sp in c("all assets", "inspected assets
 # 6) Figure: share of campuses without mechanical cooling
 # ------------------------------------------------------------
 fig_d <- by_group[grouping %in% c("Heat exposure", "Hispanic share quartile")]
-fig_d[, group := factor(group, levels = unique(group))]
+fig_d[, group := fcase(group == "Q1", "Q1 (lowest)", group == "Q4", "Q4 (highest)", default = group)]
+fig_d[, group := factor(group, levels = c("No heat days", "Low heat", "Middle heat", "High heat", "Q1 (lowest)", "Q2", "Q3", "Q4 (highest)"))]
 p <- ggplot(fig_d, aes(x = group, y = pct_no_cooling)) +
   geom_col(fill = "#1f5f8b", width = 0.7) +
   geom_text(aes(label = sprintf("%.0f%%\n(n=%d)", pct_no_cooling, campuses)), vjust = -0.3, size = 3.2, lineheight = 0.9) +
