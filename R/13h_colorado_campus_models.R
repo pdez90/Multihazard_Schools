@@ -23,7 +23,7 @@
 #   within districts:  outcome ~ exposure + building year + log area | district,
 #                      district-clustered SEs. This compares campuses in the same district,
 #                      where exposure varies little, so estimates are noisy.
-# Outcomes: no mechanical cooling, HVAC systems past age-based life, cost-weighted SCI and
+# Outcomes: no cooling (the COOLING_MAIN measure from R/00_config.R), HVAC systems past age-based life, cost-weighted SCI and
 # renewal cost per sq ft, as in R/13d.
 #
 # Outputs (campus data local only): <13d hvac_systems>/campus_level/
@@ -96,7 +96,7 @@ fwrite(campus, file.path(out_dir, "campus_exposure_and_hvac.csv"))   # local onl
 
 # Absolute heat groups for the figure and summaries
 campus[, heat90_group := cut(heat90, c(-Inf, 0.5, 5, 15, Inf), labels = c("Under 1 day", "1-5 days", "5-15 days", "Over 15 days"))]
-summ <- campus[, .(campuses = .N, pct_no_cooling = mean(no_cooling), pct_evaporative = mean(evaporative),
+summ <- campus[, .(campuses = .N, pct_no_cooling = mean(no_cooling), pct_no_cooling_sens = mean(no_cooling_sens), pct_evaporative = mean(evaporative),
                    mean_heat_days = mean(heat), mean_days_90f = mean(heat90), median_elevation_m = median(elevation_m, na.rm = TRUE),
                    pct_past_age_life = mean(pct_past_age_life, na.rm = TRUE), mean_sci = mean(sci, na.rm = TRUE)),
                by = heat90_group][order(heat90_group)]
@@ -109,7 +109,8 @@ fwrite(campus[, .(campuses = .N, districts = uniqueN(join_id),
        file.path(out_dir, "Table_SI_CO_campus_vs_district_exposure.csv"))
 
 # ---------------- Models ----------------
-outcomes <- c(no_cooling = "Campus lacks mechanical cooling (pp)",
+outcomes <- c(no_cooling = COOLING_LABELS[[COOLING_MAIN]],
+              no_cooling_sens = COOLING_LABELS[[COOLING_SENS]],
               pct_past_age_life = "HVAC systems past age-based life (%)",
               sci = "HVAC system condition index (cost-weighted)",
               renewal_cost_per_sqft = "HVAC renewal cost per sq ft ($)")
@@ -144,9 +145,9 @@ p <- ggplot(summ, aes(x = heat90_group, y = pct_no_cooling)) +
   geom_col(fill = "#1f5f8b", width = 0.7) +
   geom_text(aes(label = sprintf("%.0f%%\n(n=%d)", pct_no_cooling, campuses)), vjust = -0.3, size = 3.2, lineheight = 0.9) +
   scale_y_continuous(expand = expansion(mult = c(0, 0.25))) +
-  labs(title = "Colorado campuses without mechanical cooling, by heat at the school",
+  labs(title = paste("Colorado campuses", COOLING_SHORT[[COOLING_MAIN]], "by heat at the school"),
        subtitle = sprintf("Average days a year at or above 90 F at the campus location, %s", WINDOW_LABEL),
-       x = NULL, y = "Campuses without mechanical cooling (%)") +
+       x = NULL, y = paste0("Campuses ", COOLING_SHORT[[COOLING_MAIN]], " (%)")) +
   theme_minimal(base_size = 11) + theme(plot.title = element_text(face = "bold"))
 ggsave(file.path(out_dir, "Figure_SI_CO_campus_cooling_by_90F_days.png"), p, width = 8, height = 5, dpi = 300, bg = "white")
 

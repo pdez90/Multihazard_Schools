@@ -156,3 +156,14 @@ require_input <- function(path, how_to_get) {
   }
   invisible(path)
 }
+
+# Colorado HVAC case study (R/13d, R/13h): which cooling measure is the main outcome.
+#   "central"      the campus has central cooling (chillers, cooling towers, chilled water,
+#                  rooftop or packaged units over 5 tons, furnaces with AC, VRF and similar)
+#   "refrigerated" the campus has any refrigerated system, even one small split unit
+# The other measure is fitted as a sensitivity.
+COOLING_MAIN <- Sys.getenv("COOLING_MAIN", "central")
+stopifnot(COOLING_MAIN %in% c("central", "refrigerated"))
+COOLING_LABELS <- c(central = "Campus lacks central cooling (pp)", refrigerated = "Campus has no refrigerated cooling (pp)")
+COOLING_SHORT  <- c(central = "without central cooling", refrigerated = "without any refrigerated cooling")
+COOLING_SENS   <- setdiff(names(COOLING_LABELS), COOLING_MAIN)
