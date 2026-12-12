@@ -1,6 +1,6 @@
 # Companion site (Shiny)
 
-This folder holds the interactive companion site for the study. It has six tabs: a district hazard map, national and regional trends, racial and ethnic disparities, school finance, the Colorado, Maryland and Florida case studies, and an About page with sources and methods.
+This folder holds the interactive companion site for the study. It has six tabs: a district hazard map, national and regional trends, racial and ethnic disparities, school finance, the Colorado facility case study, and an About page with sources and methods.
 
 ## Data
 

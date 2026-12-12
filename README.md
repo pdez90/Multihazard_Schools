@@ -45,7 +45,7 @@ the files that no script can download. Everything the scripts write goes in
 | 10 | `10_merge_analytic_panel.R` | Merge race, finance, CCD directory, District Cost Database |
 | 11 | `11_descriptives_figures.R` | Ozone QA, maps, descriptive tables and main figures |
 | 12 | `12_race_disparities.R` | Race disparity models |
-| 13 | `13_state_case_studies.R` | Runs the Colorado, Maryland and Florida facility case studies (`13a`, `13b`, `13c`) |
+| 13 | `13_state_case_studies.R` | Runs the Colorado facility case study (`13a`) and the Colorado HVAC systems analysis (`13d`). The Maryland (`13b`) and Florida (`13c`) scripts are kept but are no longer part of the paper. They run only with `INCLUDE_MD_FL=1`. |
 | 14 | `14_national_finance.R` | National finance and heterogeneity analyses |
 | 15 | `15_reviewer_analyses.R` | Analyses requested by reviewers (ozone sensitivity, BH q-values, composite index, co-exposure under independence, robustness) |
 | 16 | `16_old_vs_new_numbers.R` | Compares every number cited in the manuscript with the rebuilt results |
@@ -88,8 +88,8 @@ Every reference below was checked against its DOI record or landing page on 2026
 - US Census Bureau. 2020 cartographic boundary file of urban areas (cb_2020_us_ua20_500k). https://www2.census.gov/geo/tiger/GENZ2020/shp/
 - Wilner, L., Piepmeier, L., Gordon, M., Steiger, B., Northrop, A., McBrien, H., Shea, B., Meltzer, G., Bedi, N., Blake, E., Benmarhnia, T., Braun, D. & Casey, J. (2025). Two and a half decades of United States wildfire burn zone disaster data, 2000-2025. *Scientific Data* 12, 1948. https://doi.org/10.1038/s41597-025-06226-8. Data on Harvard Dataverse at https://doi.org/10.7910/DVN/DWILBW.
 - Colorado Department of Education, Statewide Facility Assessment school results (export received by email, April 2026).
-- Maryland school facilities list. https://www.devmdschoolconstruction.org/web/facilities/list
-- Florida Department of Education, Florida Inventory of School Houses (FISH). https://www.fldoe.org/finance/edual-facilities/fl-inventory-of-school-houses-fish.stml
+- Maryland school facilities list (optional, not used in the paper). https://www.devmdschoolconstruction.org/web/facilities/list
+- Florida Department of Education, Florida Inventory of School Houses (FISH) (optional, not used in the paper). https://www.fldoe.org/finance/edual-facilities/fl-inventory-of-school-houses-fish.stml
 - School Finance Indicators Database, District Cost Database, 2026 v6 release. Albert Shanker Institute and Rutgers Graduate School of Education. https://schoolfinancedata.org/download-data/. The rebuild uses the 2026 v6 release, while the submitted manuscript used the 2025 release, so the funding gap figures may shift slightly.
 
 ## Website

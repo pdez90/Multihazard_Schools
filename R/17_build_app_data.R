@@ -171,9 +171,8 @@ saveRDS(list(
 # ------------------------------------------------------------
 # 6) State case studies
 # ------------------------------------------------------------
-st_dirs <- c(CO = "colorado_infrastructure_case_study_FINAL",
-             MD = "maryland_infrastructure_case_study_FINAL",
-             FL = "florida_infrastructure_case_study_FINAL")
+# Colorado is the paper's only state case study (Maryland and Florida were dropped).
+st_dirs <- c(CO = "colorado_infrastructure_case_study_FINAL")
 rd <- function(...) { p <- file.path(...); if (file.exists(p)) fread(p) else data.table() }
 states <- lapply(names(st_dirs), function(s) {
   t <- file.path(res_final, st_dirs[[s]], "tables")
@@ -246,6 +245,55 @@ dict <- data.table(
 )
 stopifnot(all(dict$column %in% names(dy_public)))
 fwrite(dict, file.path(app_dir, "data_dictionary.csv"))
+
+# ------------------------------------------------------------
+# Ozone products compared (app page "Ozone data")
+# ------------------------------------------------------------
+# Three ozone measures: Liu et al. district mean (main), Liu et al. highest cell and Wang et al.
+# district mean (sensitivities). Each has its own coexposure folder from step 08.
+oz_dirs <- c(liu = "coexposure_outputs_liu", liumax = "coexposure_outputs_liumax", wang = "coexposure_outputs_wang137")
+oz_dy <- Reduce(function(a, b) merge(a, b, by = c("join_id", "year"), all = TRUE), lapply(names(oz_dirs), function(k) {
+  f <- file.path(DERIVED_DIR, oz_dirs[[k]], "district_year_hazard_combo_counts_2010_2023.fst")
+  x <- as.data.table(read_fst(f, columns = c("join_id", "year", "days_ozone_ge140_ugm3")))
+  x[, join_id := std_id(join_id)]
+  setnames(x, "days_ozone_ge140_ugm3", k)[]
+}))
+oz_dy[!year %in% OZONE_YEARS, wang := NA_real_]   # Wang covers 2013-2022 only
+oz_dy <- oz_dy[join_id %in% dy_public$join_id & year %in% 2010:2023]
+
+oz_yearly <- melt(oz_dy, id.vars = c("join_id", "year"), variable.name = "product", value.name = "days")[
+  !is.na(days), .(mean_days = mean(days), pct_any = 100 * mean(days > 0)), by = .(product, year)]
+
+qa_dir <- here::here("output", "qa", "ozone_units_check")
+race_long  <- fread(file.path(rev_dir, "A_ozone_sensitivity_race_long.csv"))
+trend_long <- fread(file.path(rev_dir, "A_ozone_sensitivity_trends_long.csv"))
+variant_key <- c("Liu, district mean, >=70 ppb" = "liu", "Liu, highest cell, >=70 ppb" = "liumax",
+                 "Wang, district mean, >=137.2 ug/m3" = "wang")
+# q-values: Benjamini-Hochberg within each product's family of race models and of trend models
+race_long[, q := p.adjust(p, "BH"), by = variant]
+trend_long[, q := p.adjust(p, "BH"), by = variant]
+coef_race <- race_long[outcome == "Ozone >=70 ppb" & term %in% c("race_hispanic", "race_black"),
+  .(product = variant_key[variant], label = fifelse(term == "race_hispanic",
+      "Hispanic share and ozone days (0 to 100%)", "Black share and ozone days (0 to 100%)"),
+    estimate, se, p, q, years = "2013-2022")]
+coef_trend <- trend_long[outcome == "Ozone >=70 ppb", .(product = variant_key[variant],
+  label = "Yearly change in ozone days", estimate, se, p, q, years = "2013-2022")]
+coef_fin <- rbindlist(lapply(names(oz_dirs), function(k) {
+  f <- file.path(DERIVED_DIR, oz_dirs[[k]], "final_analytic_panel", "national_finance_heterogeneity_analysis_UPDATED",
+                 "tables", "Table_National_finance_hazard_models_long.csv")
+  x <- fread(f)[, q := p.adjust(p, "BH")]
+  x[hazard == "days_ozone_ge140_ugm3" & outcome %in% c("rev_local_pp", "rev_state_pp"),
+    .(product = k, label = fifelse(outcome == "rev_local_pp", "Local revenue per pupil ($) per ozone day",
+                                   "State revenue per pupil ($) per ozone day"),
+      estimate, se, p, q, years = if (k == "wang") "2013-2020" else "2010-2020")]
+}))
+saveRDS(list(
+  district_year = oz_dy,
+  yearly = oz_yearly,
+  monitor = fread(file.path(qa_dir, "3_aqs_daily_agreement.csv")),
+  monitor_days = fread(file.path(qa_dir, "3_aqs_exceedance_days_per_monitor.csv")),
+  coefs = rbind(coef_race, coef_trend, coef_fin)
+), file.path(app_dir, "ozone.rds"), compress = "xz")
 
 sizes <- file.info(list.files(app_dir, full.names = TRUE))
 print(data.table(file = basename(rownames(sizes)), MB = round(sizes$size / 1e6, 2)))

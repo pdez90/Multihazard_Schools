@@ -6,6 +6,7 @@ suppressPackageStartupMessages({
   library(bslib)
   library(leaflet)
   library(plotly)
+  library(ggplot2)
   library(DT)
   library(sf)
   library(fst)
@@ -35,6 +36,7 @@ trends    <- readRDS(dd("trends.rds"))
 disp      <- readRDS(dd("disparities.rds"))
 fin       <- readRDS(dd("finance.rds"))
 states    <- readRDS(dd("states_models.rds"))
+oz        <- readRDS(dd("ozone.rds"))
 dict      <- fread(dd("data_dictionary.csv"))
 # District-level facility maps appear only when their data file is present (see R/17_build_app_data.R).
 has_state_maps <- file.exists(dd("states_maps.rds"))
@@ -58,11 +60,13 @@ result_tables <- list(
   "Funding adequacy: hazards and the funding gap" = function() fin$dcd,
   "Funding adequacy: race interactions" = function() fin$dcd_race,
   "Finance explorer: median revenue by exposure group" = function() fin$explorer,
+  "Ozone data: national averages under each measure" = function() oz$yearly,
+  "Ozone data: agreement with EPA monitors" = function() oz$monitor,
+  "Ozone data: key estimates under each measure" = function() oz$coefs,
   "State case study: Colorado facility models" = function() states$CO$models,
   "State case study: Colorado HVAC models" = function() states$CO$hvac_models,
   "State case study: Colorado HVAC by exposure group" = function() states$CO$hvac_quartiles,
-  "State case study: Maryland facility models" = function() states$MD$models,
-  "State case study: Florida facility models" = function() states$FL$models
+  "State case study: Colorado campuses without cooling, by group" = function() states$CO$hvac_systems
 )
 
 hazard_labels <- c(
@@ -260,13 +264,54 @@ ui <- page_navbar(
   ),
 
   nav_panel(
-    "State case studies",
-    summary_box("Facility records from Colorado, Maryland and Florida let us ask whether the most exposed districts also have the oldest or most neglected school buildings. In all three states the answer is mostly no, because hazard exposure does not reliably predict facility age, condition or HVAC repair needs once we account for running many tests. Colorado shows a modest link between smoke and less adequate facilities, and HVAC repair needs run high almost everywhere, at about 70% of replacement cost in the typical Colorado district. Colorado's statewide HVAC inventory adds one more view. About 7% of its campuses have no mechanical cooling, and most of them sit in cooler rural districts and small towns that rarely see heat days."),
-    navset_card_tab(
-      nav_panel("Colorado", uiOutput("co_ui")),
-      nav_panel("Maryland", uiOutput("md_ui")),
-      nav_panel("Florida", uiOutput("fl_ui"))
+    "Ozone data",
+    summary_box("Our ozone results depend on which dataset we use, so this page sets three measures side by side. Our main measure comes from Liu et al. (2026), which estimates daily ozone on a grid of about 1 km and catches 72% of the days when EPA monitors recorded ozone above the federal standard. The Wang et al. (2025) product, which our first submission used, catches 44% of those days and covers only 2013 to 2022. The two products rank districts in much the same order, and their district averages correlate at 0.90, yet Wang shows ozone days creeping up while Liu shows them falling. Counting each district's worst grid cell instead of its average more than doubles its ozone days. Every measure finds more ozone in districts that serve more Hispanic students, and every measure ties ozone to less local revenue and more state aid."),
+    card(card_header("The three ozone measures"),
+         tags$table(class = "table table-sm small mb-1",
+           tags$thead(tags$tr(tags$th("Measure"), tags$th("Grid"), tags$th("Ozone day"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
+           tags$tbody(
+             tags$tr(tags$td("Liu et al., district average"), tags$td("0.01 degree (about 1 km)"), tags$td("Daily maximum 8-hour average (MDA8) at or above 70 ppb"), tags$td("2010-2023"), tags$td("Main analysis"),
+                     tags$td(HTML('Liu, Chu, Deziel & Chen (2026), <i>Environmental Science & Technology</i> 60, 14292-14306. Data: <a href="https://doi.org/10.60600/YU/M1WT9R" target="_blank">doi:10.60600/YU/M1WT9R</a>, CC BY 4.0'))),
+             tags$tr(tags$td("Liu et al., highest cell"), tags$td("Same grid, using the district's highest cell each day"), tags$td("MDA8 at or above 70 ppb"), tags$td("2010-2023"), tags$td("Sensitivity"),
+                     tags$td("Same data as above, CC BY 4.0")),
+             tags$tr(tags$td("Wang et al., district average"), tags$td("0.1 degree (about 10 km)"), tags$td(HTML("MDA8 at or above 137.2 &micro;g/m&sup3;, which equals 70 ppb at 25 C")), tags$td("2013-2022"), tags$td("Sensitivity"),
+                     tags$td(HTML('Wang et al. (2025), <i>Scientific Data</i> 12, 1710. Data: <a href="https://doi.org/10.5281/zenodo.16683952" target="_blank">doi:10.5281/zenodo.16683952</a>, CC BY 4.0')))
+           )),
+         note("We read the Wang et al. files with their longitudes in the correct east-west order. An earlier version of our code had reversed them.")),
+    layout_columns(
+      col_widths = c(12),
+      card(card_header("Ozone days per district under two measures"),
+           layout_columns(col_widths = c(4, 4, 4),
+             selectInput("oz_left", "Left map", c("Liu et al., district average" = "liu", "Liu et al., highest cell" = "liumax", "Wang et al., district average" = "wang"), "liu"),
+             selectInput("oz_right", "Right map", c("Liu et al., district average" = "liu", "Liu et al., highest cell" = "liumax", "Wang et al., district average" = "wang"), "wang"),
+             selectInput("oz_year", "Year", c("Average of the years each measure covers" = "0", setNames(2010:2023, 2010:2023)), "0")),
+           layout_columns(col_widths = c(6, 6),
+             leafletOutput("oz_map_left", height = "380px"), leafletOutput("oz_map_right", height = "380px")),
+           note("Both maps share one color scale. Wang et al. has no data before 2013 or after 2022, so those years show in gray."))
+    ),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("How often each product catches the days EPA monitors exceed 70 ppb"),
+           plotlyOutput("oz_monitor", height = "340px"),
+           note("We matched each EPA Air Quality System monitor to the grid cell that contains it for 2013, 2017 and 2022. The bars show the share of monitor days above 70 ppb on which the product also exceeded 70 ppb. Across all monitor days, Liu et al. correlates with monitors at 0.98 and Wang et al. at 0.90.")),
+      card(card_header("District averages, Liu et al. against Wang et al., 2013-2022"),
+           plotlyOutput("oz_scatter", height = "340px"),
+           note("Each point is one district. Points above the line have more ozone days under Liu et al."))
+    ),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("Average ozone days per district, by year"), plotlyOutput("oz_trend", height = "340px"),
+           note("Averages cover every district in the contiguous US with data in that year.")),
+      card(card_header("Key estimates under each measure"), plotOutput("oz_coefs", height = "640px"),
+           note("Dots show estimates and lines show 95% confidence intervals. Race and trend models use 2013-2022, the years all three measures share. Finance models use each measure's own years through 2020. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
+           downloadLink("dl_page_oz", "Download these results (CSV)"))
     )
+  ),
+
+  nav_panel(
+    "Colorado case study",
+    summary_box("Colorado's facility records let us ask whether the most exposed districts also have the oldest or most neglected school buildings. The answer is mostly no. Hazard exposure does not reliably predict facility age, condition or HVAC repair needs once we account for running many tests, although smoke shows a modest link with less adequate facilities. HVAC repair needs run high almost everywhere, at about 70% of replacement cost in the typical district. The state's inventory of every HVAC system adds a sharper view. About 7% of Colorado campuses have no mechanical cooling, and most of them sit in cooler rural districts and small towns that rarely see heat days. When we measure heat at each school, 38% of campuses with less than one day a year above 90 F lack cooling, compared with 4% of campuses with more than 15 such days."),
+    uiOutput("co_ui")
   ),
 
   nav_panel(
@@ -311,7 +356,7 @@ ui <- page_navbar(
         tags$li("Tropical storms: Knapp, K. R. et al. (2010), Bulletin of the American Meteorological Society 91, 363-376 (IBTrACS, NOAA NCEI, open access), with wind fields from the StormR R package."),
         tags$li("Boundaries, enrollment, poverty and finance: NCES EDGE, the Common Core of Data and Census SAIPE, through the Urban Institute Education Data Portal under the Open Data Commons Attribution License (ODC-By) 1.0."),
         tags$li("Funding gaps: School Finance Indicators Database, District Cost Database (2026 release). The district file leaves these columns out, so please download them from schoolfinancedata.org. Our results tables include our estimates only."),
-        tags$li("State facility data: the Colorado Department of Education, the Maryland school facilities list and the Florida Inventory of School Houses. We share our model results here, not the facility records themselves.")
+        tags$li("State facility data: the Colorado Department of Education's Statewide Facility Assessment and its statewide HVAC systems inventory. We share our model results and group summaries here, not the facility records themselves.")
       )
     )
   ),
@@ -600,14 +645,96 @@ server <- function(input, output, session) {
   output$dl_page_fin     <- page_download(c("Finance: hazards and revenue, all districts", "Finance: race interactions"))
   output$dl_page_dcd     <- page_download(c("Funding adequacy: hazards and the funding gap", "Funding adequacy: race interactions"))
 
+
+  # ---------------- Ozone data ----------------
+  oz_cols <- c(liu = "#1f5f8b", liumax = "#7fb3d5", wang = "#d95f02")
+  oz_names <- c(liu = "Liu et al., district average", liumax = "Liu et al., highest cell", wang = "Wang et al., district average")
+  oz_avg <- oz$district_year[, lapply(.SD, function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)), by = join_id, .SDcols = c("liu", "liumax", "wang")]
+  oz_avg[, year := 0L]
+  oz_vals <- rbind(oz$district_year, oz_avg, use.names = TRUE)
+  setkey(oz_vals, year)
+  oz_map_base <- function(id) renderLeaflet({
+    leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
+      addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
+      addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = "#dddddd",
+                  label = ~paste0(district_name, ", ", state)) |>
+      onRender(sprintf("function(el, x) { var map = this;
+        Shiny.addCustomMessageHandler('restyle_%s', function(msg) {
+          for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } });
+        Shiny.setInputValue('%s_ready', Date.now()); }", id, id))
+  })
+  output$oz_map_left  <- oz_map_base("oz_map_left")
+  output$oz_map_right <- oz_map_base("oz_map_right")
+  oz_pal <- reactive({
+    v <- unlist(oz_vals[J(as.integer(input$oz_year)), c(input$oz_left, input$oz_right), with = FALSE])
+    mx <- max(v, na.rm = TRUE)
+    br <- unique(c(0, 0.5, 1, 2, 5, 10, 20, max(20.1, mx)))
+    colorBin("YlOrRd", domain = c(0, max(br)), bins = br, na.color = "#eeeeee", right = FALSE)
+  })
+  oz_restyle <- function(id, product) {
+    vals <- oz_vals[J(as.integer(input$oz_year)), c("join_id", product), with = FALSE]
+    setnames(vals, 2, "v")
+    vals <- vals[match(districts$join_id, join_id)]
+    cols <- oz_pal()(vals$v); cols[is.na(cols)] <- "#eeeeee"
+    session$sendCustomMessage(paste0("restyle_", id), list(ids = districts$join_id, colors = cols))
+    leafletProxy(id) |> clearControls() |>
+      addLegend("bottomright", pal = oz_pal(), values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[product]], "<br>ozone days")), labFormat = labelFormat(digits = 1))
+  }
+  observeEvent(list(input$oz_map_left_ready, input$oz_left, input$oz_year, input$oz_right), { req(input$oz_map_left_ready); oz_restyle("oz_map_left", input$oz_left) })
+  observeEvent(list(input$oz_map_right_ready, input$oz_right, input$oz_year, input$oz_left), { req(input$oz_map_right_ready); oz_restyle("oz_map_right", input$oz_right) })
+
+  output$oz_monitor <- renderPlotly({
+    d <- melt(oz$monitor[scope %in% c("CONUS", "West", "South", "Midwest", "Northeast")], id.vars = "scope",
+              measure.vars = c("hit_rate_liu", "hit_rate_wang"), variable.name = "product", value.name = "rate")
+    d[, product := fifelse(product == "hit_rate_liu", "Liu et al.", "Wang et al.")]
+    d[, scope := factor(fifelse(scope == "CONUS", "All US", scope), levels = c("All US", "West", "South", "Midwest", "Northeast"))]
+    plot_ly(d, x = ~scope, y = ~100 * rate, color = ~product, colors = c("#1f5f8b", "#d95f02"), type = "bar",
+            text = ~sprintf("%.0f%%", 100 * rate), textposition = "outside", hoverinfo = "text") |>
+      layout(barmode = "group", yaxis = list(title = "Monitor exceedance days caught (%)", range = c(0, 100)), xaxis = list(title = ""),
+             legend = list(orientation = "h", y = 1.12)) |> config(displayModeBar = FALSE)
+  })
+  output$oz_scatter <- renderPlotly({
+    d <- oz$district_year[year %in% 2013:2022, .(liu = mean(liu), wang = mean(wang)), by = join_id][is.finite(liu) & is.finite(wang)]
+    d <- merge(d, district_meta[, .(join_id, district_name, state)], by = "join_id")
+    mx <- max(d$liu, d$wang)
+    plot_ly(d, x = ~wang, y = ~liu, type = "scattergl", mode = "markers", marker = list(size = 4, color = "#1f5f8b", opacity = 0.4),
+            text = ~sprintf("%s, %s<br>Liu %.1f, Wang %.1f", district_name, state, liu, wang), hoverinfo = "text") |>
+      add_lines(x = c(0, mx), y = c(0, mx), line = list(color = "#999999", dash = "dash"), inherit = FALSE, hoverinfo = "none") |>
+      layout(showlegend = FALSE, xaxis = list(title = "Wang et al., ozone days a year"), yaxis = list(title = "Liu et al., ozone days a year")) |>
+      config(displayModeBar = FALSE)
+  })
+  output$oz_trend <- renderPlotly({
+    d <- copy(oz$yearly)[, name := oz_names[as.character(product)]]
+    plot_ly(d, x = ~year, y = ~mean_days, color = ~name, colors = unname(oz_cols[c("liu", "liumax", "wang")][order(oz_names)]),
+            type = "scatter", mode = "lines+markers") |>
+      layout(yaxis = list(title = "Ozone days per district"), xaxis = list(title = ""), legend = list(orientation = "h", y = 1.15)) |>
+      config(displayModeBar = FALSE)
+  })
+  output$oz_coefs <- renderPlot({
+    d <- copy(oz$coefs)[, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
+                              name = factor(oz_names[product], levels = rev(oz_names)))]
+    d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
+    d[, label := factor(label, levels = unique(oz$coefs$label))]
+    # Room to the right of each panel for the q labels
+    pad <- d[, .(x = max(hi) + 0.45 * (max(hi) - min(lo, 0)), name = name[1]), by = label]
+    ggplot(d, aes(x = estimate, y = name, colour = product)) +
+      geom_vline(xintercept = 0, colour = "#bbbbbb") +
+      geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.25, colour = "#555555") +
+      geom_point(size = 3) +
+      geom_text(aes(x = hi, label = qlab), hjust = -0.15, size = 3.3, colour = "#555555") +
+      geom_blank(data = pad, aes(x = x, y = name), inherit.aes = FALSE) +
+      facet_wrap(~ label, ncol = 1, scales = "free_x") +
+      scale_colour_manual(values = oz_cols, guide = "none") +
+      labs(x = NULL, y = NULL) +
+      theme_minimal(base_size = 13) + theme(strip.text = element_text(face = "bold", hjust = 0), panel.grid.minor = element_blank())
+  }, res = 96)
+  output$dl_page_oz <- page_download(c("Ozone data: national averages under each measure", "Ozone data: agreement with EPA monitors", "Ozone data: key estimates under each measure"))
+
   # ---------------- State case studies ----------------
   state_metrics <- list(
     CO = c("Mean facility condition index" = "fci_mean", "Poor-condition facilities (%)" = "poor_condition_pct",
            "Mean adequacy index" = "adequacy_mean", "Mean facility age" = "facility_age_mean",
-           "HVAC system condition index" = "hvac_sci", "HVAC needs per pupil ($)" = "hvac_needs_per_pupil"),
-    MD = c("Mean facility age" = "facility_age_mean", "Mean maintenance score" = "maintenance_score_mean",
-           "Poor-condition facilities (%)" = "poor_condition_pct"),
-    FL = c("Mean facility age" = "facility_age_mean", "P75 facility age" = "facility_age_p75")
+           "HVAC system condition index" = "hvac_sci", "HVAC needs per pupil ($)" = "hvac_needs_per_pupil")
   )
   hazard_avg_cols <- c("Heat days (yearly average)" = "avg_Heat", "Smoke days" = "avg_Smoke..0.ug.m3",
                        "Ozone days" = "avg_Ozone...70.ppb", "Days with 2+ hazards" = "avg_At.least.2.hazards")
@@ -633,13 +760,11 @@ server <- function(input, output, session) {
       if (s == "CO" && !is.null(states$CO$hvac_systems) && nrow(states$CO$hvac_systems)) card(
         card_header("Campuses without mechanical cooling, from Colorado's statewide HVAC inventory"),
         DTOutput("CO_hvac_sys"),
-        note(paste0("Colorado's 2025 inventory lists every HVAC system on each campus. We count a campus as cooled when it has refrigerated cooling of any kind, and we group campuses by their district's average hazard days from ", MAIN_TEXT, " or by district demographics. The table shows group shares only."))
+        note(paste0("Colorado's statewide inventory lists every HVAC system on each campus. We count a campus as cooled when it has refrigerated cooling of any kind, and we group campuses by their district's average hazard days from ", MAIN_TEXT, " or by district demographics. The table shows group shares only."))
       )
     )
   }
   output$co_ui <- renderUI(state_ui("CO", "Colorado's statewide assessment rates every public school campus. The state estimates about a third of campuses from models rather than inspecting them, and leaving those campuses out does not change the conclusions. The HVAC measures come from the Colorado Department of Education's district summary, where the condition index divides HVAC repair needs by replacement cost, so higher values mean worse systems."))
-  output$md_ui <- renderUI(state_ui("MD", "Maryland facility data come from the state's school facilities list. Each of the 24 county systems is one district."))
-  output$fl_ui <- renderUI(state_ui("FL", "Florida facility ages come from the Florida Inventory of School Houses. Each of the 67 county systems is one district."))
 
   make_state_map <- function(s) {
     renderLeaflet({
@@ -659,8 +784,6 @@ server <- function(input, output, session) {
     })
   }
   output$CO_map <- make_state_map("CO")
-  output$MD_map <- make_state_map("MD")
-  output$FL_map <- make_state_map("FL")
 
   model_table <- function(d) {
     if ("spec" %in% names(d)) d <- d[spec == "main"]
@@ -671,8 +794,6 @@ server <- function(input, output, session) {
               rownames = FALSE, class = "compact stripe", options = list(pageLength = 8, dom = "ftp", scrollX = TRUE))
   }
   output$CO_models <- renderDT(model_table(states$CO$models))
-  output$MD_models <- renderDT(model_table(states$MD$models))
-  output$FL_models <- renderDT(model_table(states$FL$models))
   output$CO_hvac_models <- renderDT(model_table(states$CO$hvac_models))
   output$CO_hvac_q <- renderDT({
     d <- states$CO$hvac_quartiles[, .(Hazard = hazard, Group = quartile, Districts = districts,

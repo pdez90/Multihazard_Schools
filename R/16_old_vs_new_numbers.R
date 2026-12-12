@@ -254,6 +254,7 @@ out[, reproduced := !is.na(rebuilt_value) &
 # Reason for any difference.
 out[, involves_ozone := grepl(ozone_terms, quantity) | grepl("Table S16|Table S17|Tables S18", location) & grepl("hazards", quantity)]
 out[, reason := fcase(
+  grepl("Maryland|Florida", quantity), "Dropped: Maryland and Florida case studies removed from the paper (Colorado is the only state case study)",
   is.na(rebuilt_value), "Not available in this run",
   reproduced & grepl("Colorado", quantity), "Unchanged (Colorado models are new code, 13a section 7b)",
   reproduced, "Unchanged",
