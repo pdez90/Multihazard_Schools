@@ -19,10 +19,16 @@ suppressPackageStartupMessages({
 # ------------------------------------------------------------
 dd <- function(f) file.path("data", f)
 
-# The site's main trend window and the window it is compared with. Each must match a
-# window in R/18_trend_windows.R. Swap the two lines to make 2010-2023 the main window.
-TREND_WINDOW   <- "2013-2022"
-COMPARE_WINDOW <- "2010-2023"
+# The site's main analysis window and the window it is compared with. They must match
+# MAIN_YEARS and SENSITIVITY_YEARS in R/00_config.R and a window in R/18_trend_windows.R.
+# The text below uses them, so swapping the two lines switches the whole site.
+TREND_WINDOW   <- "2010-2023"
+COMPARE_WINDOW <- "2013-2022"
+win_years <- function(w) as.integer(strsplit(w, "-")[[1]])
+MAIN_START <- win_years(TREND_WINDOW)[1]
+MAIN_END   <- win_years(TREND_WINDOW)[2]
+MAIN_TEXT  <- sprintf("%d to %d", MAIN_START, MAIN_END)
+FIN_TEXT   <- sprintf("%d to %d", MAIN_START, min(MAIN_END, 2020L))
 districts <- readRDS(dd("districts.rds"))
 dy        <- as.data.table(read_fst(dd("district_year.fst")))
 trends    <- readRDS(dd("trends.rds"))
@@ -78,7 +84,7 @@ model_hazard <- c(heat = "Heat", ozone = "Ozone >=70 ppb", smoke = "Smoke >0 ug/
 model_hazard_choices <- setNames(names(model_hazard), hazard_labels[names(model_hazard)])
 race_labels <- c(hispanic = "Hispanic", black = "Black", asian = "Asian", aian = "American Indian / Alaska Native")
 
-avg_years <- 2013:2022
+avg_years <- MAIN_START:MAIN_END
 dy_avg <- dy[year %in% avg_years, lapply(.SD, mean, na.rm = TRUE), by = join_id, .SDcols = names(hazard_labels)]
 dy_avg[, year := 0L]
 map_values <- rbind(dy[, c("join_id", "year", names(hazard_labels)), with = FALSE], dy_avg, use.names = TRUE)
@@ -115,12 +121,12 @@ ui <- page_navbar(
 
   nav_panel(
     "Hazard map",
-    summary_box("Wildfire smoke now reaches almost every school district in the country. The average district saw 38 smoke days in 2013 and 114 in 2022, and the heaviest smoke fell across the Plains and the Midwest, from Kansas to Minnesota. Extreme heat runs highest in Nevada, Arizona and California, tropical storms stay close to the Gulf and Atlantic coasts, and ozone above the federal standard is rare outside California. Choose a hazard and a year, then click any district to follow its own record over time."),
+    summary_box("Wildfire smoke now reaches almost every school district in the country. The average district saw 21 smoke days in 2010 and 153 in 2023, and the heaviest smoke from 2010 to 2023 fell across the Plains and the Midwest, from Oklahoma and Kansas up through Iowa and Minnesota. Extreme heat runs highest in Arizona, Nevada, Florida and California, tropical storms stay close to the Gulf and Atlantic coasts, and ozone above the federal standard is rare outside California. Choose a hazard and a year, then click any district to follow its own record over time."),
     layout_sidebar(
       sidebar = sidebar(
         width = 330,
         selectInput("map_hazard", "Hazard", hazard_choices),
-        selectInput("map_year", "Year", c("2013-2022 average" = 0, setNames(2023:2010, 2023:2010))),
+        selectInput("map_year", "Year", c(setNames(0, paste(TREND_WINDOW, "average")), setNames(2023:2010, 2023:2010))),
         selectizeInput("map_search", "Find a district", choices = NULL,
                        options = list(placeholder = "Type a district name")),
         note("Click a district on the map, or search for one, to see its hazard history."),
@@ -133,7 +139,7 @@ ui <- page_navbar(
 
   nav_panel(
     "Trends",
-    summary_box("Wildfire smoke days rose strongly in every period we tested. The average district saw 21 smoke days in 2010, 38 in 2013, 114 in 2022 and 153 in 2023. Extreme heat swings with hot years instead of climbing steadily. 2011 and 2012 were the hottest years in our record, so heat days rise from 2013 to 2022 but dip slightly when we start the clock in 2010, and days with two or more hazards rise much more slowly over the longer period. Ozone days above the federal standard fell over every period. The hazards also tend to arrive together, so districts saw about 2.7 times as many days with two or more hazards, and about 17 times as many with three or more, as they would if each hazard kept its own schedule."),
+    summary_box("Wildfire smoke days rose strongly from 2010 to 2023, by almost seven days a year in the average district, and they rose in every window we tested. Extreme heat swings with hot summers instead of climbing steadily. 2011 and 2012 were the hottest years in our record, so heat days show no clear trend over the full period even though they climb from 2013 to 2022. Days with two or more hazards rose slowly, by about one day every five years, and ozone days above the federal standard fell. The hazards also tend to arrive together. Districts saw about 2.6 times as many days with two or more hazards, and about 16 times as many with three or more, as they would if each hazard kept its own schedule."),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
@@ -149,10 +155,10 @@ ui <- page_navbar(
              note("City, suburb, town and rural follow the National Center for Education Statistics locale codes.")),
         card(card_header("Hazards tend to strike on the same days"),
              plotlyOutput("tr_obsexp", height = "380px"),
-             note("Each bar compares how often a combination happened from 2013 to 2022 with how often it would happen if each hazard arrived independently. A value of 3 means three times as often as chance would predict. Combinations that occur on fewer than 0.01 days a year are left out."))
+             note(paste0("Each bar compares how often a combination happened from ", MAIN_TEXT, " with how often it would happen if each hazard arrived independently. A value of 3 means three times as often as chance would predict. Combinations that occur on fewer than 0.01 days a year are left out.")))
       ),
       card(card_header("How much each hazard changed per year depends on the years you start and end with"),
-           note("Each bar shows the average yearly change in a district's hazard days, with a 95% confidence interval. The model compares each district with itself over time, so differences between places do not drive the result. Smoke rises whichever years we use. Heat and multi-hazard days rise from 2013 to 2022 but not from 2010 to 2023, because the longer window begins with the hot years 2010 to 2012."),
+           note("Each bar shows the average yearly change in a district's hazard days, with a 95% confidence interval. The model compares each district with itself over time, so differences between places do not drive the result. Smoke rises whichever years we use. Heat days rise from 2013 to 2022 but show no clear trend from 2010 to 2023, because the longer window begins with the hot years 2011 and 2012, and multi-hazard days rise more slowly over the longer window."),
            plotlyOutput("tr_win", height = "380px"),
            DTOutput("tr_fe"),
            downloadLink("dl_page_trends", "Download these results (CSV)"))
@@ -161,7 +167,7 @@ ui <- page_navbar(
 
   nav_panel(
     "Disparities",
-    summary_box("Districts that serve more Hispanic students face more extreme heat, more ozone and more days with several hazards at once, and their heat and multi-hazard gaps grew between 2013 and 2022. Districts that serve more Black students see more smoke, tropical storm and wildfire burn days, and their smoke gap widened fastest of all. Most of these gaps reflect where districts sit on the map. When we compare districts within the same county, the Hispanic heat gap shrinks from 3.4 to 0.7 days a year, and child poverty explains almost none of it."),
+    summary_box("Districts that serve more Hispanic students face more extreme heat, more ozone and more days with several hazards at once, and their heat and multi-hazard gaps grew from 2010 to 2023. Districts that serve more Black students see more smoke, tropical storm and wildfire burn days, and their smoke gap widened fastest of all. Most of these gaps reflect where districts sit on the map. When we compare districts within the same county, the Hispanic heat gap shrinks from 2.7 to about 0.5 days a year, and child poverty explains none of it."),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
@@ -187,7 +193,7 @@ ui <- page_navbar(
         card(card_header("Extra hazard days a year for districts serving each group"), plotlyOutput("dp_coef"),
              note("Lines show 95% confidence intervals. An interval that crosses zero means we cannot rule out no difference.")),
         card(card_header("How fast each gap changed"), plotlyOutput("dp_year"),
-             note("How fast the gap between districts with more and fewer students of each group grew or shrank each year from 2013 to 2022. Positive values mean the gap widened. Labels give the adjusted p-value for each estimate.")),
+             note(paste0("How fast the gap between districts with more and fewer students of each group grew or shrank each year from ", MAIN_TEXT, ". Positive values mean the gap widened. Labels give the adjusted p-value for each estimate."))),
         card(card_header("Where each gap is largest"), plotlyOutput("dp_strat", height = "360px"),
              note("Each cell repeats the analysis within one region or one type of place. Red cells mean more exposure for districts serving that group, and blue cells mean less. Stars mark p-values below 0.05 (*), 0.01 (**) and 0.001 (***)."),
              downloadLink("dl_page_disp", "Download these results (CSV)"))
@@ -197,7 +203,7 @@ ui <- page_navbar(
 
   nav_panel(
     "School finance",
-    summary_box("Districts exposed to more ozone, smoke and multi-hazard days raise less money locally and lean more on state aid. Each extra day with three or more hazards goes with about $300 less local revenue and $120 more state aid per pupil, yet these districts still spend less on buildings and borrow less. Districts in hot and hurricane-prone places tend to raise more from property taxes. The sharpest pattern ties heat, race and money together, because hotter districts that serve more Hispanic students have far less revenue and fall further below the spending that adequate outcomes require. These are associations between places, not proof that hazards cause these differences."),
+    summary_box("Districts exposed to more ozone and smoke raise less money locally and lean more on state aid. Each extra day with three or more hazards goes with about $170 less property tax revenue and $190 more state aid per pupil, yet these districts still spend less on buildings and borrow less. Districts in hurricane-prone places raise more from local taxes, and hotter districts receive somewhat more state aid. The sharpest pattern ties heat, race and money together, because hotter districts that serve more Hispanic students have less revenue and fall further below the spending that adequate outcomes require. These are associations between places, not proof that hazards cause these differences."),
     navset_card_tab(
       nav_panel(
         "Hazards and revenue",
@@ -206,7 +212,7 @@ ui <- page_navbar(
             selectInput("fn_hazard", "Hazard", model_hazard_choices),
             selectInput("fn_scope", "Districts", c("All districts" = "National", "Midwest", "Northeast", "South", "West",
                                                    "City", "Suburb", "Town", "Rural")),
-            note("Each estimate shows how revenue, spending or debt per pupil differs with one more hazard day a year, comparing districts in the same state and year with similar population density and type of place, 2013-2020."),
+            note(paste0("Each estimate shows how revenue, spending or debt per pupil differs with one more hazard day a year, comparing districts in the same state and year with similar population density and type of place, ", FIN_TEXT, ". Federal finance data end in 2020.")),
             bh_note
           ),
           plotlyOutput("fn_coef", height = "420px"),
@@ -245,7 +251,7 @@ ui <- page_navbar(
               "Total revenue per pupil" = "rev_total_pp", "Local revenue per pupil" = "rev_local_pp",
               "Property tax revenue per pupil" = "rev_local_prop_tax_pp", "State revenue per pupil" = "rev_state_pp",
               "Federal revenue per pupil" = "rev_fed_pp", "Funding gap per pupil" = "dcd_fundinggap")),
-            note("We group districts by their average exposure from 2013 to 2022, from the least exposed quarter (Q1) to the most exposed (Q4). Lines follow the typical district in each group. Where many districts have no exposure at all, the groups are 'None' and thirds of the exposed districts.")
+            note(paste0("We group districts by their average exposure from ", MAIN_TEXT, ", from the least exposed quarter (Q1) to the most exposed (Q4). Lines follow the typical district in each group. Where many districts have no exposure at all, the groups are 'None' and thirds of the exposed districts."))
           ),
           plotlyOutput("fx_plot", height = "460px")
         )
@@ -255,7 +261,7 @@ ui <- page_navbar(
 
   nav_panel(
     "State case studies",
-    summary_box("Facility records from Colorado, Maryland and Florida let us ask whether the most exposed districts also have the oldest or most neglected school buildings. In all three states the answer is mostly no, because hazard exposure does not reliably predict facility age, condition or HVAC repair needs once we account for running many tests. Colorado shows a modest link between smoke and less adequate facilities. HVAC repair needs run high almost everywhere, at about 70% of replacement cost in the typical Colorado district."),
+    summary_box("Facility records from Colorado, Maryland and Florida let us ask whether the most exposed districts also have the oldest or most neglected school buildings. In all three states the answer is mostly no, because hazard exposure does not reliably predict facility age, condition or HVAC repair needs once we account for running many tests. Colorado shows a modest link between smoke and less adequate facilities, and HVAC repair needs run high almost everywhere, at about 70% of replacement cost in the typical Colorado district. Colorado's statewide HVAC inventory adds one more view. About 7% of its campuses have no mechanical cooling, and most of them sit in cooler rural districts and small towns that rarely see heat days."),
     navset_card_tab(
       nav_panel("Colorado", uiOutput("co_ui")),
       nav_panel("Maryland", uiOutput("md_ui")),
@@ -366,7 +372,7 @@ server <- function(input, output, session) {
     cols <- map_pal()(vals$v)
     cols[is.na(cols)] <- "#eeeeee"
     session$sendCustomMessage("restyle", list(ids = districts$join_id, colors = cols))
-    yr <- if (input$map_year == "0") "2013-2022 average" else input$map_year
+    yr <- if (input$map_year == "0") paste(TREND_WINDOW, "average") else input$map_year
     leafletProxy("map") |> clearControls() |>
       addLegend("bottomright", pal = map_pal(), values = vals$v, opacity = 0.9,
                 title = HTML(paste0(hazard_labels[[input$map_hazard]], "<br>", yr)),
@@ -393,7 +399,7 @@ server <- function(input, output, session) {
       p(class = "small mb-1", paste0(m$urbanicity, " district in the ", m$region,
                                       if (is.finite(m$enrollment)) paste0(", ", format(round(m$enrollment), big.mark = ","), " students") else "")),
       tags$table(class = "table table-sm small mb-0",
-                 tags$thead(tags$tr(tags$th("Hazard"), tags$th(style = "text-align:right", if (yr == 0) "2013-22 avg" else yr))),
+                 tags$thead(tags$tr(tags$th("Hazard"), tags$th(style = "text-align:right", if (yr == 0) "Average" else yr))),
                  tags$tbody(rows))
     )
   })
@@ -603,7 +609,7 @@ server <- function(input, output, session) {
            "Poor-condition facilities (%)" = "poor_condition_pct"),
     FL = c("Mean facility age" = "facility_age_mean", "P75 facility age" = "facility_age_p75")
   )
-  hazard_avg_cols <- c("Heat days (2013-20 avg)" = "avg_Heat", "Smoke days" = "avg_Smoke..0.ug.m3",
+  hazard_avg_cols <- c("Heat days (yearly average)" = "avg_Heat", "Smoke days" = "avg_Smoke..0.ug.m3",
                        "Ozone days" = "avg_Ozone...70.ppb", "Days with 2+ hazards" = "avg_At.least.2.hazards")
 
   state_ui <- function(s, intro) {
@@ -616,13 +622,18 @@ server <- function(input, output, session) {
         col_widths = c(5, 7),
         if (has_state_maps) card(full_screen = TRUE, leafletOutput(paste0(s, "_map"), height = "420px"))
         else card(card_header("District map"), p("The district map for this state will appear once we confirm the terms for sharing the state's facility records. The model results on the right use the full data.")),
-        card(card_header("How facility measures relate to average hazard days, 2013-2020"), DTOutput(paste0(s, "_models")),
+        card(card_header(paste0("How facility measures relate to average hazard days, ", MAIN_TEXT)), DTOutput(paste0(s, "_models")),
              note("Each row compares districts with more and fewer hazard days, accounting for population density and type of place."), bh_note)
       ),
       if (s == "CO") layout_columns(
         col_widths = c(6, 6),
         card(card_header("How HVAC condition relates to hazard days"), DTOutput("CO_hvac_models")),
         card(card_header("HVAC condition by heat and smoke exposure group"), DTOutput("CO_hvac_q"))
+      ),
+      if (s == "CO" && !is.null(states$CO$hvac_systems) && nrow(states$CO$hvac_systems)) card(
+        card_header("Campuses without mechanical cooling, from Colorado's statewide HVAC inventory"),
+        DTOutput("CO_hvac_sys"),
+        note(paste0("Colorado's 2025 inventory lists every HVAC system on each campus. We count a campus as cooled when it has refrigerated cooling of any kind, and we group campuses by their district's average hazard days from ", MAIN_TEXT, " or by district demographics. The table shows group shares only."))
       )
     )
   }
@@ -668,6 +679,14 @@ server <- function(input, output, session) {
                                        `Mean days` = round(mean_hazard_days, 1), `Mean HVAC SCI` = round(mean_hvac_sci, 2),
                                        `Mean needs per pupil ($)` = round(mean_needs_per_pupil))]
     datatable(d, rownames = FALSE, class = "compact stripe", options = list(dom = "t", scrollX = TRUE))
+  })
+  output$CO_hvac_sys <- renderDT({
+    d <- states$CO$hvac_systems[, .(Grouping = grouping, Group = group, Campuses = campuses, Districts = districts,
+                                    `No mechanical cooling (%)` = round(pct_no_cooling, 1),
+                                    `Evaporative cooling (%)` = round(pct_evaporative, 1),
+                                    `Systems past expected life (%)` = round(pct_past_age_life, 1),
+                                    `Median renewal cost per sq ft ($)` = round(median_renewal_cost_per_sqft))]
+    datatable(d, rownames = FALSE, class = "compact stripe", options = list(dom = "t", pageLength = 30, scrollX = TRUE))
   })
 }
 
