@@ -310,7 +310,7 @@ ui <- page_navbar(
 
   nav_panel(
     "Colorado case study",
-    summary_box("Colorado's facility records let us ask whether the most exposed districts also have the oldest or most neglected school buildings. The answer is mostly no. Hazard exposure does not reliably predict facility age, condition or HVAC repair needs once we account for running many tests, although smoke shows a modest link with less adequate facilities. HVAC repair needs run high almost everywhere, at about 70% of replacement cost in the typical district. The state's inventory of every HVAC system adds a sharper view. About 7% of Colorado campuses have no mechanical cooling, and most of them sit in cooler rural districts and small towns that rarely see heat days. When we measure heat at each school, 38% of campuses with less than one day a year above 90 F lack cooling, compared with 4% of campuses with more than 15 such days."),
+    summary_box("Colorado's facility records let us ask whether the most exposed districts also have the oldest or most neglected school buildings. The answer is mostly no. Hazard exposure does not reliably predict facility age, condition or HVAC repair needs once we account for running many tests, although smoke shows a modest link with less adequate facilities. HVAC repair needs run high almost everywhere, at about 70% of replacement cost in the typical district. The state's inventory of every HVAC system adds a sharper view. About 19% of Colorado campuses have no central cooling, such as a chiller or large rooftop unit, and rely on small split units or nothing at all. Rural districts and small towns lead at 37% and 31%, but city campuses follow at 19%, largely because 40% of Denver Public Schools campuses lack central cooling. When we measure heat at each school, 56% of campuses with less than one day a year above 90 F lack central cooling, compared with 14% of campuses with more than 15 such days. Most Denver records were estimated rather than inspected, around 2020, so recent bond-funded upgrades may not appear."),
     uiOutput("co_ui")
   ),
 
@@ -758,9 +758,9 @@ server <- function(input, output, session) {
         card(card_header("HVAC condition by heat and smoke exposure group"), DTOutput("CO_hvac_q"))
       ),
       if (s == "CO" && !is.null(states$CO$hvac_systems) && nrow(states$CO$hvac_systems)) card(
-        card_header("Campuses without mechanical cooling, from Colorado's statewide HVAC inventory"),
+        card_header("Campuses without central cooling, from Colorado's statewide HVAC inventory"),
         DTOutput("CO_hvac_sys"),
-        note(paste0("Colorado's statewide inventory lists every HVAC system on each campus. We count a campus as cooled when it has refrigerated cooling of any kind, and we group campuses by their district's average hazard days from ", MAIN_TEXT, " or by district demographics. The table shows group shares only."))
+        note(paste0("Colorado's statewide inventory lists every HVAC system on each campus. We count a campus as having central cooling when it has a chiller, cooling tower, chilled water, a rooftop or packaged unit over 5 tons, a furnace with air conditioning or a similar system. Small split units, window units and kitchen refrigeration do not count. The refrigerated cooling column uses the looser test of any refrigerated system. We group campuses by their district's average hazard days from ", MAIN_TEXT, " or by district demographics. The table shows group shares only."))
       )
     )
   }
@@ -803,7 +803,8 @@ server <- function(input, output, session) {
   })
   output$CO_hvac_sys <- renderDT({
     d <- states$CO$hvac_systems[, .(Grouping = grouping, Group = group, Campuses = campuses, Districts = districts,
-                                    `No mechanical cooling (%)` = round(pct_no_cooling, 1),
+                                    `No central cooling (%)` = round(pct_no_cooling, 1),
+                                    `No refrigerated cooling (%)` = round(pct_no_cooling_sens, 1),
                                     `Evaporative cooling (%)` = round(pct_evaporative, 1),
                                     `Systems past expected life (%)` = round(pct_past_age_life, 1),
                                     `Median renewal cost per sq ft ($)` = round(median_renewal_cost_per_sqft))]

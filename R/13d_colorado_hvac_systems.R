@@ -14,7 +14,8 @@
 # and district models.
 #
 # Outcomes, in order of priority:
-#   1. The campus lacks mechanical cooling (0/100)
+#   1. The campus lacks cooling (0/100). COOLING_MAIN in R/00_config.R picks the measure:
+#      no central cooling (default) or no refrigerated system at all. The other is a sensitivity.
 #   2. Share of HVAC systems past their age-based life (years remaining, age-based = 0) and
 #      past their observed life (years remaining, observed = 0). Inspectors rarely record
 #      zero observed years (13 of 21,369 systems), so the share within five years of the
@@ -154,7 +155,7 @@ fwrite(sys[cooling_kind != "none", .N, by = .(code, system_name, cooling_kind)][
 wmean <- function(x, w) { ok <- is.finite(x) & is.finite(w) & w > 0; if (!any(ok)) NA_real_ else sum(x[ok] * w[ok]) / sum(w[ok]) }
 campus_indicators <- function(s) s[, .(
   n_systems = .N,
-  no_cooling = 100 * as.numeric(!any(cooling_kind == "refrigerated")),
+  no_refrigerated_cooling = 100 * as.numeric(!any(cooling_kind == "refrigerated")),
   no_central_cooling = 100 * as.numeric(!any(cooling_tier == "central")),
   cooling_tier = fifelse(any(cooling_tier == "central"), "Central cooling", fifelse(any(cooling_tier == "spot"), "Spot cooling only",
                    fifelse(any(cooling_tier == "generic"), "Generic heating-or-cooling records only", "No refrigerated cooling"))),
@@ -170,7 +171,9 @@ campus_indicators <- function(s) s[, .(
   replacement_cost = sum(replacement_cost, na.rm = TRUE),
   renewal_cost = sum(renewal_cost, na.rm = TRUE),
   share_modeled = mean(modeled)
-), by = .(district_name, campus_name)][!is.finite(oldest_install_year), oldest_install_year := NA_real_][]
+), by = .(district_name, campus_name)][!is.finite(oldest_install_year), oldest_install_year := NA_real_][
+  , `:=`(no_cooling = if (COOLING_MAIN == "central") no_central_cooling else no_refrigerated_cooling,
+         no_cooling_sens = if (COOLING_MAIN == "central") no_refrigerated_cooling else no_central_cooling)][]
 
 # Campus area and district IDs come from the statewide school results file as R/13a matched
 # it to the panel (this window's results first, then the 2013-2022 copy).
@@ -253,7 +256,8 @@ fwrite(campus_all, file.path(out_dir, "campus_hvac_indicators.csv"))   # campus 
 # ------------------------------------------------------------
 summ <- function(d) d[, .(
   campuses = .N, districts = uniqueN(join_id),
-  pct_no_cooling = mean(no_cooling), pct_no_central_cooling = mean(no_central_cooling), pct_room_units_only = mean(room_units_only), pct_evaporative = mean(evaporative),
+  pct_no_cooling = mean(no_cooling), pct_no_cooling_sens = mean(no_cooling_sens),
+  pct_no_central_cooling = mean(no_central_cooling), pct_no_refrigerated_cooling = mean(no_refrigerated_cooling), pct_room_units_only = mean(room_units_only), pct_evaporative = mean(evaporative),
   median_install_year = median(median_install_year, na.rm = TRUE),
   pct_past_age_life = mean(pct_past_age_life, na.rm = TRUE),
   pct_past_observed_life = mean(pct_past_observed_life, na.rm = TRUE),
@@ -273,7 +277,7 @@ fwrite(by_group, file.path(tab_dir, "Table_CO_hvac_campus_summary_by_group.csv")
 # ------------------------------------------------------------
 # 5) Models
 # ------------------------------------------------------------
-outcomes <- c(no_cooling = "Campus lacks mechanical cooling (pp)",
+outcomes <- c(no_cooling = COOLING_LABELS[[COOLING_MAIN]],
               pct_past_age_life = "HVAC systems past age-based life (%)",
               pct_past_observed_life = "HVAC systems past observed life (%)",
               pct_within5_observed_life = "HVAC systems within 5 years of observed life (%)",
@@ -322,10 +326,10 @@ for (lv in c("campus", "district")) for (sp in c("all assets", "inspected assets
   fwrite(w, file.path(tab_dir, sprintf("Table_SI_CO_hvac_models_%s_%s.csv", lv, gsub(" ", "_", sp))))
 }
 
-# Sensitivity: no central cooling (see the tiering in section 1). Fitted as its own family so
-# the main q-values do not change.
+# Sensitivity: the other cooling measure (see the tiering in section 1 and COOLING_MAIN in
+# R/00_config.R). Fitted as its own family so the main q-values do not change.
 outcomes_main <- outcomes
-outcomes <- c(no_central_cooling = "Campus lacks central cooling (pp)")
+outcomes <- c(no_cooling_sens = COOLING_LABELS[[COOLING_SENS]])
 strict <- rbindlist(list(
   fit_family(campus_all, "campus", "all assets"),
   fit_family(campus_insp, "campus", "inspected assets only"),
@@ -333,7 +337,7 @@ strict <- rbindlist(list(
 ))
 outcomes <- outcomes_main
 strict[, cell := sprintf("%.3f (%.3f)%s", estimate, se, fcase(q_bh < 0.001, "***", q_bh < 0.01, "**", q_bh < 0.05, "*", default = ""))]
-fwrite(strict, file.path(tab_dir, "Table_SI_CO_hvac_models_no_central_cooling.csv"))
+fwrite(strict, file.path(tab_dir, "Table_SI_CO_hvac_models_cooling_sensitivity.csv"))
 tiers <- rbind(
   campus_all[, .(scope = "All matched campuses", campuses = .N), by = cooling_tier],
   campus_all[urbanicity %in% c("City", "Suburb", "Town", "Rural"), .(campuses = .N), by = .(scope = urbanicity, cooling_tier)],
@@ -344,7 +348,7 @@ fwrite(sys[cooling_tier != "none", .N, by = .(cooling_tier, system_name)][order(
        file.path(tab_dir, "CHECK_CO_cooling_tier_system_names.csv"))
 
 # ------------------------------------------------------------
-# 6) Figure: share of campuses without mechanical cooling
+# 6) Figure: share of campuses without cooling (main measure)
 # ------------------------------------------------------------
 fig_d <- by_group[grouping %in% c("Heat exposure", "Hispanic share quartile")]
 fig_d[, group := fcase(group == "Q1", "Q1 (lowest)", group == "Q4", "Q4 (highest)", default = group)]
@@ -354,9 +358,9 @@ p <- ggplot(fig_d, aes(x = group, y = pct_no_cooling)) +
   geom_text(aes(label = sprintf("%.0f%%\n(n=%d)", pct_no_cooling, campuses)), vjust = -0.3, size = 3.2, lineheight = 0.9) +
   facet_wrap(~ grouping, scales = "free_x") +
   scale_y_continuous(expand = expansion(mult = c(0, 0.25))) +
-  labs(title = "Colorado school campuses without mechanical cooling",
+  labs(title = paste("Colorado school campuses", COOLING_SHORT[[COOLING_MAIN]]),
        subtitle = sprintf("District exposure and demographics averaged over %s. Heat groups split districts with any heat days into thirds.", WINDOW_LABEL),
-       x = NULL, y = "Campuses without mechanical cooling (%)") +
+       x = NULL, y = paste0("Campuses ", COOLING_SHORT[[COOLING_MAIN]], " (%)")) +
   theme_minimal(base_size = 11) + theme(plot.title = element_text(face = "bold"), strip.text = element_text(face = "bold"))
 ggsave(file.path(fig_dir, "Figure_CO_campuses_without_cooling.png"), p, width = 10, height = 5, dpi = 300, bg = "white")
 ggsave(file.path(fig_dir, "Figure_CO_campuses_without_cooling.pdf"), p, width = 10, height = 5, bg = "white")
