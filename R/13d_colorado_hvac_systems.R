@@ -113,6 +113,32 @@ sys[, cooling_kind := fcase(
 )]
 sys[, room_unit := cooling_kind == "refrigerated" & grepl("window ac|thru-wall|through-wall|mini split", nm)]
 
+# Sensitivity: how much of the campus the cooling likely serves. The main flag counts a campus
+# as cooled when any refrigerated system exists. Many campuses (much of Denver Public Schools,
+# for example) have only a few small split systems or packaged units, which usually serve
+# offices, server rooms or kitchens, or only the generic "heating and or cooling" ventilation
+# and terminal-unit records, which do not show that cooling exists. This tiering sorts each
+# refrigerated system:
+#   central    chillers, cooling towers, chilled water, rooftop and packaged units over 5 tons,
+#              furnaces with AC, VRF and water-source heat pumps, four-pipe fan coils
+#   spot       split systems, small packaged and DX units, window and through-wall units,
+#              residential condensing units and air-source heat pumps
+#   generic    ventilation or terminal units described as "heating and or cooling"
+# Food-service refrigeration (kitchen coolers, freezers, walk-ins) is never space cooling.
+central_pat <- paste(c("chiller", "cooling tower", "chilled water", "chilled-water", "ice storage", "condenser water",
+                       "rooftop unitary ac", "rooftop ac", "unitary ac", "furnace with ac", "vrf", "vrv",
+                       "water source heat pump", "4 pipe", "6 to 50 ton", "11 to 50 tons", "packaged cooling",
+                       "cooling systems - "), collapse = "|")
+spot_pat <- paste(c("split", "0 to 5 ton", "0 to 10 tons", "window", "thru-wall", "through-wall", "residential",
+                    "\\bdx\\b", "heat pump", "air condition", "condensing unit", "compressor and condenser"), collapse = "|")
+food_pat <- "kitchen|cooler & freezer|cooler and freezer|walk-in|freezer|refrigeration system"
+sys[, cooling_tier := fcase(
+  cooling_kind != "refrigerated", "none",
+  grepl(food_pat, nm), "food refrigeration",
+  grepl(central_pat, nm), "central",
+  grepl(spot_pat, nm), "spot",
+  default = "generic")]
+
 classification <- sys[, .(systems = .N,
                           classified_refrigerated_cooling = sum(cooling_kind == "refrigerated"),
                           evaporative = sum(cooling_kind == "evaporative"),
@@ -129,6 +155,10 @@ wmean <- function(x, w) { ok <- is.finite(x) & is.finite(w) & w > 0; if (!any(ok
 campus_indicators <- function(s) s[, .(
   n_systems = .N,
   no_cooling = 100 * as.numeric(!any(cooling_kind == "refrigerated")),
+  no_central_cooling = 100 * as.numeric(!any(cooling_tier == "central")),
+  cooling_tier = fifelse(any(cooling_tier == "central"), "Central cooling", fifelse(any(cooling_tier == "spot"), "Spot cooling only",
+                   fifelse(any(cooling_tier == "generic"), "Generic heating-or-cooling records only", "No refrigerated cooling"))),
+  cooling_cost_share = sum(replacement_cost[cooling_tier %in% c("central", "spot")], na.rm = TRUE) / sum(replacement_cost, na.rm = TRUE),
   room_units_only = 100 * as.numeric(any(cooling_kind == "refrigerated") & all(room_unit[cooling_kind == "refrigerated"])),
   evaporative = 100 * as.numeric(any(cooling_kind == "evaporative")),
   median_install_year = as.numeric(median(year_installed, na.rm = TRUE)),
@@ -223,7 +253,7 @@ fwrite(campus_all, file.path(out_dir, "campus_hvac_indicators.csv"))   # campus 
 # ------------------------------------------------------------
 summ <- function(d) d[, .(
   campuses = .N, districts = uniqueN(join_id),
-  pct_no_cooling = mean(no_cooling), pct_room_units_only = mean(room_units_only), pct_evaporative = mean(evaporative),
+  pct_no_cooling = mean(no_cooling), pct_no_central_cooling = mean(no_central_cooling), pct_room_units_only = mean(room_units_only), pct_evaporative = mean(evaporative),
   median_install_year = median(median_install_year, na.rm = TRUE),
   pct_past_age_life = mean(pct_past_age_life, na.rm = TRUE),
   pct_past_observed_life = mean(pct_past_observed_life, na.rm = TRUE),
@@ -291,6 +321,27 @@ for (lv in c("campus", "district")) for (sp in c("all assets", "inspected assets
   w <- dcast(models[level == lv & spec == sp], exposure ~ outcome, value.var = "cell")[match(names(exposures), exposure)]
   fwrite(w, file.path(tab_dir, sprintf("Table_SI_CO_hvac_models_%s_%s.csv", lv, gsub(" ", "_", sp))))
 }
+
+# Sensitivity: no central cooling (see the tiering in section 1). Fitted as its own family so
+# the main q-values do not change.
+outcomes_main <- outcomes
+outcomes <- c(no_central_cooling = "Campus lacks central cooling (pp)")
+strict <- rbindlist(list(
+  fit_family(campus_all, "campus", "all assets"),
+  fit_family(campus_insp, "campus", "inspected assets only"),
+  fit_family(district_level(campus_all), "district", "all assets")
+))
+outcomes <- outcomes_main
+strict[, cell := sprintf("%.3f (%.3f)%s", estimate, se, fcase(q_bh < 0.001, "***", q_bh < 0.01, "**", q_bh < 0.05, "*", default = ""))]
+fwrite(strict, file.path(tab_dir, "Table_SI_CO_hvac_models_no_central_cooling.csv"))
+tiers <- rbind(
+  campus_all[, .(scope = "All matched campuses", campuses = .N), by = cooling_tier],
+  campus_all[urbanicity %in% c("City", "Suburb", "Town", "Rural"), .(campuses = .N), by = .(scope = urbanicity, cooling_tier)],
+  campus_all[grepl("^Denver County", district_name), .(scope = "Denver Public Schools", campuses = .N), by = cooling_tier], use.names = TRUE)
+tiers[, pct := 100 * campuses / sum(campuses), by = scope]
+fwrite(dcast(tiers, scope ~ cooling_tier, value.var = "campuses", fill = 0), file.path(tab_dir, "Table_SI_CO_cooling_tiers.csv"))
+fwrite(sys[cooling_tier != "none", .N, by = .(cooling_tier, system_name)][order(cooling_tier, -N)],
+       file.path(tab_dir, "CHECK_CO_cooling_tier_system_names.csv"))
 
 # ------------------------------------------------------------
 # 6) Figure: share of campuses without mechanical cooling
