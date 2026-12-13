@@ -3813,7 +3813,10 @@ save_map_pages <- function(
           geom_sf(data = d1, aes(fill = days_plot), linewidth = 0) +
           geom_sf(data = us_outline, fill = NA, color = "grey35", linewidth = 0.18) +
           scale_fill_viridis_c(option = "magma", trans = "sqrt", na.value = "white", labels = comma,
-                               guide = guide_colorbar(barwidth = unit(5, "cm"), barheight = unit(0.3, "cm"),
+                               # Two or three round breaks, so labels do not crowd at the top of
+                               # the square-root scale.
+                               breaks = function(l) { b <- scales::breaks_pretty(3)(c(0, l[2])); b[b > 0 & b <= l[2]] },
+                               guide = guide_colorbar(barwidth = unit(6, "cm"), barheight = unit(0.3, "cm"),
                                                       title.position = "left", title.vjust = 0.9)) +
           labs(title = paste(strwrap(lv, wrap_width), collapse = "\n"), fill = "Days") +
           coord_sf(datum = NA) +
