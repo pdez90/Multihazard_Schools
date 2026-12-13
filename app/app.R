@@ -87,6 +87,9 @@ model_hazard <- c(heat = "Heat", ozone = "Ozone >=70 ppb", smoke = "Smoke >0 ug/
                   at2 = "At least 2 hazards", at3 = "At least 3 hazards")
 model_hazard_choices <- setNames(names(model_hazard), hazard_labels[names(model_hazard)])
 race_labels <- c(hispanic = "Hispanic", black = "Black", asian = "Asian", aian = "American Indian / Alaska Native")
+race_label_names <- c(hispanic = "Hispanic", black = "Black", asian = "Asian", ai_an = "American Indian / Alaska Native",
+                      aian = "American Indian / Alaska Native", white = "White")
+nice_race <- function(x) ifelse(x %in% names(race_label_names), race_label_names[x], x)
 
 avg_years <- MAIN_START:MAIN_END
 dy_avg <- dy[year %in% avg_years, lapply(.SD, mean, na.rm = TRUE), by = join_id, .SDcols = names(hazard_labels)]
@@ -97,6 +100,35 @@ setkey(map_values, year)
 district_meta <- dy[order(-year), .(district_name = district_name[1], state = state[1], region = region[1],
                                     urbanicity = urbanicity[1], enrollment = enrollment[1]), by = join_id]
 search_choices <- setNames(district_meta$join_id, paste0(district_meta$district_name, ", ", district_meta$state))
+
+# Map color scales, computed once per hazard and year and shared by every visitor
+map_pal_cache <- new.env()
+map_pal_for <- function(hazard, yr_sel) {
+  key <- paste(hazard, yr_sel)
+  if (is.null(map_pal_cache[[key]])) {
+    v <- map_values[J(as.integer(yr_sel)), get(hazard)]
+    pos <- v[is.finite(v) & v > 0]
+    br <- unique(c(0, quantile(pos, c(0.2, 0.4, 0.6, 0.8, 0.95), na.rm = TRUE), max(v, na.rm = TRUE)))
+    if (length(br) < 3) br <- c(0, 0.5, max(1, max(v, na.rm = TRUE)))
+    map_pal_cache[[key]] <- colorBin("YlOrRd", domain = c(0, max(br)), bins = br, na.color = "#eeeeee", right = TRUE)
+  }
+  map_pal_cache[[key]]
+}
+
+# Ozone page: district values with an all-years average (year 0), built once
+oz_cols <- c(liu = "#1f5f8b", liumax = "#7fb3d5", wang = "#d95f02")
+oz_names <- c(liu = "Liu et al., district average", liumax = "Liu et al., highest cell", wang = "Wang et al., district average")
+oz_avg <- oz$district_year[, lapply(.SD, function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)), by = join_id, .SDcols = c("liu", "liumax", "wang")]
+oz_avg[, year := 0L]
+oz_vals <- rbind(oz$district_year, oz_avg, use.names = TRUE)
+setkey(oz_vals, year)
+oz_pal_for <- function(products, yr_sel) {
+  v <- unlist(oz_vals[J(as.integer(yr_sel)), unique(products), with = FALSE])
+  br <- unique(c(0, 0.5, 1, 2, 5, 10, 20, max(20.1, max(v, na.rm = TRUE))))
+  colorBin("YlOrRd", domain = c(0, max(br)), bins = br, na.color = "#eeeeee", right = FALSE)
+}
+oz_scatter_data <- merge(oz$district_year[year %in% 2013:2022, .(liu = mean(liu), wang = mean(wang)), by = join_id][is.finite(liu) & is.finite(wang)],
+                         district_meta[, .(join_id, district_name, state)], by = "join_id")
 
 race_from_term <- function(term) {
   out <- rep(NA_character_, length(term))
@@ -121,6 +153,7 @@ bh_note <- note("Because we run many tests at once, we adjust each p-value with 
 ui <- page_navbar(
   title = "Climate hazards and US school districts",
   theme = theme_site,
+  header = useBusyIndicators(spinners = TRUE, pulse = TRUE),
   fillable = "Hazard map",
 
   nav_panel(
@@ -298,11 +331,11 @@ ui <- page_navbar(
            plotlyOutput("oz_scatter", height = "340px"),
            note("Each point is one district. Points above the line have more ozone days under Liu et al."))
     ),
+    card(card_header("Average ozone days per district, by year"), plotlyOutput("oz_trend", height = "340px"),
+         note("Averages cover every district in the contiguous US with data in that year.")),
     layout_columns(
-      col_widths = c(6, 6),
-      card(card_header("Average ozone days per district, by year"), plotlyOutput("oz_trend", height = "340px"),
-           note("Averages cover every district in the contiguous US with data in that year.")),
-      card(card_header("Key estimates under each measure"), plotOutput("oz_coefs", height = "640px"),
+      col_widths = 12,
+      card(card_header("Key estimates under each measure"), plotOutput("oz_coefs", height = "780px"),
            note("Dots show estimates and lines show 95% confidence intervals. Race and trend models use 2013-2022, the years all three measures share. Finance models use each measure's own years through 2020. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
            downloadLink("dl_page_oz", "Download these results (CSV)"))
     )
@@ -381,12 +414,31 @@ server <- function(input, output, session) {
   # ---------------- Map ----------------
   # The polygons are drawn once. Changing the hazard or year only restyles them,
   # through a small JavaScript handler, so the browser never reloads the geometry.
+  # The first view is colored in renderLeaflet itself, so the map never shows gray
+  # polygons while the server is still busy. Later changes go through the restyle handler.
+  map_fill <- function(hazard, yr_sel) {
+    vals <- map_values[J(as.integer(yr_sel)), c("join_id", hazard), with = FALSE]
+    setnames(vals, 2, "v")
+    vals <- vals[match(districts$join_id, join_id)]
+    pal <- map_pal_for(hazard, yr_sel)
+    cols <- pal(vals$v); cols[is.na(cols)] <- "#eeeeee"
+    list(cols = cols, pal = pal, v = vals$v)
+  }
+  map_legend_title <- function(hazard, year) {
+    yr <- if (year == "0") paste(TREND_WINDOW, "average") else year
+    HTML(paste0(hazard_labels[[hazard]], "<br>", yr))
+  }
   output$map <- renderLeaflet({
+    h0 <- isolate(input$map_hazard) %||% names(hazard_labels)[1]
+    y0 <- isolate(input$map_year) %||% "0"
+    f0 <- map_fill(h0, y0)
     leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
       addProviderTiles(providers$Esri.WorldGrayCanvas) |>
       setView(-96, 38.5, 4) |>
+      addLegend("bottomright", pal = f0$pal, values = f0$v, opacity = 0.9,
+                title = map_legend_title(h0, y0), labFormat = labelFormat(digits = 1)) |>
       addPolygons(layerId = ~join_id, weight = 0.2, color = "#666666", fillOpacity = 0.8,
-                  fillColor = "#dddddd", label = ~paste0(district_name, ", ", state),
+                  fillColor = f0$cols, label = ~paste0(district_name, ", ", state),
                   highlightOptions = highlightOptions(weight = 1.5, color = "#000000", bringToFront = FALSE)) |>
       onRender("
         function(el, x) {
@@ -401,28 +453,14 @@ server <- function(input, output, session) {
         }")
   })
 
-  map_pal <- reactive({
-    v <- map_values[J(as.integer(input$map_year)), get(input$map_hazard)]
-    pos <- v[is.finite(v) & v > 0]
-    br <- unique(c(0, quantile(pos, c(0.2, 0.4, 0.6, 0.8, 0.95), na.rm = TRUE), max(v, na.rm = TRUE)))
-    if (length(br) < 3) br <- c(0, 0.5, max(1, max(v, na.rm = TRUE)))
-    colorBin("YlOrRd", domain = c(0, max(br)), bins = br, na.color = "#eeeeee", right = TRUE)
-  })
-
   observeEvent(list(input$map_ready, input$map_hazard, input$map_year), {
-    req(input$map_ready)
-    vals <- map_values[J(as.integer(input$map_year)), c("join_id", input$map_hazard), with = FALSE]
-    setnames(vals, 2, "v")
-    vals <- vals[match(districts$join_id, join_id)]
-    cols <- map_pal()(vals$v)
-    cols[is.na(cols)] <- "#eeeeee"
-    session$sendCustomMessage("restyle", list(ids = districts$join_id, colors = cols))
-    yr <- if (input$map_year == "0") paste(TREND_WINDOW, "average") else input$map_year
+    req(input$map_ready, input$map_hazard, input$map_year)
+    f <- map_fill(input$map_hazard, input$map_year)
+    session$sendCustomMessage("restyle", list(ids = districts$join_id, colors = f$cols))
     leafletProxy("map") |> clearControls() |>
-      addLegend("bottomright", pal = map_pal(), values = vals$v, opacity = 0.9,
-                title = HTML(paste0(hazard_labels[[input$map_hazard]], "<br>", yr)),
-                labFormat = labelFormat(digits = 1))
-  }, ignoreInit = FALSE)
+      addLegend("bottomright", pal = f$pal, values = f$v, opacity = 0.9,
+                title = map_legend_title(input$map_hazard, input$map_year), labFormat = labelFormat(digits = 1))
+  }, ignoreInit = TRUE)
 
   observeEvent(input$map_shape_click, selected(input$map_shape_click$id))
   observeEvent(input$map_search, {
@@ -529,8 +567,8 @@ server <- function(input, output, session) {
     d[, group := race_labels[race]]
     plot_ly(d, x = ~estimate, y = ~group, type = "scatter", mode = "markers",
             error_x = list(type = "data", array = 1.96 * d$se), marker = list(size = 10)) |>
-      layout(xaxis = list(title = "Extra hazard days per year", zeroline = TRUE),
-             yaxis = list(title = ""))
+      layout(xaxis = list(title = list(text = "Extra hazard days per year", standoff = 10), zeroline = TRUE, automargin = TRUE),
+             yaxis = list(title = "", automargin = TRUE), margin = list(b = 60, l = 10, r = 20))
   })
   output$dp_year <- renderPlotly({
     h <- model_hazard[[input$dp_hazard]]
@@ -538,14 +576,14 @@ server <- function(input, output, session) {
                    .(term, estimate, se = std_error, q = q_bh)]
     d[, group := race_labels[race_from_term(term)]]
     validate(need(nrow(d) > 0, "No estimates for this hazard."))
-    d[, qlab := fifelse(q < 0.001, "p < 0.001", sprintf("p = %.3f", q))]
+    d[, qlab := fifelse(q < 0.001, "q < 0.001", sprintf("q = %.3f", q))]
     span <- max(abs(d$estimate) + 1.96 * d$se)
     pad <- 0.12 * span
     d[, ylab := fifelse(estimate >= 0, estimate + 1.96 * se + pad, estimate - 1.96 * se - pad)]
     rng <- c(min(0, min(d$ylab)) - pad, max(0, max(d$ylab)) + pad)
     plot_ly(d, x = ~group, y = ~estimate, type = "bar", marker = list(color = "#1f5f8b"),
             error_y = list(type = "data", array = 1.96 * d$se, color = "#444444"),
-            hovertext = ~sprintf("%s: %.3f per year (adjusted %s)", group, estimate, qlab), hoverinfo = "text") |>
+            hovertext = ~sprintf("%s: %.3f per year (%s, adjusted for multiple tests)", group, estimate, qlab), hoverinfo = "text") |>
       add_annotations(x = d$group, y = d$ylab, text = d$qlab, showarrow = FALSE, font = list(size = 11, color = "#333333")) |>
       layout(yaxis = list(title = "Change in the gap per year (days)", range = rng), xaxis = list(title = ""),
              showlegend = FALSE)
@@ -591,7 +629,7 @@ server <- function(input, output, session) {
   output$fr_table <- renderDT({
     h <- model_hazard[[input$fr_hazard]]
     d <- fin$race[hazard_label == h & race_label != "white",
-                  .(Outcome = outcome_label, Group = race_label, Interaction = round(interaction_estimate, 1),
+                  .(Outcome = outcome_label, Group = nice_race(race_label), Interaction = round(interaction_estimate, 1),
                     SE = round(interaction_se, 1), `Adjusted p (BH)` = signif(q_bh, 2))]
     datatable(d, rownames = FALSE, filter = "top", options = list(pageLength = 15))
   })
@@ -602,7 +640,7 @@ server <- function(input, output, session) {
   output$fa_race <- renderDT({
     validate(need(nrow(fin$dcd_race) > 0, "Funding gap race interactions are not available."))
     d <- fin$dcd_race[hazard_label == model_hazard[[input$fa_hazard]] & race_label != "white",
-                      .(Outcome = outcome_label, Group = race_label, Interaction = signif(interaction_estimate, 3),
+                      .(Outcome = outcome_label, Group = nice_race(race_label), Interaction = signif(interaction_estimate, 3),
                         SE = signif(interaction_se, 2), `Adjusted p (BH)` = signif(q_bh, 2))]
     datatable(d, rownames = FALSE, options = list(pageLength = 20, dom = "tp"))
   })
@@ -647,41 +685,36 @@ server <- function(input, output, session) {
 
 
   # ---------------- Ozone data ----------------
-  oz_cols <- c(liu = "#1f5f8b", liumax = "#7fb3d5", wang = "#d95f02")
-  oz_names <- c(liu = "Liu et al., district average", liumax = "Liu et al., highest cell", wang = "Wang et al., district average")
-  oz_avg <- oz$district_year[, lapply(.SD, function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)), by = join_id, .SDcols = c("liu", "liumax", "wang")]
-  oz_avg[, year := 0L]
-  oz_vals <- rbind(oz$district_year, oz_avg, use.names = TRUE)
-  setkey(oz_vals, year)
-  oz_map_base <- function(id) renderLeaflet({
+  oz_fill <- function(product, yr_sel, pal) {
+    vals <- oz_vals[J(as.integer(yr_sel)), c("join_id", product), with = FALSE]
+    setnames(vals, 2, "v")
+    cols <- pal(vals[match(districts$join_id, join_id)]$v); cols[is.na(cols)] <- "#eeeeee"
+    cols
+  }
+  oz_map_base <- function(id, input_id, default) renderLeaflet({
+    p0 <- isolate(input[[input_id]]) %||% default
+    y0 <- isolate(input$oz_year) %||% "0"
+    pal0 <- oz_pal_for(c(isolate(input$oz_left) %||% "liu", isolate(input$oz_right) %||% "wang"), y0)
     leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
       addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
-      addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = "#dddddd",
+      addLegend("bottomright", pal = pal0, values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[p0]], "<br>ozone days")), labFormat = labelFormat(digits = 1)) |>
+      addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = oz_fill(p0, y0, pal0),
                   label = ~paste0(district_name, ", ", state)) |>
       onRender(sprintf("function(el, x) { var map = this;
         Shiny.addCustomMessageHandler('restyle_%s', function(msg) {
           for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } });
         Shiny.setInputValue('%s_ready', Date.now()); }", id, id))
   })
-  output$oz_map_left  <- oz_map_base("oz_map_left")
-  output$oz_map_right <- oz_map_base("oz_map_right")
-  oz_pal <- reactive({
-    v <- unlist(oz_vals[J(as.integer(input$oz_year)), c(input$oz_left, input$oz_right), with = FALSE])
-    mx <- max(v, na.rm = TRUE)
-    br <- unique(c(0, 0.5, 1, 2, 5, 10, 20, max(20.1, mx)))
-    colorBin("YlOrRd", domain = c(0, max(br)), bins = br, na.color = "#eeeeee", right = FALSE)
-  })
+  output$oz_map_left  <- oz_map_base("oz_map_left", "oz_left", "liu")
+  output$oz_map_right <- oz_map_base("oz_map_right", "oz_right", "wang")
   oz_restyle <- function(id, product) {
-    vals <- oz_vals[J(as.integer(input$oz_year)), c("join_id", product), with = FALSE]
-    setnames(vals, 2, "v")
-    vals <- vals[match(districts$join_id, join_id)]
-    cols <- oz_pal()(vals$v); cols[is.na(cols)] <- "#eeeeee"
-    session$sendCustomMessage(paste0("restyle_", id), list(ids = districts$join_id, colors = cols))
+    pal <- oz_pal_for(c(input$oz_left, input$oz_right), input$oz_year)
+    session$sendCustomMessage(paste0("restyle_", id), list(ids = districts$join_id, colors = oz_fill(product, input$oz_year, pal)))
     leafletProxy(id) |> clearControls() |>
-      addLegend("bottomright", pal = oz_pal(), values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[product]], "<br>ozone days")), labFormat = labelFormat(digits = 1))
+      addLegend("bottomright", pal = pal, values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[product]], "<br>ozone days")), labFormat = labelFormat(digits = 1))
   }
-  observeEvent(list(input$oz_map_left_ready, input$oz_left, input$oz_year, input$oz_right), { req(input$oz_map_left_ready); oz_restyle("oz_map_left", input$oz_left) })
-  observeEvent(list(input$oz_map_right_ready, input$oz_right, input$oz_year, input$oz_left), { req(input$oz_map_right_ready); oz_restyle("oz_map_right", input$oz_right) })
+  observeEvent(list(input$oz_map_left_ready, input$oz_left, input$oz_year, input$oz_right), { req(input$oz_map_left_ready, input$oz_left, input$oz_year); oz_restyle("oz_map_left", input$oz_left) }, ignoreInit = TRUE)
+  observeEvent(list(input$oz_map_right_ready, input$oz_right, input$oz_year, input$oz_left), { req(input$oz_map_right_ready, input$oz_right, input$oz_year); oz_restyle("oz_map_right", input$oz_right) }, ignoreInit = TRUE)
 
   output$oz_monitor <- renderPlotly({
     d <- melt(oz$monitor[scope %in% c("CONUS", "West", "South", "Midwest", "Northeast")], id.vars = "scope",
@@ -694,10 +727,9 @@ server <- function(input, output, session) {
              legend = list(orientation = "h", y = 1.12)) |> config(displayModeBar = FALSE)
   })
   output$oz_scatter <- renderPlotly({
-    d <- oz$district_year[year %in% 2013:2022, .(liu = mean(liu), wang = mean(wang)), by = join_id][is.finite(liu) & is.finite(wang)]
-    d <- merge(d, district_meta[, .(join_id, district_name, state)], by = "join_id")
+    d <- oz_scatter_data
     mx <- max(d$liu, d$wang)
-    plot_ly(d, x = ~wang, y = ~liu, type = "scattergl", mode = "markers", marker = list(size = 4, color = "#1f5f8b", opacity = 0.4),
+    plot_ly(d, x = ~wang, y = ~liu, type = "scatter", mode = "markers", marker = list(size = 4, color = "#1f5f8b", opacity = 0.4),
             text = ~sprintf("%s, %s<br>Liu %.1f, Wang %.1f", district_name, state, liu, wang), hoverinfo = "text") |>
       add_lines(x = c(0, mx), y = c(0, mx), line = list(color = "#999999", dash = "dash"), inherit = FALSE, hoverinfo = "none") |>
       layout(showlegend = FALSE, xaxis = list(title = "Wang et al., ozone days a year"), yaxis = list(title = "Liu et al., ozone days a year")) |>
@@ -719,14 +751,15 @@ server <- function(input, output, session) {
     pad <- d[, .(x = max(hi) + 0.45 * (max(hi) - min(lo, 0)), name = name[1]), by = label]
     ggplot(d, aes(x = estimate, y = name, colour = product)) +
       geom_vline(xintercept = 0, colour = "#bbbbbb") +
-      geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.25, colour = "#555555") +
+      geom_errorbar(aes(xmin = lo, xmax = hi), width = 0.25, orientation = "y", colour = "#555555") +
       geom_point(size = 3) +
-      geom_text(aes(x = hi, label = qlab), hjust = -0.15, size = 3.3, colour = "#555555") +
+      geom_text(aes(x = hi, label = qlab), hjust = -0.15, size = 3.1, colour = "#555555") +
       geom_blank(data = pad, aes(x = x, y = name), inherit.aes = FALSE) +
       facet_wrap(~ label, ncol = 1, scales = "free_x") +
       scale_colour_manual(values = oz_cols, guide = "none") +
       labs(x = NULL, y = NULL) +
-      theme_minimal(base_size = 13) + theme(strip.text = element_text(face = "bold", hjust = 0), panel.grid.minor = element_blank())
+      theme_minimal(base_size = 13) + theme(strip.text = element_text(face = "bold", hjust = 0), panel.grid.minor = element_blank(),
+                                            panel.spacing.y = unit(1.2, "lines"), plot.margin = margin(5, 20, 5, 5))
   }, res = 96)
   output$dl_page_oz <- page_download(c("Ozone data: national averages under each measure", "Ozone data: agreement with EPA monitors", "Ozone data: key estimates under each measure"))
 
@@ -791,7 +824,7 @@ server <- function(input, output, session) {
     q <- if ("q_bh" %in% names(d)) d$q_bh else p.adjust(d$p, "BH")
     datatable(d[, .(Outcome = outcome_label, Hazard = hazard, Estimate = signif(estimate, 3), SE = signif(se, 2),
                     `p-value` = signif(p, 2), `Adjusted p (BH)` = signif(q, 2), Districts = n)],
-              rownames = FALSE, class = "compact stripe", options = list(pageLength = 8, dom = "ftp", scrollX = TRUE))
+              rownames = FALSE, class = "compact stripe nowrap", options = list(pageLength = 8, dom = "ftp", scrollX = TRUE, autoWidth = TRUE))
   }
   output$CO_models <- renderDT(model_table(states$CO$models))
   output$CO_hvac_models <- renderDT(model_table(states$CO$hvac_models))
