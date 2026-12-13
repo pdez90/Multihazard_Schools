@@ -50,7 +50,12 @@ for (s in steps) {
     message(sprintf("[%s] %s: output exists, skipping", s$id, s$script))
     next
   }
-  log_file <- file.path(LOG_DIR, sub("\\.R$", switch(OZONE_MAIN, liu = ".log", liumax = "_liumax.log", wang = "_wang137.log"), s$script))
+  # Each sensitivity setting gets its own log name, so sensitivity runs do not overwrite the main logs.
+  log_sfx <- paste0(switch(OZONE_MAIN, liu = "", liumax = "_liumax", wang = "_wang137"),
+                    if (ANALYSIS_WINDOW != "main") paste0("_", ANALYSIS_WINDOW) else "",
+                    if (SMOKE_MAIN != "gt0") paste0("_smoke", SMOKE_MAIN) else "",
+                    if (COEXP_DAYS > 1) paste0("_window", COEXP_DAYS, "day") else "")
+  log_file <- file.path(LOG_DIR, sub("\\.R$", paste0(log_sfx, ".log"), s$script))
   message(sprintf("[%s] %s: running (log: %s)", s$id, s$script, log_file))
   t0 <- Sys.time()
   status <- system2(

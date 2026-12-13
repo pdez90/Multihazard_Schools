@@ -489,7 +489,6 @@ manual_id_xwalk <- data.table(
     "adams\\s*county\\s*14", "aspen", "greeley", "harrison", "littleton", "mapleton",
     "pueblo\\s*city", "trinidad", "upper\\s*rio", "moffat\\s*2", "arriba|flagler",
     "de\\s*beque", "sanford", "silverton",
-    # Added in the December 2026 audit: these three districts were dropped before.
     "27j", "estes\\s*park", "creede", "platte\\s*valley.*re[- ]?7"
   ),
   join_id = c(

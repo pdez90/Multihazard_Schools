@@ -26,9 +26,13 @@ run <- function(label, script, args = character(), env = character()) {
 
 # ---------------- Alternative builds of steps 08-15 ----------------
 # Each writes to its own folder under data/derived (see R/00_config.R).
-run("ozone_wang",   "run_all.R", env = "OZONE_MAIN=wang")      # Wang et al. ozone, 2013-2022
-run("ozone_liumax", "run_all.R", env = "OZONE_MAIN=liumax")    # Liu et al. ozone, highest cell
-run("window_2013_2022", "run_all.R", env = c("ANALYSIS_WINDOW=2013_2022", "ONLY_STEPS=11,14,15"))
+# The two ozone runs stop before step 15. Step 15 reads their panels itself (section A),
+# and running it under another ozone setting would overwrite the main tables in output/revision.
+OZONE_RUN_STEPS <- "ONLY_STEPS=01,02,03,04,05a,05b,06,07,08,09,09b,10,11,12,13,14"
+run("ozone_wang",   "run_all.R", env = c("OZONE_MAIN=wang", OZONE_RUN_STEPS))     # Wang et al. ozone, 2013-2022
+run("ozone_liu_max_cells", "R/05b_ozone_liu.R", env = "OZONE_LIU_STAT=max")       # each district's highest Liu cell
+run("ozone_liumax", "run_all.R", env = c("OZONE_MAIN=liumax", OZONE_RUN_STEPS))   # Liu et al. ozone, highest cell
+run("window_2013_2022", "run_all.R", env = c("ANALYSIS_WINDOW=2013_2022", "ONLY_STEPS=11,12,13,14,15"))
 run("smoke_gt5",    "run_all.R", env = "SMOKE_MAIN=gt5")       # smoke day above 5 ug/m3
 run("window2day",   "run_all.R", env = "COEXP_DAYS=2")         # hazards on the same or adjacent days
 
@@ -46,5 +50,6 @@ run("15d", "R/15d_smoke_alt_comparison.R")
 run("18", "R/18_trend_windows.R")
 run("19", "R/19_heat_baseline_check.R")
 run("16", "R/16_old_vs_new_numbers.R")
+run("qa_ozone_units", "R/qa_ozone_units.R")          # EPA monitor checks shown on the app's ozone page
 run("17", "R/17_build_app_data.R")
 message("run_sensitivities.R complete.")

@@ -6,7 +6,8 @@
 # CHANGES vs the Rmd:
 #   - The script sources R/00_config.R, and config variables replace the
 #     hardcoded absolute paths (5 lines, each marked "# CHANGED").
-#   - NOTE (Priyanka, 2026-12-10): the ozone QA section mislabels the units. The Wang data are in ug/m3, so fix this section before using it.
+#   - The raw ozone QA section counts values at or above both 140 and 70 in the raw file's own units.
+#     It is a diagnostic only, and no paper table or figure uses it.
 # ============================================================
 
 source(here::here("R", "00_config.R"))
@@ -112,8 +113,7 @@ daily_csv_candidates <- c(
 )
 
 # Raw ozone daily mean file from ozone NetCDF extraction
-# The raw ozone QA uses the same ozone product as the run (December 2026 audit). It used to
-# pick the Wang file, which covers only 2013-2022, even in the Liu runs.
+# The raw ozone QA uses the same ozone product as the run.
 raw_ozone_daily_candidates <- c(
   OZONE_DAILY_CSV,
   file.path(base_dir, "district_ozone_daily_mean.csv"),
@@ -1856,7 +1856,7 @@ saveRDS(trend_models, file.path(out_dir, "panel_FE_annual_trend_models.rds"))
 
 # ------------------------------------------------------------
 # FIGURE 2: EXTENSIVE + INTENSIVE MARGINS
-# Reviewer fix: Panel B uses distinct colors from Panel A
+# Panel B uses distinct colors from Panel A
 # Panel A = stacked bars showing max annual hazard-count category
 # Panel B = mean annual district-days with >=2 and >=3 hazards
 # ------------------------------------------------------------
@@ -3805,7 +3805,7 @@ save_map_pages <- function(
       )
 
     # With free_scales, each hazard gets its own color scale and legend, so hazards with few
-    # days (storms, burns) are not washed out by smoke (Reviewer 2, comment 3).
+    # days (storms, burns) are not washed out by smoke.
     if (free_scales) {
       panels <- lapply(levs, function(lv) {
         d1 <- dsub[dsub$subset_name == lv, ]

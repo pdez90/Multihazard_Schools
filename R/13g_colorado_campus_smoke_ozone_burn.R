@@ -9,8 +9,8 @@
 #   ozone   Liu et al. daily MDA8 ozone on the 0.01 degree grid. A campus takes the cell that
 #           contains it, and an ozone day is MDA8 at or above 70 ppb.
 #   burn    Wilner et al. wildfire burn zones. A campus has a burn day when a burn zone lies
-#           within 1 km of it between the fire's ignition and containment dates (as step 08
-#           does for district boundaries).
+#           within 1 km of it between the fire's ignition and containment dates. Step 08
+#           instead intersects burn zones with each district's most recent boundary, with no buffer.
 # Tropical storms never reach Colorado, so they count as zero.
 #
 # Output (local only): data/derived/co_campus_daily_smoke_ozone_burn.fst

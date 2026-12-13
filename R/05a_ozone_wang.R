@@ -1,6 +1,6 @@
 # ============================================================
 # 05a_ozone_wang.R
-# MAIN ozone: Wang et al. 2025 global daily MDA8 (ug/m3, 0.1 deg) -> district daily + annual mean
+# SENSITIVITY ozone: Wang et al. 2025 global daily MDA8 (ug/m3, 0.1 deg) -> district daily + annual mean
 #
 # Lifted from SchoolDistricts.Rmd ("#Ozone" lines 2212-2759).
 # CHANGES vs the Rmd:
@@ -8,7 +8,7 @@
 #     hardcoded absolute paths (2 lines, each marked "# CHANGED").
 #   - adds a Zenodo download step for 2013-2022 (set SKIP_OZONE_DOWNLOAD=1 to skip).
 #   - ozone_dir now points to data/raw/ozone_wang.
-#   - units stay in ug/m3, and 08_coexposure.R applies the 140 ug/m3 exceedance cutoff.
+#   - units stay in ug/m3, and 08_coexposure.R applies the 137.2 ug/m3 (70 ppb) exceedance cutoff.
 #   - The raster is no longer flipped east to west. The Rmd's flip mirrored the ozone
 #     field, so values over each district came from the opposite side of the globe.
 # ============================================================
@@ -38,8 +38,7 @@ if (!identical(Sys.getenv("SKIP_OZONE_DOWNLOAD"), "1")) {
 # - Uses explicit latitude/longitude dimensions
 # - DOES NOT convert units
 # - Keeps ozone in original NetCDF units, e.g., µg/m3
-# - Correct raster orientation based on QA:
-#       no transpose + horizontal flip
+# - Raster orientation: no transpose and no flip (see the note in the read function)
 # - Standardizes join_id and state_fips
 # ============================================================
 
@@ -206,9 +205,8 @@ read_ozone_raster_explicit <- function(nc_path, varname) {
     )
   }
 
-  # IMPORTANT:
-  # Orientation QA selected: no_transpose_flip_horizontal.
-  # Do NOT use t(vals). The old t(vals) orientation displaced high ozone away from the West.
+  # Orientation: no transpose and no flip. Do NOT use t(vals), which displaces high ozone
+  # away from the West.
   r <- terra::rast(
     vals,
     extent = terra::ext(

@@ -29,13 +29,14 @@ require_input(WFBZ_GEOJSON, "Download wfbz_disasters_2000-2025.geojson from Harv
 #   - district_saipe_panel_final.RData
 #   - PRISM daily CSVs
 #   - district_smoke_daily.RData / CSV
-#   - district_ozone_daily_mean.RData / CSV
+#   - the daily district ozone file named by OZONE_DAILY_CSV in R/00_config.R
 #   - district_tc_stormr_outputs.RData
 #   - ibtracs_NA_EP_clean_valid_for_stormr.csv
 #   - wfbz_disasters_2000-2025.geojson
 #
 # Ozone exposure:
-#   ozone_ge140_ugm3 = 1 if mean_ozone >= 70 ppb
+#   ozone_ge140_ugm3 = 1 if mean_ozone >= 70 ppb (137.2 ug/m3). The column keeps its
+#   original name so downstream scripts read it unchanged.
 # ============================================================
 
 suppressPackageStartupMessages({
@@ -290,7 +291,7 @@ baseline <- heat_daily[
 heat_daily <- merge(heat_daily, baseline, by = "join_id", all.x = TRUE)
 # Districts with no May-September 2010-2014 PRISM record (mostly districts that first appear
 # after 2014) have no heat baseline. Their heat days are unknown, not zero, so heat and every
-# multi-hazard count are set to missing for them after aggregation (December 2026 audit).
+# multi-hazard count are set to missing for them after aggregation.
 heat_no_baseline_ids <- setdiff(unique(std_join_id(district_saipe_panel_final$join_id)), baseline$join_id)
 cat("Districts with no heat baseline:", length(heat_no_baseline_ids), "\n")
 
@@ -556,14 +557,14 @@ ib[, storm_time := as.POSIXct(get(time_col), tz = "UTC")]
 
 # Storm days. The StormR exposure in R/04 says whether any part of a district saw winds of
 # at least 18 m/s (33 m/s for hurricanes) at some point in a storm's life. It does not say on
-# which days. An earlier version counted every day from the storm's first to its last track
-# point, which includes days when the storm was far out at sea. Here a district counts a
+# which days. Counting every day from the storm's first to its last track point would include
+# days when the storm was far out at sea, so a district counts a
 # storm day only on dates when a track point lay within TC_NEAR_KM of the district's
 # boundary. A hurricane day also needs track winds of at least 64 kt on that date. If no
 # track point came that close (a very wide wind field), the date of closest approach is used,
 # so every district that StormR marks as exposed keeps at least one day.
-# The old whole-lifetime count is kept as days_tc_storm_or_hurricane_lifetime for comparison.
-# (December 2026 audit. A time-resolved StormR wind field needed over 100 GB of memory.)
+# The whole-lifetime count is kept as days_tc_storm_or_hurricane_lifetime for comparison.
+# (A time-resolved StormR wind field would need over 100 GB of memory.)
 TC_NEAR_KM <- 300
 ib[, date := as.Date(storm_time)]
 ib[, season_num := as.integer(sub("^[A-Z]+_.*_([0-9]{4})_[^_]+$", "\\1", storm_id))]
@@ -1018,7 +1019,7 @@ print(district_year_hazard_coexposure[1:min(10, .N)])
 # AGGREGATE DISTRICT-DAY HAZARD PANEL TO DISTRICT-YEAR
 # WITH PRIMARY + SUPPLEMENTARY CO-EXPOSURE COMBINATIONS
 #
-# FIXED:
+# This step:
 # - Includes ozone_ge140_ugm3
 # - Prevents repeated i.* duplicate metadata columns
 # - Uses clean merge() joins by district_uid/year/join_id
@@ -1667,7 +1668,7 @@ fwrite(combo_sanity, sub("\\.csv$", "_combo_sanity.csv", out_diag))
 # ------------------------------------------------------------
 # 11) SAVE
 # ------------------------------------------------------------
-# Districts with no heat baseline: heat and every multi-hazard count are unknown (December 2026 audit).
+# Districts with no heat baseline: heat and every multi-hazard count are unknown.
 heat_dep_cols2 <- grep("heat|^primary_|^supp_|any_primary|any_supp|total_hazard", names(district_year), value = TRUE)
 district_year[join_id %in% heat_no_baseline_ids, (heat_dep_cols2) := NA]
 cat("District-years with missing heat-based outcomes:", district_year[join_id %in% heat_no_baseline_ids, .N], "\n")

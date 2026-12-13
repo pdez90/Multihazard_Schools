@@ -132,7 +132,7 @@ central_pat <- paste(c("chiller", "cooling tower", "chilled water", "chilled-wat
                        "rooftop unitary - cooling", "4 pipe", "6 to 50 ton", "11 to 50 tons", "packaged cooling",
                        "cooling systems - "), collapse = "|")
 # Ground-source (geothermal) heat pumps condition whole buildings, so they count as central.
-# A sensitivity table below counts them as spot instead (December 2026 audit).
+# A sensitivity table below counts them as spot instead.
 ground_source_pat <- "heat pump - ground source|ground source heat pump"
 spot_pat <- paste(c("split", "0 to 5 ton", "0 to 10 tons", "window", "thru-wall", "through-wall", "residential",
                     "\\bdx\\b", "heat pump", "air condition", "condensing unit", "compressor and condenser"), collapse = "|")

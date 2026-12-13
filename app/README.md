@@ -1,10 +1,10 @@
 # Companion site (Shiny)
 
-This folder holds the interactive companion site for the study. It has eight tabs: a district hazard map, national and regional trends, racial and ethnic disparities, school finance, a comparison of ozone datasets, the Colorado facility case study, a download page, and an About page with sources and methods.
+This folder holds the interactive companion site for the study. It has nine tabs: a district hazard map, national and regional trends, racial and ethnic disparities, school finance, a comparison of ozone datasets, a comparison of smoke datasets, the Colorado facility case study, a download page, and an About page with sources and methods.
 
 ## Data
 
-The app reads only the compact files in `app/data/`, which `R/17_build_app_data.R` builds from the pipeline outputs. Run the pipeline first (`run_all.R`, then `R/15_reviewer_analyses.R`), then build the app data:
+The app reads only the compact files in `app/data/`, which `R/17_build_app_data.R` builds from the pipeline outputs. Run the pipeline first (`run_all.R`, then `run_sensitivities.R`, which ends by building the app data). To rebuild only the app data:
 
 ```r
 source("R/17_build_app_data.R")

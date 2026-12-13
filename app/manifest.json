@@ -2817,19 +2817,19 @@
   },
   "files": {
     "README.md": {
-      "checksum": "be67c96853562d0459618e4ba3d90338"
+      "checksum": "987f6593bdd96808ca1a2a5f7515b7dc"
     },
     "about.md": {
-      "checksum": "f69fab7cc0c8b38c1ba48dfd5a9b10b8"
+      "checksum": "553318d9fc7f0f6c85aef3793f65cd99"
     },
     "app.R": {
-      "checksum": "3b07aa06124578d68089dd1da9d33cf2"
+      "checksum": "6eb907167a14535d9298b75046037bb0"
     },
     "data/data_dictionary.csv": {
-      "checksum": "b8fd48e6599bac5249ac3c3555f02342"
+      "checksum": "5b1d1687766ec23af2765ae4683fed95"
     },
     "data/disparities.rds": {
-      "checksum": "de022f3e1cbb3b4f86c49fc10a1b00f3"
+      "checksum": "e5437f982be4a4a43868d7cfb09a5533"
     },
     "data/district_year.fst": {
       "checksum": "9b9d24d54c9d79b93070ce7cc888e82b"
@@ -2838,7 +2838,7 @@
       "checksum": "1dc5111874156f19e115ff5fa898216e"
     },
     "data/finance.rds": {
-      "checksum": "96a08846140521754965ce77a156ffcf"
+      "checksum": "241a438a0df6e4ef631189dbb3cac60e"
     },
     "data/ozone.rds": {
       "checksum": "260d095b406bf5c4c8f6c2ad114b5d18"
@@ -2850,7 +2850,7 @@
       "checksum": "baaddb286296aac2d064757cbf9e56e1"
     },
     "data/trends.rds": {
-      "checksum": "a3d909f49335d26019a0c56caae1b630"
+      "checksum": "73b73e054033b09da2c96140bd8fd6c4"
     }
   },
   "users": null

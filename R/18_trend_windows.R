@@ -9,7 +9,7 @@
 #
 # Windows:
 #   2010-2023  every year in the panel, the main window since the revision
-#   2013-2022  the submitted manuscript's window
+#   2013-2022  a shorter comparison window
 #   2014-2022  the manuscript window without its low first year
 #   2010-2022  every year before 2023, which was itself an extreme smoke year
 #   2011-2022 and 2012-2022  start years that fall inside the 2011-2012 heat peak
@@ -46,7 +46,7 @@ dt <- dt[!st %in% c("02", "15", "60", "66", "69", "72", "78")]
 
 windows <- list(
   "2010-2023 (main)"          = 2010:2023,
-  "2013-2022 (submitted manuscript)" = 2013:2022,
+  "2013-2022 (comparison window)" = 2013:2022,
   "2014-2022 (drop 2013)"     = 2014:2022,
   "2010-2022 (all but 2023)"  = 2010:2022,
   "2011-2022"                 = 2011:2022,

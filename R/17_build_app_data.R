@@ -140,6 +140,8 @@ saveRDS(list(
 race_b <- fread(file.path(rev_dir, "B_bh_qvalues_race.csv"))
 race_s <- fread(file.path(rev_dir, "B_bh_qvalues_race_strat.csv"))
 efg    <- fread(file.path(rev_dir, "EFG_race_model_robustness_long.csv"))
+# Public labels without the internal table letters (E, F, G).
+efg[, spec := sub("^[EFG]: ", "", spec)]
 saveRDS(list(race = race_b, strat = race_s, robust = efg), file.path(app_dir, "disparities.rds"))
 
 # ------------------------------------------------------------
@@ -152,6 +154,8 @@ dcd_race <- file.path(fin_dir, "Table_National_DCD_adequacy_race_interactions_lo
 # Revenue composition by quartile of each district's average exposure over the analysis window.
 avg <- dy[year %in% ANALYSIS_YEARS, lapply(.SD, mean, na.rm = TRUE), by = join_id, .SDcols = hz]
 q_long <- melt(avg, id.vars = "join_id", variable.name = "hazard", value.name = "avg_days")
+# Districts without data for a hazard (no heat baseline) stay out of the exposure groups.
+q_long <- q_long[is.finite(avg_days)]
 q_long[, quartile := {
   br <- unique(quantile(avg_days, seq(0, 1, 0.25), na.rm = TRUE))
   if (length(br) < 5) {
@@ -230,7 +234,7 @@ dict <- data.table(
     "Share of students who are American Indian or Alaska Native", "Share of students who are White",
     "Share of children aged 5-17 living in poverty",
     "Extreme heat days: district daily maximum temperature (PRISM 800 m, area-weighted mean over the district) at or above both 90 F and the district's own 95th percentile for May-September 2010-2014. Missing for districts with no 2010-2014 record",
-    "Wildfire smoke days: district mean smoke PM2.5 above 0",
+    "Wildfire smoke days: smoke PM2.5 above 0 in the 10 km grid cell that contains the district's centroid",
     "Ozone days: district mean maximum daily 8-hour ozone at or above 70 ppb (Liu et al.)",
     "Wildfire burn days: days the district overlaps an active wildfire burn zone",
     "Tropical storm days: days when a storm whose modelled winds reached tropical storm force in the district passed within 300 km of it",

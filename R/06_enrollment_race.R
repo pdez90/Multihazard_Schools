@@ -15,7 +15,6 @@ source(here::here("R", "00_config.R"))
 # ---------------------------------------------------------------
 
 # ============================================================
-# DEBUG VERSION
 # PULL DISTRICT-LEVEL VULNERABILITY METRICS FROM educationdata
 # 2010-2023 ONLY
 #

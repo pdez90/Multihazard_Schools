@@ -20,7 +20,7 @@ source(here::here("R", "00_config.R"))
 load(DISTRICT_PANEL_RDATA)  # CHANGED: path from R/00_config.R
 
 # ============================================================
-# PRISM 800m DAILY + NORMALS + ANOMALIES
+# PRISM 800m DAILY MAXIMUM TEMPERATURE
 # ALL YEARS 2010-2023
 # - loops over years sequentially
 # - processes months in parallel within each year

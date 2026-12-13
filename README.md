@@ -9,7 +9,7 @@ and state case-study analyses built on that panel.
 The pipeline began as one R Markdown file, which is kept in
 `archive/SchoolDistricts.Rmd`. This repository splits it into numbered scripts,
 one per stage, and each script reads only what earlier stages wrote. The header
-of each script lists every change made to the original code.
+of each script notes the main changes from the original code.
 
 ## Reproduce
 
@@ -17,7 +17,7 @@ of each script lists every change made to the original code.
 install.packages("renv")
 renv::restore()        # installs the package versions pinned in renv.lock
 source("run_all.R")            # runs R/01 ... R/15 in order, skipping finished steps
-source("run_sensitivities.R")  # sensitivity runs, smoke comparison, old-vs-new table, app data
+source("run_sensitivities.R")  # sensitivity runs, smoke comparison, number checks, app data
 ```
 
 Every step is an R script, and nothing is done by hand in a console. A few inputs cannot be
@@ -55,10 +55,10 @@ the files that no script can download. Everything the scripts write goes in
 | 10 | `10_merge_analytic_panel.R` | Merge race, finance, CCD directory, District Cost Database |
 | 11 | `11_descriptives_figures.R` | Ozone QA, maps, descriptive tables and main figures |
 | 12 | `12_race_disparities.R` | Race disparity models |
-| 13 | `13_state_case_studies.R` | Runs the Colorado facility case study (`13a`) and the Colorado HVAC systems analysis (`13d`). The Maryland (`13b`) and Florida (`13c`) scripts are kept but are no longer part of the paper. They run only with `INCLUDE_MD_FL=1`. |
+| 13 | `13_state_case_studies.R` | Runs the Colorado facility case study (`13a`), the Colorado HVAC systems analysis (`13d`) and the campus-level supplement (`13e`-`13i`). The Maryland (`13b`) and Florida (`13c`) scripts are kept but are no longer part of the paper. They run only with `INCLUDE_MD_FL=1`. |
 | 14 | `14_national_finance.R` | National finance and heterogeneity analyses |
-| 15 | `15_reviewer_analyses.R` | Analyses requested by reviewers (ozone sensitivity, BH q-values, composite index, co-exposure under independence, robustness) |
-| 16 | `16_old_vs_new_numbers.R` | Compares every number cited in the manuscript with the rebuilt results |
+| 15 | `15_reviewer_analyses.R` | Supplementary analyses (ozone sensitivity, BH q-values, composite index, co-exposure under independence, robustness) |
+| 16 | `16_old_vs_new_numbers.R` | Checks each number cited in the manuscript against the current results |
 | 17 | `17_build_app_data.R` | Builds the compact data files for the Shiny companion site |
 | 18 | `18_trend_windows.R` | Hazard trends over several year windows |
 | 19 | `19_heat_baseline_check.R` | Heat days against other baseline periods |
@@ -70,9 +70,12 @@ the files that no script can download. Everything the scripts write goes in
 | 15c | `15c_smoke_metrics_casey.R` | Trends, disparities and finance models for the Casey et al. metrics |
 | 15d | `15d_smoke_alt_comparison.R` | Compares the smoke products: national averages, agreement, trends, race models, 2+ and 3+ hazard days |
 
-`run_all.R` runs steps 01-15. `run_sensitivities.R` runs the rest, including steps 08-15 again for
-each sensitivity setting (`OZONE_MAIN=wang` or `liumax`, `ANALYSIS_WINDOW=2013_2022`,
-`SMOKE_MAIN=gt5`, `COEXP_DAYS=2`), each of which writes to its own folder.
+`run_all.R` runs steps 01-15. `run_sensitivities.R` runs the rest. It reruns steps 08-14 for
+each ozone sensitivity (`OZONE_MAIN=wang`, and `OZONE_MAIN=liumax` after building each district's
+highest Liu cell with `OZONE_LIU_STAT=max`), steps 11-15 for `ANALYSIS_WINDOW=2013_2022`, and
+steps 08-15 for `SMOKE_MAIN=gt5` and `COEXP_DAYS=2`. Each setting writes to its own folder and
+its own logs. It then runs the smoke comparison, the EPA monitor check in `R/qa_ozone_units.R`,
+steps 16, 18 and 19, and step 17, which builds the app data.
 
 We define heat days following Hu et al. (2025), who combine a local relative threshold with an absolute floor. A heat day is a day when a district's daily maximum temperature reached both its own heat threshold and 90°F (32.2°C). We took daily maximum temperature from PRISM at 800 m resolution and averaged it over each district's boundary for that year, weighting each grid cell by the share of it that falls inside the district. Each district's threshold is the 95th percentile of its own daily maximum temperatures from May through September of 2010 to 2014, so the threshold differs from place to place. Hu et al. took temperature from gridMET and set the threshold over May to September 2006-2010. Our panel starts in 2010, so we use PRISM and May to September 2010-2014. We count heat days in every month of the year, although 99% of them fall between May and September. Because the baseline is fixed at 2010-2014, a period that includes the very hot summers of 2011 and 2012, the thresholds are set by hot years. Later years therefore show fewer heat days than they would against a baseline from cooler years, and the 2010-2023 heat trend starts from two of the hottest years in the record.
 
@@ -83,10 +86,11 @@ multi-hazard counts rather than zeros.
 
 A district has a tropical storm day when StormR's wind field reached 18 m/s somewhere
 in the district during that storm (33 m/s for a hurricane) and the storm's IBTrACS
-track passed within 300 km of the district that day. A hurricane day also needs track
-winds of at least 64 kt that day. Before the December 2026 audit, step 08 counted
-every day of an exposed storm's life, which overstated storm days about fivefold. The
-old count is kept as `days_tc_storm_or_hurricane_lifetime`.
+track passed within 300 km of the district that day. If no track point came that close,
+the day of closest approach counts. A hurricane day also needs track winds of at least
+64 kt that day where the track allows. The panel also keeps
+`days_tc_storm_or_hurricane_lifetime`, which counts every day of an exposed storm's life,
+for comparison.
 
 Finance results, including the District Cost Database funding gap, are in 2020 dollars.
 Steps 11, 14 and 17 convert each year's current-dollar values with the BLS CPI-U annual
@@ -108,7 +112,8 @@ about 20 GB, and the Liu files for step 05b take about 130 GB for 2010-2023.
 `OZONE_MAIN` in `R/00_config.R` picks the ozone product that steps 08 onward use. It defaults
 to `liu`. Run `OZONE_MAIN=wang Rscript run_all.R` for the Wang sensitivity analysis. Each choice
 writes to its own folder, `data/derived/coexposure_outputs_liu` or
-`data/derived/coexposure_outputs_wang137`. We chose Liu as the main product after comparing both
+`data/derived/coexposure_outputs_wang137` (and `coexposure_outputs_liumax` for the highest-cell
+sensitivity). We chose Liu as the main product after comparing both
 with EPA monitors in `R/qa_ozone_units.R`. Wang tracked daily monitor values well but caught
 fewer than half of the days when a monitor exceeded 70 ppb.
 Setting `DELETE_LIU_NC_AFTER_USE=1` deletes each Liu month once it is
@@ -135,10 +140,10 @@ Every reference below was checked against its DOI record or landing page on 2026
 - US Census Bureau Small Area Income and Poverty Estimates (SAIPE) and the Common Core of Data enrollment, directory and finance files, all accessed through the Urban Institute Education Data Portal and its `educationdata` R package. https://educationdata.urban.org
 - US Census Bureau. 2020 cartographic boundary file of urban areas (cb_2020_us_ua20_500k). https://www2.census.gov/geo/tiger/GENZ2020/shp/
 - Wilner, L., Piepmeier, L., Gordon, M., Steiger, B., Northrop, A., McBrien, H., Shea, B., Meltzer, G., Bedi, N., Blake, E., Benmarhnia, T., Braun, D. & Casey, J. (2025). Two and a half decades of United States wildfire burn zone disaster data, 2000-2025. *Scientific Data* 12, 1948. https://doi.org/10.1038/s41597-025-06226-8. Data on Harvard Dataverse at https://doi.org/10.7910/DVN/DWILBW.
-- Colorado Department of Education, Statewide Facility Assessment school results (export received by email, April 2026).
+- Colorado Department of Education, Statewide Facility Assessment school results (export received by email, April 2026) and statewide inventory of HVAC systems (export received by email, December 2026). Neither is a public download, and neither is in this repository.
 - Maryland school facilities list (optional, not used in the paper). https://www.devmdschoolconstruction.org/web/facilities/list
 - Florida Department of Education, Florida Inventory of School Houses (FISH) (optional, not used in the paper). https://www.fldoe.org/finance/edual-facilities/fl-inventory-of-school-houses-fish.stml
-- Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org. We use it for non-commercial research under its data use agreement. Please cite it as above. The rebuild uses the 2026 v6 release, while the submitted manuscript used the 2025 release, so the funding gap figures may shift slightly.
+- Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org. We use it for non-commercial research under its data use agreement. Please cite it as above. We use the 2026 6th release.
 
 ## Website
 

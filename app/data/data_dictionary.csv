@@ -14,7 +14,7 @@ pct_aian,Share of students who are American Indian or Alaska Native,proportion (
 pct_white,Share of students who are White,proportion (0-1),"Common Core of Data enrollment by race, via the Urban Institute Education Data Portal (ODC-By 1.0)"
 est_population_5_17_poverty_pct,Share of children aged 5-17 living in poverty,proportion (0-1),"Census SAIPE, via the Urban Institute Education Data Portal (ODC-By 1.0)"
 heat,"Extreme heat days: district daily maximum temperature (PRISM 800 m, area-weighted mean over the district) at or above both 90 F and the district's own 95th percentile for May-September 2010-2014. Missing for districts with no 2010-2014 record",days per year,"PRISM Climate Group, Oregon State University (free reproduction with attribution)"
-smoke,Wildfire smoke days: district mean smoke PM2.5 above 0,days per year,"Childs et al. (2022), Harvard Dataverse (CC BY-SA 4.0)"
+smoke,Wildfire smoke days: smoke PM2.5 above 0 in the 10 km grid cell that contains the district's centroid,days per year,"Childs et al. (2022), Harvard Dataverse (CC BY-SA 4.0)"
 ozone,Ozone days: district mean maximum daily 8-hour ozone at or above 70 ppb (Liu et al.),days per year,"Liu et al. (2026), Yale Dataverse (CC BY 4.0)"
 burn,Wildfire burn days: days the district overlaps an active wildfire burn zone,days per year,"Wilner et al. (2025), Harvard Dataverse (CC0 1.0)"
 storm,Tropical storm days: days when a storm whose modelled winds reached tropical storm force in the district passed within 300 km of it,days per year,"IBTrACS, NOAA NCEI (open access), with StormR wind fields"

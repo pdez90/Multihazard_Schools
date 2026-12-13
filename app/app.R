@@ -141,7 +141,7 @@ oz_scatter_data <- merge(oz$district_year[year %in% 2013:2022, .(liu = mean(liu)
 sm_names <- c(childs = "Childs et al. (main)", hu_gfed = "Hu et al., GFED", hu_qfed = "Hu et al., QFED",
               wilkins = "Wilkins and Connolly, CMAQ")
 sm_cols <- c(childs = "#1f5f8b", hu_gfed = "#d95f02", hu_qfed = "#e6ab02", wilkins = "#1b9e77", hms = "#7570b3")
-sm_summary_text <- "Our smoke results rest on Childs et al. (2022), so this page checks them against four other smoke products. Childs et al. estimate wildfire smoke from monitors and satellite images, while the models behind Y. Hu et al. (2025) and Wilkins and Connolly (2024) count PM2.5 from every fire in their emission inventories, including prescribed and agricultural burns. Against station smoke estimates for 2020, Childs et al. caught 92% of the days above 5 ug/m3, partly because it trained on those monitors, and the model products caught 65% to 77%. In the East, where smoke was lighter that year, the model products caught only 5% to 32% of those days. The products agree on where smoke is heaviest, and their district averages correlate with Childs et al. at 0.55 to 0.69. They disagree on the trend. Childs et al. show the fastest rise, from 6 days above 5 ug/m3 in the average district in 2010 to 55 in 2023, while the two Y. Hu et al. products rise less or fall slightly. Every PM2.5 product finds more smoke in districts that serve more Black students, and every product, plumes included, finds more days with two or more hazards in districts that serve more Hispanic or Black students. How we assign smoke to a district matters little. The centroid cell, the area-weighted mean and the highest cell rank districts almost identically and give the same trend and disparities."
+sm_summary_text <- "Our smoke results rest on Childs et al. (2022), so this page checks them against four other smoke products. Childs et al. estimate wildfire smoke from monitors and satellite images, while the models behind Y. Hu et al. (2025) and Wilkins and Connolly (2024) count PM2.5 from every fire in their emission inventories, including prescribed and agricultural burns. Against station smoke estimates for January to November 2020, Childs et al. caught 92% of the days above 5 ug/m3, partly because it trained on those monitors, and the model products caught 65% to 77%. In the East, where smoke was lighter that year, the model products caught only 5% to 32% of those days. The products agree on where smoke is heaviest, and their district averages correlate with Childs et al. at 0.55 to 0.69. They disagree on the trend. Childs et al. show the fastest rise, from 6 days above 5 ug/m3 in the average district in 2010 to 55 in 2023, while the two Y. Hu et al. products rise less or fall slightly. Every PM2.5 product that covers several years finds more smoke in districts that serve more Black students, and every product, plumes included, finds more days with two or more hazards in districts that serve more Hispanic or Black students. How we assign smoke to a district matters little. The centroid cell, the area-weighted mean and the highest cell rank districts almost identically and give the same trend and disparities."
 sm_metrics <- c("Smoke days above 5 ug/m3" = "days_smoke_gt5", "Annual mean smoke PM2.5 (ug/m3)" = "mean_smoke_pm")
 if (has_smoke) {
   sm_value_cols <- grep("^(days_smoke_gt5|mean_smoke_pm)_", names(smk$district_year), value = TRUE)
@@ -188,7 +188,7 @@ ui <- page_navbar(
 
   nav_panel(
     "Hazard map",
-    summary_box("Wildfire smoke now reaches almost every school district in the country. The average district saw 21 smoke days in 2010 and 153 in 2023, and the heaviest smoke from 2010 to 2023 fell across the Plains and the Midwest, from Oklahoma and Kansas up through Iowa and Minnesota. Extreme heat runs highest in Arizona, Nevada, Florida and California, tropical storms stay close to the Gulf and Atlantic coasts, and ozone above the federal standard is highest in California, with smaller pockets along the Northeast corridor and around Chicago. Choose a hazard and a year, then click any district to follow its own record over time."),
+    summary_box("Wildfire smoke reaches almost every school district in the country. The average district saw 21 smoke days in 2010 and 153 in 2023, and smoke days from 2010 to 2023 were most frequent across the Plains and the Midwest, from Oklahoma and Kansas up through Iowa and Minnesota. Extreme heat runs highest in Arizona, Nevada, Florida and California, tropical storms stay close to the Gulf and Atlantic coasts, and ozone above the federal standard is highest in California, with smaller pockets along the Northeast corridor and around Chicago. Choose a hazard and a year, then click any district to follow its own record over time."),
     layout_sidebar(
       sidebar = sidebar(
         width = 330,
@@ -226,7 +226,7 @@ ui <- page_navbar(
              note(paste0("Each bar compares how often a combination happened from ", MAIN_TEXT, " with how often it would happen if each hazard arrived independently. A value of 3 means three times as often as chance would predict. Combinations that occur on fewer than 0.01 days a year are left out.")))
       ),
       card(card_header("How much each hazard changed per year depends on the years you start and end with"),
-           note("Each bar shows the average yearly change in a district's hazard days, with a 95% confidence interval. The model compares each district with itself over time, so differences between places do not drive the result. Smoke rises whichever years we use. Heat days rise from 2013 to 2022 but dip slightly from 2010 to 2023, because the longer window begins with the hot years 2011 and 2012, and multi-hazard days rise more slowly over the longer window."),
+           note("Each bar shows the average yearly change in a district's hazard days, with a 95% confidence interval. The model compares each district with itself over time, so differences between places do not drive the result. Smoke rises whichever years we use. Heat days rise from 2013 to 2022 but dip slightly from 2010 to 2023, because the longer window includes the hot years 2011 and 2012 near its start, and multi-hazard days rise more slowly over the longer window."),
            plotlyOutput("tr_win", height = "380px"),
            DTOutput("tr_fe"),
            downloadLink("dl_page_trends", "Download these results (CSV)"))
@@ -252,7 +252,7 @@ ui <- page_navbar(
         ), selected = "main"),
         card(
           card_header("How to read these results"),
-          p("Each estimate compares a district where all students belong to a group with one where none do, among districts in the same state and year. A value of 3 means about three more hazard days a year."),
+          p("Each estimate compares a district where all students belong to a group with one where none do, among districts in the same state and year. A value of 3 means about three more hazard days a year. The comparison of each district with itself instead follows each district over time."),
           p("Comparing districts within the same county shows how much of a gap remains between neighbouring districts. When the estimate shrinks there, most of the gap comes from where districts are located.")
         )
       ),
@@ -280,7 +280,7 @@ ui <- page_navbar(
             selectInput("fn_hazard", "Hazard", model_hazard_choices),
             selectInput("fn_scope", "Districts", c("All districts" = "National", "Midwest", "Northeast", "South", "West",
                                                    "City", "Suburb", "Town", "Rural")),
-            note(paste0("Each estimate shows how revenue, spending or debt per pupil differs with one more hazard day a year, comparing districts in the same state and year with similar population density and type of place, ", FIN_TEXT, ". All dollar amounts are in 2020 dollars, adjusted for inflation with the Consumer Price Index (CPI-U). Federal finance data end in 2020.")),
+            note(paste0("Each estimate shows how revenue, spending or debt per pupil differs with one more hazard day a year, comparing districts with similar population density and type of place, with state and year fixed effects, ", FIN_TEXT, ". All dollar amounts are in 2020 dollars, adjusted for inflation with the Consumer Price Index (CPI-U). Federal finance data end in 2020.")),
             bh_note
           ),
           plotlyOutput("fn_coef", height = "420px"),
@@ -302,7 +302,7 @@ ui <- page_navbar(
         layout_sidebar(
           sidebar = sidebar(
             selectInput("fa_hazard", "Hazard", model_hazard_choices),
-            note("The funding gap from the District Cost Database is actual spending per pupil minus the estimated cost of reaching national-average test scores, in 2020 dollars. Negative values mean a shortfall. We use the District Cost Database for non-commercial research. Source: Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org."),
+            note("The funding gap from the District Cost Database is actual spending per pupil minus the estimated cost of reaching national-average test scores, in 2020 dollars. Negative values mean a shortfall. The models cover 2010 to 2023. We use the District Cost Database for non-commercial research. Source: Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org."),
             bh_note
           ),
           plotlyOutput("fa_coef", height = "320px"),
@@ -329,7 +329,7 @@ ui <- page_navbar(
 
   nav_panel(
     "Ozone data",
-    summary_box("Our ozone results depend on which dataset we use, so this page sets three measures side by side. Our main measure comes from Liu et al. (2026), which estimates daily ozone on a grid of about 1 km and catches 72% of the days when EPA monitors recorded ozone above the federal standard. The Wang et al. (2025) product, which our first submission used, catches 44% of those days and covers only 2013 to 2022. The two products rank districts in much the same order, and their district averages correlate at 0.90, yet Wang shows ozone days creeping up while Liu shows them falling. Counting each district's worst grid cell instead of its average more than doubles its ozone days. Every measure finds more ozone in districts that serve more Hispanic students, and every measure ties ozone to less local revenue and more state aid."),
+    summary_box("Our ozone results depend on which dataset we use, so this page sets three measures side by side. Our main measure comes from Liu et al. (2026), which estimates daily ozone on a grid of about 1 km and catches 72% of the days when EPA monitors recorded ozone above the federal standard. The Wang et al. (2025) product catches 44% of those days and covers only 2013 to 2022. The two products rank districts in much the same order, and their district averages correlate at 0.90, yet Wang shows ozone days creeping up while Liu shows them falling. Counting each district's worst grid cell instead of its average more than doubles its ozone days. Every measure finds more ozone in districts that serve more Hispanic students, and every measure ties ozone to less local revenue and more state aid."),
     card(card_header("The three ozone measures"),
          tags$table(class = "table table-sm small mb-1",
            tags$thead(tags$tr(tags$th("Measure"), tags$th("Grid"), tags$th("Ozone day"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
@@ -341,7 +341,7 @@ ui <- page_navbar(
              tags$tr(tags$td("Wang et al., district average"), tags$td("0.1 degree (about 10 km)"), tags$td(HTML("MDA8 at or above 137.2 &micro;g/m&sup3;, which equals 70 ppb at 25 C")), tags$td("2013-2022"), tags$td("Sensitivity"),
                      tags$td(HTML('Wang et al. (2025), <i>Scientific Data</i> 12, 1710. Data: <a href="https://doi.org/10.5281/zenodo.16683952" target="_blank">doi:10.5281/zenodo.16683952</a>, CC BY 4.0')))
            )),
-         note("We read the Wang et al. files with their longitudes in the correct east-west order. An earlier version of our code had reversed them.")),
+         note("We read the Wang et al. files with their longitudes in east-west order, as the files store them.")),
     layout_columns(
       col_widths = c(12),
       card(card_header("Ozone days per district under two measures"),
@@ -355,9 +355,9 @@ ui <- page_navbar(
     ),
     layout_columns(
       col_widths = c(6, 6),
-      card(card_header("How often each product catches the days EPA monitors exceed 70 ppb"),
+      card(card_header("How often each product catches the days EPA monitors reach 70 ppb"),
            plotlyOutput("oz_monitor", height = "340px"),
-           note("We matched each EPA Air Quality System monitor to the grid cell that contains it for 2013, 2017 and 2022. The bars show the share of monitor days above 70 ppb on which the product also exceeded 70 ppb. Across all monitor days, Liu et al. correlates with monitors at 0.98 and Wang et al. at 0.90.")),
+           note("We matched each EPA Air Quality System monitor to the grid cell that contains it for 2013, 2017 and 2022. The bars show the share of monitor days at or above 70 ppb on which the product also reached 70 ppb. Across all monitor days, Liu et al. correlates with monitors at 0.98 and Wang et al. at 0.90.")),
       card(card_header("District averages, Liu et al. against Wang et al., 2013-2022"),
            plotlyOutput("oz_scatter", height = "340px"),
            note("Each point is one district. Points above the line have more ozone days under Liu et al."))
@@ -402,7 +402,7 @@ ui <- page_navbar(
          note("Both maps share one color scale. Wilkins and Connolly has no data after 2018, so those years show in gray.")),
     layout_columns(
       col_widths = c(6, 6),
-      card(card_header("How often each product catches the station days above 5 ug/m3, 2020"),
+      card(card_header("How often each product catches the station days above 5 ug/m3, January to November 2020"),
            plotlyOutput("sm_station", height = "340px"),
            note("Qiu et al. (2024) estimated smoke PM2.5 at EPA monitors for January to November 2020, as the monitor's PM2.5 on a smoke day minus its usual level. The bars show the share of station days above 5 ug/m3 on which the product, at the station's 10 km cell, was also above 5 ug/m3. Childs et al. trained on these monitors, so its agreement is partly in-sample.")),
       card(card_header("District averages, Childs et al. against Hu et al. (GFED), 2010-2023"),
@@ -420,8 +420,8 @@ ui <- page_navbar(
     "Colorado case study",
     div(class = "px-3 py-2 mb-2 border rounded bg-light", style = "font-size: 1.02rem; line-height: 1.45;",
         p(class = "mb-2", "Colorado’s school facility records allow us to examine whether districts with the greatest hazard exposure also have older buildings, poorer facility conditions or greater HVAC repair needs. After accounting for multiple comparisons, we found little evidence of such associations, although greater smoke exposure showed a modest association with lower facility adequacy before that correction. HVAC repair needs were substantial across the state, amounting to about 70% of HVAC replacement costs in the median district."),
-        p(class = "mb-2", "The state’s inventory of individual HVAC systems reveals more pronounced geographic disparities in access to cooling. About 18% of Colorado school campuses lacked central cooling, such as a chiller or large rooftop unit, relying instead on small split systems or having no recorded cooling at all. These campuses were concentrated in two settings. In cooler, high-elevation rural areas and mountain towns, 31% of rural campuses and 29% of town campuses lacked central cooling. Many of the remaining campuses without central cooling were in Denver, where 40% lacked it at the time of assessment."),
-        p(class = "mb-0", "Heat exposure explained little of this geographic pattern. Campuses exposed to greater heat were somewhat more likely to have central cooling, but this association largely disappeared after adjusting for elevation. Most Denver assessments date to around 2020, and the district has since installed air conditioning in many schools through its 2020 and 2024 bond programs. The inventory therefore likely overstates the current cooling gap in Denver.")),
+        p(class = "mb-2", "The state’s inventory of individual HVAC systems reveals more pronounced geographic disparities in access to cooling. About 18% of Colorado school campuses lacked central cooling, such as a chiller or large rooftop unit, relying instead on small split systems or having no recorded cooling at all. These campuses were most common in two settings. In cooler, high-elevation rural areas and mountain towns, 31% of rural campuses and 29% of town campuses lacked central cooling. Many of the remaining campuses without central cooling were in Denver, where 40% lacked it at the time of assessment."),
+        p(class = "mb-0", "Heat exposure explained little of this geographic pattern. Campuses exposed to greater heat were somewhat more likely to have central cooling, but this association shrank by more than half after adjusting for elevation. Most Denver assessments date to around 2020, and the district has since installed air conditioning in many schools through its 2020 and 2024 bond programs. The inventory therefore likely overstates the current cooling gap in Denver.")),
     uiOutput("co_ui")
   ),
 
@@ -432,7 +432,7 @@ ui <- page_navbar(
       col_widths = c(6, 6, 6, 6),
       card(
         card_header("District hazard data, 2010-2023"),
-        p("One row per district and year, with each hazard's days, days with two or more and three or more hazards, enrollment, the share of students in each group, child poverty and revenue per pupil."),
+        p("One row per district and year, with each hazard's days, days with two or more and three or more hazards, enrollment, the share of students in each group, child poverty and revenue per pupil. Revenue covers 2010 to 2020."),
         selectizeInput("dl_states", "States (leave empty for all)", choices = sort(unique(dy$state)), multiple = TRUE),
         sliderInput("dl_years", "Years", min = 2010, max = 2023, value = c(2010, 2023), sep = "", step = 1),
         textOutput("dl_count"),
@@ -633,8 +633,8 @@ server <- function(input, output, session) {
       d <- disp$race[model_name == mn & outcome == h & group_name == "National" & !grepl(":", term),
                      .(term, estimate, se = std_error, q = q_bh)]
     } else {
-      spec_sel <- switch(m, main = "Main: state-year FE + log(pop density)", county = "F: county FE + state-year FE",
-                         poverty = "G: + child poverty share", unified = "E: unified districts only", area = "E: + log district area")
+      spec_sel <- switch(m, main = "Main: state-year FE + log(pop density)", county = "county FE + state-year FE",
+                         poverty = "+ child poverty share", unified = "unified districts only", area = "+ log district area")
       d <- disp$robust[spec == spec_sel & outcome == h, .(term, estimate, se, q = p)]
     }
     d[, race := race_from_term(term)][!is.na(race)]

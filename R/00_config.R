@@ -6,7 +6,7 @@
 #   data/derived  everything the numbered scripts write (intermediate panels,
 #                 diagnostics, and the stage-specific output folders that the
 #                 original Rmd created under its base_dir)
-#   output        reserved for final paper tables/figures copied out of data/derived
+#   output        tables and figures for the paper and supplement (steps 15-19 write here)
 #
 # Large inputs that live elsewhere on a machine can be linked into data/raw
 # (symlinks) or pointed to with the environment variables below.
@@ -50,7 +50,7 @@ IBTRACS_DIR <- file.path(RAW_DIR, "ibtracs")
 TC_OUT_DIR  <- file.path(DERIVED_DIR, "tc_stormr_district")
 
 # ---------------- Stage 05: ozone ----------------
-# 05a main: Wang et al. 2025 Sci Data, Zenodo 10.5281/zenodo.16683952, MDA8, ug/m3, 0.1 deg, 2013-2022
+# 05a sensitivity: Wang et al. 2025 Sci Data, Zenodo 10.5281/zenodo.16683952, MDA8, ug/m3, 0.1 deg, 2013-2022
 OZONE_WANG_DIR <- Sys.getenv("OZONE_WANG_DIR", file.path(RAW_DIR, "ozone_wang"))
 OZONE_WANG_ZENODO_RECORD <- "16683952"
 # 70 ppb x 1.96 (25 C, 1 atm, the reference state Wang et al. use). The submitted
@@ -58,7 +58,7 @@ OZONE_WANG_ZENODO_RECORD <- "16683952"
 OZONE_PPB_TO_UGM3 <- 1.96
 OZONE_WANG_THRESHOLD_UGM3 <- 70 * OZONE_PPB_TO_UGM3
 
-# 05b sensitivity: Liu, Chu, Deziel & Chen 2026 ES&T, Yale Dataverse doi:10.60600/YU/M1WT9R, MDA8, ppb, 0.01 deg
+# 05b main: Liu, Chu, Deziel & Chen 2026 ES&T, Yale Dataverse doi:10.60600/YU/M1WT9R, MDA8, ppb, 0.01 deg
 OZONE_LIU_DIR <- Sys.getenv("OZONE_LIU_DIR", file.path(RAW_DIR, "ozone_liu"))
 OZONE_LIU_DOI <- "doi:10.60600/YU/M1WT9R"
 OZONE_LIU_DATAVERSE <- "https://dataverse.yale.edu"
