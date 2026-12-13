@@ -3725,7 +3725,8 @@ save_map_pages <- function(
     width = 15,
     height = 10,
     wrap_width = 28,
-    keep_zero_panels = TRUE
+    keep_zero_panels = TRUE,
+    free_scales = FALSE
 ) {
   if (nrow(map_dt) == 0) return(invisible(NULL))
 
@@ -3803,6 +3804,35 @@ save_map_pages <- function(
         plot.subtitle = element_text(size = 10)
       )
 
+    # With free_scales, each hazard gets its own color scale and legend, so hazards with few
+    # days (storms, burns) are not washed out by smoke (Reviewer 2, comment 3).
+    if (free_scales) {
+      panels <- lapply(levs, function(lv) {
+        d1 <- dsub[dsub$subset_name == lv, ]
+        ggplot() +
+          geom_sf(data = d1, aes(fill = days_plot), linewidth = 0) +
+          geom_sf(data = us_outline, fill = NA, color = "grey35", linewidth = 0.18) +
+          scale_fill_viridis_c(option = "magma", trans = "sqrt", na.value = "white", labels = comma,
+                               guide = guide_colorbar(barwidth = unit(5, "cm"), barheight = unit(0.3, "cm"),
+                                                      title.position = "left", title.vjust = 0.9)) +
+          labs(title = paste(strwrap(lv, wrap_width), collapse = "\n"), fill = "Days") +
+          coord_sf(datum = NA) +
+          theme_minimal(base_size = 11) +
+          theme(
+            panel.grid = element_blank(),
+            axis.text = element_blank(),
+            axis.title = element_blank(),
+            legend.position = "bottom",
+            plot.title = element_text(face = "bold", size = 10, hjust = 0.5)
+          )
+      })
+      p <- patchwork::wrap_plots(panels, ncol = ncol) +
+        patchwork::plot_annotation(
+          title = title_text, subtitle = subtitle_text,
+          theme = theme(plot.title = element_text(face = "bold"), plot.subtitle = element_text(size = 10))
+        )
+    }
+
     ggsave(sprintf("%s_page%02d.png", out_base, i), p, width = width, height = height, dpi = 300, bg = "white")
     ggsave(sprintf("%s_page%02d.pdf", out_base, i), p, width = width, height = height, bg = "white")
   }
@@ -3818,7 +3848,8 @@ save_map_pages(
   ncol = 3,
   width = 13.5,
   height = 9.5,
-  keep_zero_panels = TRUE
+  keep_zero_panels = TRUE,
+  free_scales = TRUE
 )
 
 save_map_pages(
