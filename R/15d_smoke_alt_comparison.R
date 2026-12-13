@@ -5,7 +5,7 @@
 #
 # For each product it reports national averages by year, agreement with Childs et al.,
 # agreement with EPA-based station smoke estimates in 2020 (from R/03e), the 2010-2023 trend,
-# the main race model (state-year fixed effects) and days with 2+ and 3+ hazards when the
+# the main race model (state-year fixed effects and log population density) and days with 2+ and 3+ hazards when the
 # product replaces Childs et al. as the smoke hazard.
 #
 # Products differ in what they count as smoke. Childs et al. estimate wildfire smoke PM2.5
@@ -157,7 +157,8 @@ for (r in c("hispanic", "black", "asian", "aian")) {
   panel[, (paste0("race_", r)) := v]
 }
 panel[, state_year := paste0(substr(join_id, 1, 2), "_", year)]
-panel <- unique(panel[, .(join_id, year, state_year, race_hispanic, race_black, race_asian, race_aian)], by = c("join_id", "year"))
+panel[, log_pop_density := as.numeric(log_pop_density)]
+panel <- unique(panel[, .(join_id, year, state_year, race_hispanic, race_black, race_asian, race_aian, log_pop_density)], by = c("join_id", "year"))
 
 long <- rbind(
   melt(mt, id.vars = c("join_id", "year", "product"),
@@ -172,7 +173,7 @@ long[, year_centered := year - 2010L]
 RACE <- c("race_hispanic", "race_black", "race_asian", "race_aian")
 fit_one <- function(d) {
   t1 <- feols(value ~ year_centered | join_id, d, cluster = ~join_id, warn = FALSE, notes = FALSE)
-  t2 <- feols(as.formula(paste("value ~", paste(RACE, collapse = " + "), "| state_year")), d, cluster = ~join_id, warn = FALSE, notes = FALSE)
+  t2 <- feols(as.formula(paste("value ~", paste(RACE, collapse = " + "), "+ log_pop_density | state_year")), d, cluster = ~join_id, warn = FALSE, notes = FALSE)
   ct <- rbind(as.data.table(coeftable(t1), keep.rownames = "term"), as.data.table(coeftable(t2), keep.rownames = "term"))
   setnames(ct, c("term", "estimate", "se", "t", "p"))
   ct[, `:=`(mean_outcome = mean(d$value), n = nrow(d))]
@@ -208,7 +209,7 @@ t20 <- merge(y20, c20, by = "join_id")[, .(mean_pm = mean(mean_pm), days_gt5 = m
 p20 <- merge(y20, panel[year == 2020], by = "join_id")
 p20[, state := substr(join_id, 1, 2)]
 r20 <- p20[, {
-  f <- feols(as.formula(paste("days_gt5 ~", paste(RACE, collapse = " + "), "| state")), .SD, cluster = ~join_id, warn = FALSE, notes = FALSE)
+  f <- feols(as.formula(paste("days_gt5 ~", paste(RACE, collapse = " + "), "+ log_pop_density | state")), .SD, cluster = ~join_id, warn = FALSE, notes = FALSE)
   ct <- as.data.table(coeftable(f), keep.rownames = "term"); setnames(ct, c("term", "estimate", "se", "t", "p")); ct
 }, by = product]
 fwrite(t20, file.path(out_dir, "comparison_2020_jan_nov.csv"))
@@ -235,7 +236,7 @@ writeLines(c(
   "Childs et al. (2022) 10 km, 2010-2023. Hu et al. (2025) ESSD 0.25 degree, GFED4.1s and QFED2.5 versions, 2010-2023.",
   "Wilkins and Connolly (2024) CMAQ 12 km, 2010-2018. Qiu et al. (2024) GEOS-Chem (Jan-Nov) and CMAQ on the Childs grid, 2020.",
   "NOAA HMS plume polygons over the district centroid, 2010-2023, medium or heavy plumes as the smoke flag for 2+/3+ hazard days.",
-  "Models: trend value ~ year | district, race value ~ race shares | state-year, SEs clustered by district, BH within product and window.",
+  "Models: trend value ~ year | district, race value ~ race shares + log population density | state-year, SEs clustered by district, BH within product and window.",
   "2+ and 3+ hazard days swap Childs smoke >0 for the product's smoke >5 ug/m3 (HMS: medium or heavy plume) and keep heat,",
   "ozone (Liu >= 70 ppb), tropical cyclones and wildfire burn from the main analysis."),
   file.path(out_dir, "README.txt"))

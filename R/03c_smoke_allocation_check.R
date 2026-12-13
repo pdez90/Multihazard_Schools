@@ -9,7 +9,7 @@
 # (Holloway et al. 2026 and Acker et al. 2026, GeoHealth, summarize gridded PM2.5 within a
 # county with a high percentile of the cells, which "max" brackets from above.)
 # For each rule it computes smoke days above 0 and above 5 ug/m3 and the annual mean, then
-# fits the paper's trend model (district FE) and main race model (state-year FE).
+# fits the paper's trend model (district FE) and main race model (state-year FE and log population density).
 # District boundaries are the boundaries of each year, as in the main analysis.
 # ============================================================
 
@@ -98,7 +98,8 @@ for (r in c("hispanic", "black", "asian", "aian")) {
 }
 panel[, state_year := paste0(substr(join_id, 1, 2), "_", year)]
 panel[, year_centered := year - min(MAIN_YEARS)]
-m <- merge(panel[, .(join_id, year, state_year, year_centered, race_hispanic, race_black, race_asian, race_aian)], all,
+panel[, log_pop_density := as.numeric(log_pop_density)]
+m <- merge(panel[, .(join_id, year, state_year, year_centered, race_hispanic, race_black, race_asian, race_aian, log_pop_density)], all,
            by = c("join_id", "year"))
 cat("Panel district-years matched:", nrow(m), "of", nrow(panel), "\n")
 
@@ -109,7 +110,7 @@ out <- list()
 for (r in names(rules)) for (k in names(meas)) {
   v <- paste0(k, "_", r)
   t1 <- feols(as.formula(paste0(v, " ~ year_centered | join_id")), m, cluster = ~join_id, warn = FALSE, notes = FALSE)
-  t2 <- feols(as.formula(paste0(v, " ~ ", paste(RACE, collapse = " + "), " | state_year")), m, cluster = ~join_id, warn = FALSE, notes = FALSE)
+  t2 <- feols(as.formula(paste0(v, " ~ ", paste(RACE, collapse = " + "), " + log_pop_density | state_year")), m, cluster = ~join_id, warn = FALSE, notes = FALSE)
   ct <- rbind(as.data.table(coeftable(t1), keep.rownames = "term"), as.data.table(coeftable(t2), keep.rownames = "term"))
   setnames(ct, c("term", "estimate", "se", "t", "p"))
   ct[, `:=`(rule = rules[[r]], measure = meas[[k]], mean_2010 = m[year == 2010, mean(get(v))],

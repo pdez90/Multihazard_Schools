@@ -79,12 +79,12 @@ one_run <- function(p) {
   }
 
   race <- rd(p$race)
-  race <- race[model_name == "state_year_fe" & group_name == "National"]
+  race <- race[model_name == "state_year_fe_popdens" & group_name == "National"]   # main race model
   grp <- c(race_hispanic = "Hispanic", race_black = "Black", race_asian = "Asian", race_aian = "American Indian and Alaska Native")
   for (o in c("Smoke >0 ug/m3", "At least 2 hazards", "At least 3 hazards")) for (g in names(grp)) {
     r <- race[outcome == o & term == g]
     ol <- c(`Smoke >0 ug/m3` = "smoke days", `At least 2 hazards` = "days with 2+ hazards", `At least 3 hazards` = "days with 3+ hazards")[[o]]
-    if (nrow(r)) add("Race (state-year FE)", sprintf("%s share and %s", grp[[g]], ol), r$estimate, r$std_error, r$p_value)
+    if (nrow(r)) add("Race (state-year FE + log density)", sprintf("%s share and %s", grp[[g]], ol), r$estimate, r$std_error, r$p_value)
   }
   ry <- rd(p$race)[model_name == "race_by_year" & group_name == "National"]
   for (o in c("Smoke >0 ug/m3", "At least 2 hazards")) for (g in c("race_hispanic", "race_black")) {
@@ -133,6 +133,7 @@ writeLines(c(
   "The main analysis counts a smoke day when smoke PM2.5 (Childs et al. 2022) in the 10 km grid cell at the district's centroid is above 0 ug/m3. The second column requires more than 5 ug/m3.",
   "In the first two columns, days with 2+ and 3+ hazards use that column's smoke rule. Heat, ozone, tropical storm and wildfire burn days are the same in every column.",
   "The third column keeps the main smoke rule but counts two hazards as co-occurring when they fall on the same day or on adjacent days, as in Hu et al. (2025). Single-hazard counts do not change, and observed against expected ratios have no 2-day version.",
+  "Race models use state-by-year fixed effects and log population density, as in the main race models, with SEs clustered by district.",
   "Estimates show the coefficient with its standard error in parentheses. * p < 0.05, ** p < 0.01, *** p < 0.001. Finance values are in 2020 dollars per pupil.",
   "Heat days: days when the district's daily maximum temperature (PRISM, 800 m, averaged over the district) reached both 90 F and the district's own 95th percentile for May to September 2010-2014."),
   file.path(rev_dir, "Table_SI_smoke_threshold_sensitivity_notes.txt"))

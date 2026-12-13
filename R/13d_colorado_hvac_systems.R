@@ -366,6 +366,31 @@ gs_tab <- rbind(
 fwrite(gs_tab, file.path(tab_dir, "Table_SI_CO_cooling_ground_source_sensitivity.csv"))
 
 # ------------------------------------------------------------
+# 5b) Checks on the child poverty and renewal cost association
+# ------------------------------------------------------------
+# The campus model of renewal cost per sq ft on child poverty, (a) as in the main table,
+# (b) on the campuses with building data, (c) adding the earliest building year, log campus
+# area and the median system install year, and (d) without Denver Public Schools.
+rc_fit <- function(d, extra = character(), label) {
+  z <- d[is.finite(renewal_cost_per_sqft) & is.finite(child_poverty_10pt) & is.finite(log_pop_density) & !is.na(urbanicity)]
+  f <- as.formula(paste0("renewal_cost_per_sqft ~ child_poverty_10pt + ", paste(c(extra, "log_pop_density", "i(urbanicity)"), collapse = " + ")))
+  m <- feols(f, data = z, cluster = ~join_id)
+  ct <- coeftable(m)["child_poverty_10pt", ]
+  data.table(model = label, estimate = ct[[1]], se = ct[[2]], p = ct[[4]], n_campuses = nobs(m), n_districts = uniqueN(z[obs(m), join_id]))
+}
+rc_d <- copy(campus_all)[, log_campus_sqft := fifelse(campus_sqft >= 1000, log(campus_sqft), NA_real_)]
+rc_ctrl <- c("year_built", "log_campus_sqft", "median_install_year")
+rc_d_ctrl <- rc_d[is.finite(year_built) & is.finite(log_campus_sqft) & is.finite(median_install_year)]
+rc_checks <- rbind(
+  rc_fit(rc_d, label = "Main model, all campuses"),
+  rc_fit(rc_d_ctrl, label = "Main model, campuses with building data"),
+  rc_fit(rc_d_ctrl, rc_ctrl, label = "Adding building year, log campus area and system install year"),
+  rc_fit(rc_d[!grepl("^Denver County", district_name)], label = "Main model without Denver Public Schools"))
+rc_checks[, change_vs_main_pct := 100 * (estimate / estimate[1] - 1)]
+fwrite(rc_checks, file.path(tab_dir, "Table_SI_CO_renewal_cost_poverty_checks.csv"))
+print(rc_checks)
+
+# ------------------------------------------------------------
 # 6) Figure: share of campuses without cooling (main measure)
 # ------------------------------------------------------------
 fig_d <- by_group[grouping %in% c("Heat exposure", "Hispanic share quartile")]

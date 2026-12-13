@@ -5,7 +5,7 @@
 # R/03b_smoke_metrics.R). For each metric this script fits the main models of the paper:
 #   - national mean by year, and Spearman correlations among the metrics
 #   - trend: metric ~ year | district, SE clustered by district (as Table S4, step 11)
-#   - race: metric ~ race shares | state-year, SE clustered by district (step 12, main spec)
+#   - race: metric ~ race shares + log(pop density) | state-year, SE clustered by district (step 12, main spec)
 #   - race x year: metric ~ race shares * year | state (step 12, gap trends)
 #   - race by census region and NCES place type: + log(pop density + 1) | state-year (step 12)
 #   - finance: outcome ~ metric + log pop density + urbanicity | state + year, 2020 dollars,
@@ -153,7 +153,7 @@ fwrite(cm_dt, file.path(rev_dir, "Table_SI_smoke_metrics_spearman_correlations.c
 res <- list()
 for (v in names(METRICS)) {
   res[[length(res) + 1]] <- tidy(fit(as.formula(paste0(v, " ~ year_centered | join_id")), dt), "year_centered", "trend", v)
-  res[[length(res) + 1]] <- tidy(fit(as.formula(paste0(v, " ~ ", paste(RACE, collapse = " + "), " | state_year")), dt),
+  res[[length(res) + 1]] <- tidy(fit(as.formula(paste0(v, " ~ ", paste(RACE, collapse = " + "), " + log_pop_density_plus1 | state_year")), dt),
                                  RACE, "race", v)
   res[[length(res) + 1]] <- tidy(fit(as.formula(paste0(v, " ~ ", paste(paste0(RACE, " * year_centered"), collapse = " + "), " | state")), dt),
                                  c(paste0(RACE, ":year_centered"), paste0("year_centered:", RACE)), "race_x_year", v)
@@ -181,7 +181,7 @@ fwrite(res, file.path(rev_dir, "Table_SI_smoke_metrics_models_long.csv"))
 # Side-by-side SI table: rows are results, columns are the five metrics
 res[, row_label := fcase(
   family == "trend", "Annual change (district FE)",
-  family == "race", paste0(group_term, " share (state-year FE)"),
+  family == "race", paste0(group_term, " share (state-year FE + log density)"),
   family == "race_x_year", paste0(group_term, " share x year (state FE)"),
   family == "finance", paste0(outcome_label, ", 2020 dollars per unit of the metric"),
   default = NA_character_)]
