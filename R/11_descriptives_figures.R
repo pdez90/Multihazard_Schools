@@ -112,7 +112,10 @@ daily_csv_candidates <- c(
 )
 
 # Raw ozone daily mean file from ozone NetCDF extraction
+# The raw ozone QA uses the same ozone product as the run (December 2026 audit). It used to
+# pick the Wang file, which covers only 2013-2022, even in the Liu runs.
 raw_ozone_daily_candidates <- c(
+  OZONE_DAILY_CSV,
   file.path(base_dir, "district_ozone_daily_mean.csv"),
   file.path(base_dir, "district_ozone_daily_mean.RData"),
   file.path(base_dir, "district_ozone_daily_mean.fst"),
@@ -127,6 +130,8 @@ raw_ozone_daily_candidates <- c(
 
 # Annual raw ozone mean file from ozone extraction
 raw_ozone_annual_candidates <- c(
+  file.path(base_dir, switch(OZONE_MAIN, liu = "district_year_ozone_liu.csv", liumax = "district_year_ozone_liu_max.csv",
+                             wang = "district_year_ozone_mean.csv")),
   file.path(base_dir, "district_year_ozone_mean.csv"),
   file.path(base_dir, "district_year_ozone_mean.RData"),
   file.path(base_dir, "district_year_ozone_mean.fst"),
@@ -722,7 +727,7 @@ if (!is.null(districts_sf)) {
   map_dt <- annual_dt[
     ,
     .(
-      ozone_days_2013_2022 = sum(ozone_days_panel, na.rm = TRUE),
+      ozone_days_window = sum(ozone_days_panel, na.rm = TRUE),
       mean_annual_ozone_days = mean(ozone_days_panel, na.rm = TRUE),
       max_annual_ozone_days = max(ozone_days_panel, na.rm = TRUE),
       n_years = uniqueN(year)
@@ -758,7 +763,7 @@ if (!is.null(districts_sf)) {
   us_outline <- make_outline_sf(districts_sf)
 
   p_total <- ggplot() +
-    geom_sf(data = ozone_map_sf, aes(fill = ozone_days_2013_2022), linewidth = 0) +
+    geom_sf(data = ozone_map_sf, aes(fill = ozone_days_window), linewidth = 0) +
     geom_sf(data = us_outline, fill = NA, color = "grey35", linewidth = 0.18) +
     scale_fill_viridis_c(option = "magma", trans = "sqrt", na.value = "grey95", labels = comma) +
     labs(
@@ -775,9 +780,9 @@ if (!is.null(districts_sf)) {
       plot.title = element_text(face = "bold")
     )
 
-  ggsave(file.path(fig_dir, "QA_map_total_ozone_days_2013_2022.png"),
+  ggsave(file.path(fig_dir, "QA_map_total_ozone_days_window.png"),
          p_total, width = 11, height = 7, dpi = 300, bg = "white")
-  ggsave(file.path(fig_dir, "QA_map_total_ozone_days_2013_2022.pdf"),
+  ggsave(file.path(fig_dir, "QA_map_total_ozone_days_window.pdf"),
          p_total, width = 11, height = 7, bg = "white")
 
   year_map_dt <- annual_dt[
@@ -921,7 +926,7 @@ cat(file.path(tables_dir, "QA_annual_panel_ozone_total_by_state.csv"), "\n")
 cat(file.path(tables_dir, "QA_compare_annual_panel_vs_daily_coexposure_by_year.csv"), "\n")
 cat(file.path(tables_dir, "QA_raw_ozone_threshold_sensitivity_by_region_year.csv"), "\n")
 cat(file.path(tables_dir, "QA_compare_annual_panel_vs_raw_recalc_by_year.csv"), "\n")
-cat(file.path(fig_dir, "QA_map_total_ozone_days_2013_2022.png"), "\n")
+cat(file.path(fig_dir, "QA_map_total_ozone_days_window.png"), "\n")
 cat(file.path(fig_dir, "QA_raw_ozone_threshold_sensitivity_region.png"), "\n\n")
 
 print(diagnostic_summary)
@@ -964,7 +969,7 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 fig1_png <- file.path(out_dir, "figure_urbanicity_density_enrollment_2020.png")
 fig2_png <- file.path(out_dir, paste0("figure_race_composition_mean_", WINDOW_TAG, ".png"))
-fig3_png <- file.path(out_dir, "figure_finance_mean_2013_2020.png")
+fig3_png <- file.path(out_dir, sprintf("figure_finance_mean_%d_%d.png", min(FINANCE_YEARS), max(FINANCE_YEARS)))
 
 fig1_pdf <- sub("\\.png$", ".pdf", fig1_png)
 fig2_pdf <- sub("\\.png$", ".pdf", fig2_png)
@@ -1106,6 +1111,11 @@ if (!("state_fips" %in% names(dt))) {
 dt[, state_fips := sprintf("%02d", as.integer(state_fips))]
 dt <- dt[!(state_fips %in% c("02", "15", "72"))]
 
+# Finance per-pupil amounts in 2020 dollars (CPI-U, see R/00_config.R).
+if (FINANCE_DOLLARS == "2020") {
+  for (v in grep("_pp$", names(dt), value = TRUE)) dt[, (v) := suppressWarnings(as.numeric(get(v))) * to_2020_factor(year)]
+}
+
 # ------------------------------------------------------------
 # 2) LOAD 2020 GEOMETRY
 # ------------------------------------------------------------
@@ -1203,7 +1213,7 @@ fig1 <- (
 save_map(fig1, fig1_png, fig1_pdf, width = 15, height = 5)
 
 # ------------------------------------------------------------
-# 4) FIGURE 2: RACE SHARES, MEAN 2013-2022
+# 4) FIGURE 2: RACE SHARES, MEAN OVER THE ANALYSIS WINDOW (2010-2023 in the main run)
 # ------------------------------------------------------------
 race_vars <- c(
   pct_white = pick_existing(c("pct_white"), names(dt), "% White"),
@@ -1249,7 +1259,7 @@ fig2 <- (
 save_map(fig2, fig2_png, fig2_pdf, width = 15, height = 9)
 
 # ------------------------------------------------------------
-# 5) FIGURE 3: FINANCE VARIABLES, MEAN 2013-2020
+# 5) FIGURE 3: FINANCE VARIABLES, MEAN OVER FINANCE_YEARS (2010-2020 in the main run)
 # ------------------------------------------------------------
 finance_vars <- c(
   rev_total_pp = pick_existing(c("rev_total_pp"), names(dt), "total revenue per pupil"),
@@ -1295,18 +1305,18 @@ finance_sf <- geom2020 %>%
   left_join(as.data.frame(finance_dt), by = "join_id")
 
 fig3 <- (
-  make_cont_map(finance_sf, "rev_total_pp_plot", "A) Total revenue/pupil", "$/pupil, p99 cap") |
-    make_cont_map(finance_sf, "rev_fed_pp_plot", "B) Federal revenue/pupil", "$/pupil, p99 cap") |
-    make_cont_map(finance_sf, "rev_state_pp_plot", "C) State revenue/pupil", "$/pupil, p99 cap")
+  make_cont_map(finance_sf, "rev_total_pp_plot", "A) Total revenue/pupil", paste0("$/pupil (", DOLLAR_LABEL, "), p99 cap")) |
+    make_cont_map(finance_sf, "rev_fed_pp_plot", "B) Federal revenue/pupil", paste0("$/pupil (", DOLLAR_LABEL, "), p99 cap")) |
+    make_cont_map(finance_sf, "rev_state_pp_plot", "C) State revenue/pupil", paste0("$/pupil (", DOLLAR_LABEL, "), p99 cap"))
 ) /
   (
-    make_cont_map(finance_sf, "rev_local_pp_plot", "D) Local revenue/pupil", "$/pupil, p99 cap") |
-      make_cont_map(finance_sf, "rev_local_prop_tax_pp_plot", "E) Local property tax revenue/pupil", "$/pupil, p99 cap") |
-      make_cont_map(finance_sf, "debt_longterm_issued_pp_plot", "F) Long-term debt issued/pupil", "$/pupil, p99 cap")
+    make_cont_map(finance_sf, "rev_local_pp_plot", "D) Local revenue/pupil", paste0("$/pupil (", DOLLAR_LABEL, "), p99 cap")) |
+      make_cont_map(finance_sf, "rev_local_prop_tax_pp_plot", "E) Local property tax revenue/pupil", paste0("$/pupil (", DOLLAR_LABEL, "), p99 cap")) |
+      make_cont_map(finance_sf, "debt_longterm_issued_pp_plot", "F) Long-term debt issued/pupil", paste0("$/pupil (", DOLLAR_LABEL, "), p99 cap"))
   ) /
   (
-    make_cont_map(finance_sf, "outlay_capital_total_pp_plot", "G) Capital outlay/pupil", "$/pupil, p99 cap") |
-      make_cont_map(finance_sf, "outlay_capital_construction_pp_plot", "H) Capital outlay for construction/pupil", "$/pupil, p99 cap") |
+    make_cont_map(finance_sf, "outlay_capital_total_pp_plot", "G) Capital outlay/pupil", paste0("$/pupil (", DOLLAR_LABEL, "), p99 cap")) |
+      make_cont_map(finance_sf, "outlay_capital_construction_pp_plot", "H) Capital outlay for construction/pupil", paste0("$/pupil (", DOLLAR_LABEL, "), p99 cap")) |
       make_cont_map(
         finance_sf,
         "capital_outlay_share_of_total_revenue",
@@ -1316,7 +1326,7 @@ fig3 <- (
       )
   ) +
   plot_annotation(
-    title = sprintf("Mean district finance variables, %d-%d", min(FINANCE_YEARS), max(FINANCE_YEARS))
+    title = sprintf("Mean district finance variables, %d-%d (%s)", min(FINANCE_YEARS), max(FINANCE_YEARS), DOLLAR_LABEL)
   )
 
 save_map(fig3, fig3_png, fig3_pdf, width = 15, height = 13)
@@ -1723,8 +1733,8 @@ setcolorder(
 
 fwrite(table_s2_all_years, file.path(out_dir, "Table_S2_exposure_intensity_all_years.csv"))
 
-table_s2_2013_2022 <- table_s2_all_years[year %in% c(ANALYSIS_START, ANALYSIS_END)]
-fwrite(table_s2_2013_2022, file.path(out_dir, paste0("Table_S2_exposure_intensity_", WINDOW_TAG, ".csv")))
+table_s2_window <- table_s2_all_years[year %in% c(ANALYSIS_START, ANALYSIS_END)]
+fwrite(table_s2_window, file.path(out_dir, paste0("Table_S2_exposure_intensity_", WINDOW_TAG, ".csv")))
 
 # ------------------------------------------------------------
 # TABLE S3: EARLY VS LATE PERIOD
@@ -2393,7 +2403,7 @@ setcolorder(table_s1_word, c("Year", "0 hazards", "1 hazard", "2 hazards", "3+ h
 write_word_tsv(table_s1_word, "Table_S1_extensive_margin_word_ready.tsv")
 
 # ------------------------------------------------------------
-# TABLE S2: Hazard exposure intensity, 2013 and 2022
+# TABLE S2: Hazard exposure intensity, first and last analysis year (2010 and 2023 in the main run)
 # ------------------------------------------------------------
 
 table_s2_keep <- c(
@@ -2642,7 +2652,7 @@ table_s6_word <- table_s6[
 write_word_tsv(table_s6_word, "Table_S6_top_pairwise_by_region_word_ready.tsv")
 
 # ------------------------------------------------------------
-# TABLE S7: Mean annual hazard exposure by NCES urbanicity, 2018-2022
+# TABLE S7: Mean annual hazard exposure by NCES urbanicity, LATE_YEARS (2017-2023 in the main run)
 # ------------------------------------------------------------
 
 table_s7_vars <- c(
@@ -4171,8 +4181,8 @@ final_diagnostics <- data.table(
     "daily_input_used",
     "annual_input_used",
     "geometry_input_used",
-    "n_daily_rows_2013_2022_conus_dc",
-    "n_annual_rows_2013_2022_conus_dc",
+    paste0("n_daily_rows_", WINDOW_TAG, "_conus_dc"),
+    paste0("n_annual_rows_", WINDOW_TAG, "_conus_dc"),
     "n_annual_districts_conus_dc",
     "n_nonconus_annual_removed",
     "n_nonconus_daily_removed",

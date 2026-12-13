@@ -1,0 +1,50 @@
+# ============================================================
+# run_sensitivities.R
+# Runs every sensitivity analysis and the steps that compare and publish the results, after
+# run_all.R has built the main analysis. Like run_all.R, each script runs in a fresh R
+# process, and each run of run_all.R skips the builds that already exist.
+#
+#   source("run_all.R")            # main analysis (Liu ozone, smoke > 0, same-day co-exposure)
+#   source("run_sensitivities.R")  # everything below
+#
+# Set SKIP_DOWNLOADS=1 to skip downloading the alternative smoke products. The Wilkins and
+# Connolly (2024) files must be downloaded by hand (see data/raw/README.md). Without them the
+# smoke comparison runs with the other products.
+# ============================================================
+
+source(here::here("R", "00_config.R"))
+
+rscript <- file.path(R.home("bin"), "Rscript")
+run <- function(label, script, args = character(), env = character()) {
+  log_file <- file.path(LOG_DIR, paste0("sens_", label, ".log"))
+  message(sprintf("[%s] %s %s: running (log: %s)", label, script, paste(args, collapse = " "), log_file))
+  t0 <- Sys.time()
+  status <- system2(rscript, c(shQuote(here::here(script)), args), env = env, stdout = log_file, stderr = log_file)
+  message(sprintf("[%s] finished in %.1f min, exit status %s", label, as.numeric(difftime(Sys.time(), t0, units = "mins")), status))
+  if (status != 0) stop("Step ", label, " failed; see ", log_file, call. = FALSE)
+}
+
+# ---------------- Alternative builds of steps 08-15 ----------------
+# Each writes to its own folder under data/derived (see R/00_config.R).
+run("ozone_wang",   "run_all.R", env = "OZONE_MAIN=wang")      # Wang et al. ozone, 2013-2022
+run("ozone_liumax", "run_all.R", env = "OZONE_MAIN=liumax")    # Liu et al. ozone, highest cell
+run("window_2013_2022", "run_all.R", env = c("ANALYSIS_WINDOW=2013_2022", "ONLY_STEPS=11,14,15"))
+run("smoke_gt5",    "run_all.R", env = "SMOKE_MAIN=gt5")       # smoke day above 5 ug/m3
+run("window2day",   "run_all.R", env = "COEXP_DAYS=2")         # hazards on the same or adjacent days
+
+# ---------------- Smoke analyses ----------------
+run("03b", "R/03b_smoke_metrics.R")                  # Casey et al. (2024) smoke metrics
+run("15b", "R/15b_smoke_threshold_sensitivity.R")    # smoke > 5 and 2-day window beside the main run
+run("15c", "R/15c_smoke_metrics_casey.R")
+run("03c", "R/03c_smoke_allocation_check.R")         # centroid cell vs area-weighted vs highest cell
+if (Sys.getenv("SKIP_DOWNLOADS") != "1") run("download_smoke_alt", "R/download_smoke_alt.R", c("qiu", "hms", "hu_gfed", "hu_qfed"))
+run("03d", "R/03d_smoke_alt_products.R", c("childs", "qiu", "wilkins", "hms", "hu_gfed", "hu_qfed", "metrics"))
+run("03e", "R/03e_smoke_station_validation.R")
+run("15d", "R/15d_smoke_alt_comparison.R")
+
+# ---------------- Comparison tables and the app ----------------
+run("18", "R/18_trend_windows.R")
+run("19", "R/19_heat_baseline_check.R")
+run("16", "R/16_old_vs_new_numbers.R")
+run("17", "R/17_build_app_data.R")
+message("run_sensitivities.R complete.")

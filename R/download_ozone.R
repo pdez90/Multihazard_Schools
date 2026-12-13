@@ -7,7 +7,7 @@
 #   Rscript R/download_ozone.R liu    # Liu et al. 2026, Yale Dataverse, one NetCDF per month
 #
 # The script skips any file that is already present with the right checksum and
-# resumes partial downloads with curl, so you can stop and restart it safely.
+# resumes partial downloads with the curl R package, so you can stop and restart it safely.
 # 05a_ozone_wang.R and 05b_ozone_liu.R call the same functions.
 # ============================================================
 
@@ -27,8 +27,11 @@ fetch_checked <- function(url, dest, md5, size = NA) {
   part <- paste0(dest, ".part")
   for (attempt in 1:5) {
     message(format(Sys.time()), "  downloading ", basename(dest), " (attempt ", attempt, ")")
-    status <- system2("curl", c("-sS", "-L", "--fail", "-C", "-", "--retry", "5",
-                                "--retry-delay", "30", "-o", shQuote(part), shQuote(url)))
+    res <- tryCatch(curl::multi_download(url, part, resume = TRUE, progress = FALSE),
+                    error = function(e) data.frame(success = FALSE, status_code = NA))
+    # multi_download reports success for any HTTP reply, so check the status too. 206 is a
+    # resumed download and 416 means the partial file was already complete.
+    status <- if (isTRUE(res$success[1]) && isTRUE(res$status_code[1] %in% c(200, 206, 416))) 0L else 1L
     if (status == 0 && md5_ok(part, md5)) {
       file.rename(part, dest)
       message(format(Sys.time()), "  done: ", basename(dest),

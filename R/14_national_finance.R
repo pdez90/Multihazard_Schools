@@ -232,6 +232,15 @@ if (length(finance_vars) == 0) stop("No finance variables found.")
 
 for (v in unname(hazard_vars)) dt[, (v) := safe_num(get(v))]
 for (v in finance_vars) dt[, (v) := safe_num(get(v))]
+
+# Dollars: per-pupil amounts are converted from current-year dollars to 2020 dollars with
+# the CPI-U annual average (see R/00_config.R). The current-year values are kept as
+# <variable>_nominal for the nominal-dollar sensitivity analysis below.
+pp_vars <- grep("_pp$", finance_vars, value = TRUE)
+for (v in pp_vars) {
+  dt[, (paste0(v, "_nominal")) := get(v)]
+  if (FINANCE_DOLLARS == "2020") dt[, (v) := get(v) * to_2020_factor(year)]
+}
 for (v in unname(race_vars)) {
   dt[, (v) := safe_num(get(v))]
   dt[get(v) > 1.5, (v) := get(v) / 100]
@@ -328,28 +337,32 @@ national_finance_results <- rbindlist(lapply(finance_vars, function(y) {
     run_finance_model(y, x, dt)
   }), fill = TRUE)
 }), fill = TRUE)
-national_finance_results[, dollars := "nominal"]
+national_finance_results[, dollars := DOLLAR_LABEL]
 
-# Sensitivity (December 2026 audit): the main models use nominal dollars with no trimming.
-# Here per-pupil dollar outcomes are converted to 2020 dollars with the BLS CPI-U annual
-# average (U.S. city average, all items) and trimmed to each outcome's 1st-99th percentile.
-cpi_u <- data.table(year = 2010:2020, cpi = c(218.056, 224.939, 229.594, 232.957, 236.736, 237.017,
-                                              240.007, 245.120, 251.107, 255.657, 258.811))
-dt_real <- merge(copy(dt), cpi_u, by = "year")
-pp_vars <- grep("_pp$", finance_vars, value = TRUE)
+# Sensitivity analyses for the dollar outcomes. The main models above use 2020 dollars with no
+# trimming. One sensitivity keeps current-year (nominal) dollars, and the other trims each
+# outcome to its 1st-99th percentile in 2020 dollars.
+dt_nominal <- copy(dt)
+for (v in pp_vars) dt_nominal[, (v) := get(paste0(v, "_nominal"))]
+dt_trim <- copy(dt)
 for (v in pp_vars) {
-  dt_real[, (v) := get(v) * 258.811 / cpi]
-  qq <- quantile(dt_real[[v]], c(0.01, 0.99), na.rm = TRUE)
-  dt_real[get(v) < qq[1] | get(v) > qq[2], (v) := NA_real_]
+  qq <- quantile(dt_trim[year %in% FINANCE_YEARS][[v]], c(0.01, 0.99), na.rm = TRUE)
+  dt_trim[get(v) < qq[1] | get(v) > qq[2], (v) := NA_real_]
 }
-finance_sens_cpi_trim <- rbindlist(lapply(pp_vars, function(y) {
-  rbindlist(lapply(unname(hazard_vars), function(x) run_finance_model(y, x, dt_real)), fill = TRUE)
+sens_fit <- function(d) rbindlist(lapply(pp_vars, function(y) {
+  rbindlist(lapply(unname(hazard_vars), function(x) run_finance_model(y, x, d)), fill = TRUE)
 }), fill = TRUE)
-finance_sens_cpi_trim[, dollars := "2020 dollars (CPI-U), trimmed 1st-99th percentile"]
-finance_sens_cpi_trim <- merge(finance_sens_cpi_trim,
-  national_finance_results[, .(outcome, hazard, estimate_main_nominal = estimate, p_main_nominal = p)],
-  by = c("outcome", "hazard"), all.x = TRUE)
-fwrite(finance_sens_cpi_trim, file.path(tables_dir, "Table_finance_sensitivity_cpi2020_trimmed.csv"))
+s_nom <- sens_fit(dt_nominal); s_trim <- sens_fit(dt_trim)
+finance_dollar_sensitivity <- Reduce(function(a, b) merge(a, b, by = c("outcome", "hazard"), all = TRUE), list(
+  national_finance_results[outcome %in% pp_vars, .(outcome, hazard, main_2020_dollars = estimate, main_se = se, main_p = p, n_obs)],
+  s_trim[, .(outcome, hazard, trimmed_2020_dollars = estimate, trimmed_se = se, trimmed_p = p, trimmed_n = n_obs)],
+  s_nom[, .(outcome, hazard, nominal_dollars = estimate, nominal_se = se, nominal_p = p)]))
+fwrite(finance_dollar_sensitivity, file.path(tables_dir, "Table_finance_sensitivity_2020_trimmed_nominal.csv"))
+writeLines(c(paste0("Finance tables in this folder are in ", DOLLAR_LABEL, " per pupil unless a column says otherwise."),
+             "Current-year dollars were converted with the BLS CPI-U annual average (CUUR0000SA0, 2020 = base year).",
+             "Table_finance_sensitivity_2020_trimmed_nominal.csv compares the main estimates with a 1st-99th percentile trimmed",
+             "version and a nominal-dollar version."), file.path(tables_dir, "README_dollars.txt"))
+rm(dt_nominal, dt_trim)
 
 national_finance_results[, outcome_label := finance_labels[outcome]]
 national_finance_results[, hazard_label := names(hazard_vars)[match(hazard, unname(hazard_vars))]]
@@ -368,6 +381,7 @@ national_finance_wide <- dcast(
 
 setnames(national_finance_wide, "outcome_label", "Outcome")
 
+if (is.data.frame(national_finance_wide) && nrow(national_finance_wide) > 0) national_finance_wide$dollars <- DOLLAR_LABEL
 fwrite(
   national_finance_wide,
   file.path(tables_dir, "Table_National_finance_hazard_models_wide_word_ready.csv")
@@ -408,6 +422,7 @@ heterogeneity_stratified <- rbindlist(
   fill = TRUE
 )
 
+if (is.data.frame(heterogeneity_stratified) && nrow(heterogeneity_stratified) > 0) heterogeneity_stratified$dollars <- DOLLAR_LABEL
 fwrite(
   heterogeneity_stratified,
   file.path(tables_dir, "Table_National_finance_heterogeneity_stratified_long.csv")
@@ -499,6 +514,7 @@ if (length(race_vars) > 0) {
   race_interaction_results[, race_label := names(race_vars)[match(race_var, unname(race_vars))]]
   race_interaction_results[, interaction_cell := fmt_est(interaction_estimate, interaction_se, interaction_p)]
 
+  if (is.data.frame(race_interaction_results) && nrow(race_interaction_results) > 0) race_interaction_results$dollars <- DOLLAR_LABEL
   fwrite(
     race_interaction_results,
     file.path(tables_dir, "Table_National_finance_race_interactions_long.csv")
@@ -527,7 +543,7 @@ plot_group <- function(outcomes, filename, title) {
     labs(
       title = title,
       subtitle = "Models control for NCES urbanicity and log(population density + 1), with state and year fixed effects",
-      x = "Coefficient estimate with 95% CI",
+      x = paste0("Coefficient estimate with 95% CI (", DOLLAR_LABEL, " per pupil unless noted)"),
       y = NULL
     ) +
     theme_minimal(base_size = 11) +
@@ -577,7 +593,7 @@ if (nrow(plot_het) > 0) {
     labs(
       title = "Heterogeneity in capital investment–hazard associations",
       subtitle = "Models stratified by Census region and NCES urbanicity",
-      x = "Coefficient estimate with 95% CI",
+      x = paste0("Coefficient estimate with 95% CI (", DOLLAR_LABEL, " per pupil unless noted)"),
       y = NULL
     ) +
     theme_minimal(base_size = 9) +
@@ -667,6 +683,7 @@ make_national_word_table <- function(outcomes, file_stub) {
 
   setnames(wide, "outcome_label", "Outcome")
 
+  wide$Dollars <- DOLLAR_LABEL
   fwrite(
     wide,
     file.path(tables_dir, paste0(file_stub, ".csv"))
@@ -729,6 +746,7 @@ make_heterogeneity_word_table <- function(outcomes, file_stub, p_filter = NULL) 
     fifelse(`Stratum type` == "nces_urbanicity_4cat", "NCES urbanicity", `Stratum type`)
   )]
 
+  wide$Dollars <- DOLLAR_LABEL
   fwrite(
     wide,
     file.path(tables_dir, paste0(file_stub, ".csv"))
@@ -816,6 +834,7 @@ make_race_interaction_word_table <- function(outcomes, file_stub, keep_races = N
     c("Outcome", "Hazard")
   )
 
+  wide$Dollars <- DOLLAR_LABEL
   fwrite(
     wide,
     file.path(tables_dir, paste0(file_stub, ".csv"))
@@ -900,7 +919,7 @@ plot_national_group <- function(outcomes, filename, title) {
     labs(
       title = title,
       subtitle = "Models control for NCES urbanicity and log(population density + 1), with state and year fixed effects",
-      x = "Coefficient estimate with 95% CI",
+      x = paste0("Coefficient estimate with 95% CI (", DOLLAR_LABEL, " per pupil unless noted)"),
       y = NULL
     ) +
     theme_minimal(base_size = 11) +
@@ -966,7 +985,7 @@ plot_heterogeneity_domain <- function(outcomes, strata_type, filename, title) {
     labs(
       title = title,
       subtitle = "Models stratified by Census region or NCES urbanicity; controls include log(population density + 1), with state and year fixed effects",
-      x = "Coefficient estimate with 95% CI",
+      x = paste0("Coefficient estimate with 95% CI (", DOLLAR_LABEL, " per pupil unless noted)"),
       y = NULL
     ) +
     theme_minimal(base_size = 9) +
@@ -1065,7 +1084,7 @@ plot_race_interactions <- function(outcomes, filename, title, keep_races = NULL)
     labs(
       title = title,
       subtitle = "Interaction models control for NCES urbanicity and log(population density + 1), with state and year fixed effects",
-      x = "Interaction coefficient with 95% CI",
+      x = paste0("Interaction coefficient with 95% CI (", DOLLAR_LABEL, " per pupil unless noted)"),
       y = NULL
     ) +
     theme_minimal(base_size = 9) +
@@ -1159,7 +1178,7 @@ fwrite(
 # ------------------------------------------------------------
 
 dcd_vars <- c(
-  dcd_fundinggap = "DCD funding gap per pupil ($, actual minus required)",
+  dcd_fundinggap = paste0("DCD funding gap per pupil (", DOLLAR_LABEL, ", actual minus required)"),
   dcd_gap_pct = "DCD funding gap (% of required spending)",
   dcd_underfunded = "DCD underfunded district (gap < 0, percentage points)",
   dcd_outcomegap = "DCD outcome gap (test scores vs national average, SD)"
@@ -1167,6 +1186,8 @@ dcd_vars <- c(
 
 if ("dcd_fundinggap" %in% names(dt)) {
   dt[, dcd_fundinggap := safe_num(dcd_fundinggap)]
+  # The DCD reports current-year dollars, so the funding gap is converted to 2020 dollars too.
+  if (FINANCE_DOLLARS == "2020") dt[, dcd_fundinggap := dcd_fundinggap * to_2020_factor(year)]
   dt[, dcd_gap_pct := 100 * safe_num(dcd_funding_gap_pct_predcost)]
   dt[, dcd_underfunded := fifelse(is.finite(dcd_fundinggap), 100 * as.numeric(dcd_fundinggap < 0), NA_real_)]
   if ("dcd_outcomegap" %in% names(dt)) dt[, dcd_outcomegap := safe_num(dcd_outcomegap)]

@@ -37,6 +37,8 @@ disp      <- readRDS(dd("disparities.rds"))
 fin       <- readRDS(dd("finance.rds"))
 states    <- readRDS(dd("states_models.rds"))
 oz        <- readRDS(dd("ozone.rds"))
+has_smoke <- file.exists(dd("smoke.rds"))
+if (has_smoke) smk <- readRDS(dd("smoke.rds"))
 dict      <- fread(dd("data_dictionary.csv"))
 # District-level facility maps appear only when their data file is present (see R/17_build_app_data.R).
 has_state_maps <- file.exists(dd("states_maps.rds"))
@@ -63,6 +65,11 @@ result_tables <- list(
   "Ozone data: national averages under each measure" = function() oz$yearly,
   "Ozone data: agreement with EPA monitors" = function() oz$monitor,
   "Ozone data: key estimates under each measure" = function() oz$coefs,
+  "Smoke data: national averages under each product" = function() if (has_smoke) smk$yearly else data.table(),
+  "Smoke data: agreement with station smoke estimates, 2020" = function() if (has_smoke) smk$station else data.table(),
+  "Smoke data: agreement with Childs et al." = function() if (has_smoke) smk$agreement else data.table(),
+  "Smoke data: key estimates under each product" = function() if (has_smoke) smk$coefs else data.table(),
+  "Smoke data: Childs et al. by centroid cell, area-weighted mean and highest cell" = function() if (has_smoke) smk$allocation else data.table(),
   "State case study: Colorado facility models" = function() states$CO$models,
   "State case study: Colorado HVAC models" = function() states$CO$hvac_models,
   "State case study: Colorado HVAC by exposure group" = function() states$CO$hvac_quartiles,
@@ -130,6 +137,29 @@ oz_pal_for <- function(products, yr_sel) {
 oz_scatter_data <- merge(oz$district_year[year %in% 2013:2022, .(liu = mean(liu), wang = mean(wang)), by = join_id][is.finite(liu) & is.finite(wang)],
                          district_meta[, .(join_id, district_name, state)], by = "join_id")
 
+# Smoke page: district values with an all-years average (year 0), built once
+sm_names <- c(childs = "Childs et al. (main)", hu_gfed = "Hu et al., GFED", hu_qfed = "Hu et al., QFED",
+              wilkins = "Wilkins and Connolly, CMAQ")
+sm_cols <- c(childs = "#1f5f8b", hu_gfed = "#d95f02", hu_qfed = "#e6ab02", wilkins = "#1b9e77", hms = "#7570b3")
+sm_summary_text <- "Our smoke results rest on Childs et al. (2022), so this page checks them against four other smoke products. Childs et al. estimate wildfire smoke from monitors and satellite images, while the models behind Y. Hu et al. (2025) and Wilkins and Connolly (2024) count PM2.5 from every fire in their emission inventories, including prescribed and agricultural burns. Against station smoke estimates for 2020, Childs et al. caught 92% of the days above 5 ug/m3, partly because it trained on those monitors, and the model products caught 65% to 77%. In the East, where smoke was lighter that year, the model products caught only 5% to 32% of those days. The products agree on where smoke is heaviest, and their district averages correlate with Childs et al. at 0.55 to 0.69. They disagree on the trend. Childs et al. show the fastest rise, from 6 days above 5 ug/m3 in the average district in 2010 to 55 in 2023, while the two Y. Hu et al. products rise less or fall slightly. Every PM2.5 product finds more smoke in districts that serve more Black students, and every product, plumes included, finds more days with two or more hazards in districts that serve more Hispanic or Black students. How we assign smoke to a district matters little. The centroid cell, the area-weighted mean and the highest cell rank districts almost identically and give the same trend and disparities."
+sm_metrics <- c("Smoke days above 5 ug/m3" = "days_smoke_gt5", "Annual mean smoke PM2.5 (ug/m3)" = "mean_smoke_pm")
+if (has_smoke) {
+  sm_value_cols <- grep("^(days_smoke_gt5|mean_smoke_pm)_", names(smk$district_year), value = TRUE)
+  sm_avg <- smk$district_year[, lapply(.SD, function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)), by = join_id, .SDcols = sm_value_cols]
+  sm_avg[, year := 0L]
+  sm_vals <- rbind(smk$district_year[, c("join_id", "year", sm_value_cols), with = FALSE], sm_avg, use.names = TRUE)
+  setkey(sm_vals, year)
+  sm_scatter_data <- merge(smk$district_year[year %in% 2010:2023, .(childs = mean(mean_smoke_pm_childs, na.rm = TRUE),
+                                                                    hu = mean(mean_smoke_pm_hu_gfed, na.rm = TRUE)), by = join_id][is.finite(childs) & is.finite(hu)],
+                           district_meta[, .(join_id, district_name, state)], by = "join_id")
+}
+sm_pal_for <- function(cols, yr_sel, metric) {
+  v <- unlist(sm_vals[J(as.integer(yr_sel)), unique(cols), with = FALSE])
+  br <- if (metric == "days_smoke_gt5") unique(c(0, 1, 2, 5, 10, 20, 40, max(40.1, max(v, na.rm = TRUE))))
+        else unique(c(0, 0.25, 0.5, 1, 2, 4, 8, max(8.1, max(v, na.rm = TRUE))))
+  colorBin("YlOrRd", domain = c(0, max(br)), bins = br, na.color = "#eeeeee", right = FALSE)
+}
+
 race_from_term <- function(term) {
   out <- rep(NA_character_, length(term))
   for (r in names(race_labels)) out[grepl(paste0("race_", r), term)] <- r
@@ -167,6 +197,7 @@ ui <- page_navbar(
         selectizeInput("map_search", "Find a district", choices = NULL,
                        options = list(placeholder = "Type a district name")),
         note("Click a district on the map, or search for one, to see its hazard history."),
+        note("Heat days: days when the district's daily maximum temperature (PRISM, 800 m, averaged over the district) reached both 90°F and the district's own 95th percentile for May to September 2010-2014."),
         uiOutput("district_card"),
         plotlyOutput("district_ts", height = "260px")
       ),
@@ -182,7 +213,7 @@ ui <- page_navbar(
       sidebar = sidebar(
         selectInput("tr_hazard", "Hazard", hazard_choices),
         radioButtons("tr_metric", "Measure", c("Average days per district" = "mean_days", "Share of districts with at least one day (%)" = "pct_any")),
-        note("Averages cover every district in the contiguous US with hazard data in that year.")
+        note("Averages cover every district in the contiguous US with hazard data in that year. Heat days: days when the district's daily maximum temperature (PRISM, 800 m, averaged over the district) reached both 90°F and the district's own 95th percentile for May to September 2010-2014. Because the 2010-2014 baseline includes the hot summers of 2011 and 2012, later years show fewer heat days than a cooler baseline would give.")
       ),
       layout_columns(
         col_widths = c(6, 6, 6, 6),
@@ -240,7 +271,7 @@ ui <- page_navbar(
 
   nav_panel(
     "School finance",
-    summary_box("Districts exposed to more ozone and smoke raise less money locally and lean more on state aid. Each extra day with three or more hazards goes with about $165 less property tax revenue and $190 more state aid per pupil, yet these districts still spend less on buildings and borrow less. Districts in hurricane-prone places raise more from local taxes, and hotter districts receive somewhat more state aid. The sharpest pattern ties heat, race and money together, because hotter districts that serve more Hispanic students have less revenue and fall further below the spending that adequate outcomes require. These are associations between places, not proof that hazards cause these differences."),
+    summary_box("Districts exposed to more ozone and smoke raise less money locally and lean more on state aid. Each extra day with three or more hazards goes with about $169 less property tax revenue and $205 more state aid per pupil, in 2020 dollars, yet these districts still spend less on buildings and borrow less. Districts in hurricane-prone places raise more from local taxes, and hotter districts receive somewhat more state aid. The sharpest pattern ties heat, race and money together, because hotter districts that serve more Hispanic students have less revenue and fall further below the spending that adequate outcomes require. These are associations between places, not proof that hazards cause these differences."),
     navset_card_tab(
       nav_panel(
         "Hazards and revenue",
@@ -249,7 +280,7 @@ ui <- page_navbar(
             selectInput("fn_hazard", "Hazard", model_hazard_choices),
             selectInput("fn_scope", "Districts", c("All districts" = "National", "Midwest", "Northeast", "South", "West",
                                                    "City", "Suburb", "Town", "Rural")),
-            note(paste0("Each estimate shows how revenue, spending or debt per pupil differs with one more hazard day a year, comparing districts in the same state and year with similar population density and type of place, ", FIN_TEXT, ". Federal finance data end in 2020.")),
+            note(paste0("Each estimate shows how revenue, spending or debt per pupil differs with one more hazard day a year, comparing districts in the same state and year with similar population density and type of place, ", FIN_TEXT, ". All dollar amounts are in 2020 dollars, adjusted for inflation with the Consumer Price Index (CPI-U). Federal finance data end in 2020.")),
             bh_note
           ),
           plotlyOutput("fn_coef", height = "420px"),
@@ -271,7 +302,7 @@ ui <- page_navbar(
         layout_sidebar(
           sidebar = sidebar(
             selectInput("fa_hazard", "Hazard", model_hazard_choices),
-            note("The funding gap from the District Cost Database is actual spending per pupil minus the estimated cost of reaching national-average test scores. Negative values mean a shortfall."),
+            note("The funding gap from the District Cost Database is actual spending per pupil minus the estimated cost of reaching national-average test scores, in 2020 dollars. Negative values mean a shortfall. We use the District Cost Database for non-commercial research. Source: Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org."),
             bh_note
           ),
           plotlyOutput("fa_coef", height = "320px"),
@@ -341,6 +372,50 @@ ui <- page_navbar(
     )
   ),
 
+  if (has_smoke) nav_panel(
+    "Smoke data",
+    summary_box(sm_summary_text),
+    card(card_header("The smoke products"),
+         tags$table(class = "table table-sm small mb-1",
+           tags$thead(tags$tr(tags$th("Product"), tags$th("What it estimates"), tags$th("Grid"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
+           tags$tbody(
+             tags$tr(tags$td("Childs et al."), tags$td("Wildfire smoke PM2.5 from monitors, satellite smoke plumes and machine learning"), tags$td("10 km"), tags$td("2010-2023"), tags$td("Main analysis"),
+                     tags$td(HTML('Childs et al. (2022), <i>Environmental Science & Technology</i> 56, 13607-13621, <a href="https://doi.org/10.1021/acs.est.2c02934" target="_blank">doi:10.1021/acs.est.2c02934</a>'))),
+             tags$tr(tags$td("Hu et al., GFED and QFED"), tags$td("PM2.5 from all fires in the emission inventory, including prescribed and agricultural burns, from GEOS-Chem corrected with machine learning. The two versions use different fire emission inventories."), tags$td("0.25 degree (about 25 km)"), tags$td("2010-2023"), tags$td("Sensitivity"),
+                     tags$td(HTML('Y. Hu et al. (2025), <i>Earth System Science Data</i> 17, 3741-3756. Data: <a href="https://doi.org/10.5281/zenodo.15493914" target="_blank">doi:10.5281/zenodo.15493914</a> and <a href="https://doi.org/10.5281/zenodo.15496596" target="_blank">doi:10.5281/zenodo.15496596</a>, CC BY 4.0'))),
+             tags$tr(tags$td("Wilkins and Connolly, CMAQ"), tags$td("PM2.5 from wildfires and prescribed burns, from the EPA CMAQ model"), tags$td("12 km"), tags$td("2010-2018"), tags$td("Sensitivity"),
+                     tags$td(HTML('Wilkins and Connolly (2024), Dryad, <a href="https://doi.org/10.5061/dryad.sxksn03b3" target="_blank">doi:10.5061/dryad.sxksn03b3</a>, CC0'))),
+             tags$tr(tags$td("Qiu et al., GEOS-Chem and CMAQ"), tags$td("Smoke PM2.5 from two chemical transport models"), tags$td("10 km (Childs grid)"), tags$td("2020"), tags$td("Check against stations"),
+                     tags$td(HTML('Qiu et al. (2024), <i>Environmental Science & Technology</i> 58, 22880-22893, <a href="https://doi.org/10.1021/acs.est.4c05922" target="_blank">doi:10.1021/acs.est.4c05922</a>. Data linked from <a href="https://github.com/mhqiu/smokePM_mortality_evaluate" target="_blank">GitHub</a>, MIT license'))),
+             tags$tr(tags$td("NOAA HMS plumes"), tags$td("Smoke plumes that analysts draw from satellite images, rated light, medium or heavy. They show smoke anywhere in the air column, not only at the ground."), tags$td("Polygons"), tags$td("2010-2023"), tags$td("Sensitivity"),
+                     tags$td(HTML('NOAA Hazard Mapping System, <a href="https://www.ospo.noaa.gov/products/land/hms.html" target="_blank">ospo.noaa.gov</a>, public domain')))
+           )),
+         note("Every product uses the same rule as the main analysis: a district takes the value at its centroid, using that year's boundary. Models that run on PM2.5 from all fires put a little smoke almost everywhere almost every day, so this page compares days above 5 ug/m3 and the annual mean rather than days above 0.")),
+    card(card_header("Smoke per district under two products"),
+         layout_columns(col_widths = c(3, 3, 3, 3),
+           selectInput("sm_left", "Left map", setNames(names(sm_names), sm_names), "childs"),
+           selectInput("sm_right", "Right map", setNames(names(sm_names), sm_names), "hu_gfed"),
+           selectInput("sm_metric", "Measure", sm_metrics, "days_smoke_gt5"),
+           selectInput("sm_year", "Year", c("Average of the years each product covers" = "0", setNames(2010:2023, 2010:2023)), "0")),
+         layout_columns(col_widths = c(6, 6),
+           leafletOutput("sm_map_left", height = "380px"), leafletOutput("sm_map_right", height = "380px")),
+         note("Both maps share one color scale. Wilkins and Connolly has no data after 2018, so those years show in gray.")),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("How often each product catches the station days above 5 ug/m3, 2020"),
+           plotlyOutput("sm_station", height = "340px"),
+           note("Qiu et al. (2024) estimated smoke PM2.5 at EPA monitors for January to November 2020, as the monitor's PM2.5 on a smoke day minus its usual level. The bars show the share of station days above 5 ug/m3 on which the product, at the station's 10 km cell, was also above 5 ug/m3. Childs et al. trained on these monitors, so its agreement is partly in-sample.")),
+      card(card_header("District averages, Childs et al. against Hu et al. (GFED), 2010-2023"),
+           plotlyOutput("sm_scatter", height = "340px"),
+           note("Each point is one district's average annual mean smoke PM2.5. Points above the line have more smoke under Childs et al."))
+    ),
+    card(card_header("Average smoke per district, by year"),
+         plotlyOutput("sm_trend", height = "340px"),
+         note("The measure follows the choice above the maps. Averages cover every district in the contiguous US with data in that year.")),
+    card(card_header("Key estimates under each product, 2010-2018"), plotOutput("sm_coefs", height = "1150px"),
+         note("Dots show estimates and lines show 95% confidence intervals. All models use 2010-2018, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year. Days with 2+ hazards swap the main smoke measure for the product's days above 5 ug/m3 (for HMS, a medium or heavy plume) and keep heat, ozone, storms and burn zones as they are. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
+         downloadLink("dl_page_sm", "Download these results (CSV)"))
+  ),
   nav_panel(
     "Colorado case study",
     div(class = "px-3 py-2 mb-2 border rounded bg-light", style = "font-size: 1.02rem; line-height: 1.45;",
@@ -391,7 +466,7 @@ ui <- page_navbar(
         tags$li("Wildfire burn zones: Wilner, L. et al. (2025), Scientific Data 12, 1948. Data on Harvard Dataverse (doi:10.7910/DVN/DWILBW) under CC0 1.0."),
         tags$li("Tropical storms: Knapp, K. R. et al. (2010), Bulletin of the American Meteorological Society 91, 363-376 (IBTrACS, NOAA NCEI, open access), with wind fields from the StormR R package."),
         tags$li("Boundaries, enrollment, poverty and finance: NCES EDGE, the Common Core of Data and Census SAIPE, through the Urban Institute Education Data Portal under the Open Data Commons Attribution License (ODC-By) 1.0."),
-        tags$li("Funding gaps: School Finance Indicators Database, District Cost Database (2026 release). The district file leaves these columns out, so please download them from schoolfinancedata.org. Our results tables include our estimates only."),
+        tags$li("Funding gaps: Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org. We use these data for non-commercial research under the database's data use agreement. The district file leaves these columns out, so please download them from schoolfinancedata.org. Our results tables include our estimates only."),
         tags$li("State facility data: the Colorado Department of Education's Statewide Facility Assessment and its statewide HVAC systems inventory. We share our model results and group summaries here, not the facility records themselves.")
       )
     )
@@ -623,7 +698,7 @@ server <- function(input, output, session) {
     if (input$fn_scope == "National") fin$national[hazard_label == h]
     else fin$strat[hazard_label == h & strata_value == input$fn_scope]
   })
-  output$fn_coef <- renderPlotly(coef_dot(copy(fin_sel()), "Dollars per pupil per hazard day"))
+  output$fn_coef <- renderPlotly(coef_dot(copy(fin_sel()), "2020 dollars per pupil per hazard day"))
   output$fn_table <- renderDT({
     d <- fin_sel()[, .(Outcome = outcome_label, Estimate = round(estimate, 2), SE = round(se, 2),
                        `p-value` = signif(p, 2), `Adjusted p (BH)` = signif(q_bh, 2), `District-years` = n_obs)]
@@ -652,7 +727,7 @@ server <- function(input, output, session) {
     validate(need(input$fx_var %in% names(d), "This measure is not available."))
     plot_ly(d[order(quartile, year)], x = ~year, y = as.formula(paste0("~", input$fx_var)), color = ~quartile,
             type = "scatter", mode = "lines+markers") |>
-      layout(xaxis = list(title = ""), yaxis = list(title = "Median district, $ per pupil"),
+      layout(xaxis = list(title = ""), yaxis = list(title = "Median district, 2020 dollars per pupil"),
              legend = list(title = list(text = "Exposure group")))
   })
 
@@ -765,6 +840,96 @@ server <- function(input, output, session) {
                                             panel.spacing.y = unit(1.2, "lines"), plot.margin = margin(5, 20, 5, 5))
   }, res = 96)
   output$dl_page_oz <- page_download(c("Ozone data: national averages under each measure", "Ozone data: agreement with EPA monitors", "Ozone data: key estimates under each measure"))
+
+  # ---------------- Smoke data ----------------
+  if (has_smoke) {
+    sm_col <- function(product, metric) paste0(metric, "_", product)
+    sm_fill <- function(product, yr_sel, metric, pal) {
+      vals <- sm_vals[J(as.integer(yr_sel)), c("join_id", sm_col(product, metric)), with = FALSE]
+      setnames(vals, 2, "v")
+      cols <- pal(vals[match(districts$join_id, join_id)]$v); cols[is.na(cols)] <- "#eeeeee"
+      cols
+    }
+    sm_legend <- function(product, metric) HTML(paste0(sm_names[[product]], "<br>", if (metric == "days_smoke_gt5") "days above 5 ug/m3" else "mean ug/m3"))
+    sm_map_base <- function(id, input_id, default) renderLeaflet({
+      p0 <- isolate(input[[input_id]]) %||% default
+      y0 <- isolate(input$sm_year) %||% "0"
+      m0 <- isolate(input$sm_metric) %||% "days_smoke_gt5"
+      pal0 <- sm_pal_for(sm_col(c(isolate(input$sm_left) %||% "childs", isolate(input$sm_right) %||% "hu_gfed"), m0), y0, m0)
+      leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
+        addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
+        addLegend("bottomright", pal = pal0, values = c(0, 1), opacity = 0.9, title = sm_legend(p0, m0), labFormat = labelFormat(digits = 1)) |>
+        addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = sm_fill(p0, y0, m0, pal0),
+                    label = ~paste0(district_name, ", ", state)) |>
+        onRender(sprintf("function(el, x) { var map = this;
+          Shiny.addCustomMessageHandler('restyle_%s', function(msg) {
+            for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } });
+          Shiny.setInputValue('%s_ready', Date.now()); }", id, id))
+    })
+    output$sm_map_left  <- sm_map_base("sm_map_left", "sm_left", "childs")
+    output$sm_map_right <- sm_map_base("sm_map_right", "sm_right", "hu_gfed")
+    sm_restyle <- function(id, product) {
+      pal <- sm_pal_for(sm_col(c(input$sm_left, input$sm_right), input$sm_metric), input$sm_year, input$sm_metric)
+      session$sendCustomMessage(paste0("restyle_", id), list(ids = districts$join_id, colors = sm_fill(product, input$sm_year, input$sm_metric, pal)))
+      leafletProxy(id) |> clearControls() |>
+        addLegend("bottomright", pal = pal, values = c(0, 1), opacity = 0.9, title = sm_legend(product, input$sm_metric), labFormat = labelFormat(digits = 1))
+    }
+    observeEvent(list(input$sm_map_left_ready, input$sm_left, input$sm_right, input$sm_year, input$sm_metric),
+                 { req(input$sm_map_left_ready, input$sm_left, input$sm_year, input$sm_metric); sm_restyle("sm_map_left", input$sm_left) }, ignoreInit = TRUE)
+    observeEvent(list(input$sm_map_right_ready, input$sm_left, input$sm_right, input$sm_year, input$sm_metric),
+                 { req(input$sm_map_right_ready, input$sm_right, input$sm_year, input$sm_metric); sm_restyle("sm_map_right", input$sm_right) }, ignoreInit = TRUE)
+
+    output$sm_station <- renderPlotly({
+      req(nrow(smk$station) > 0)
+      d <- copy(smk$station)[, name := c(childs = "Childs et al.", hu_gfed = "Hu et al., GFED", hu_qfed = "Hu et al., QFED",
+                                        qiu_gc = "Qiu et al., GEOS-Chem", qiu_cmaq = "Qiu et al., CMAQ")[product]]
+      d[, scope := factor(scope, levels = c("All US", "West", "East"))]
+      plot_ly(d, x = ~scope, y = ~100 * hit_rate_gt5, color = ~name,
+              colors = c("#1f5f8b", "#d95f02", "#e6ab02", "#66a61e", "#a6761d"), type = "bar",
+              text = ~sprintf("%s: %.0f%% caught, r = %.2f on smoke days", name, 100 * hit_rate_gt5, r_smoke_days), hoverinfo = "text") |>
+        layout(barmode = "group", yaxis = list(title = "Station days above 5 ug/m3 caught (%)", range = c(0, 100)), xaxis = list(title = ""),
+               legend = list(orientation = "h", y = 1.18)) |> config(displayModeBar = FALSE)
+    })
+    output$sm_scatter <- renderPlotly({
+      d <- sm_scatter_data
+      mx <- max(d$childs, d$hu)
+      plot_ly(d, x = ~hu, y = ~childs, type = "scatter", mode = "markers", marker = list(size = 4, color = "#1f5f8b", opacity = 0.4),
+              text = ~sprintf("%s, %s<br>Childs %.2f, Hu %.2f", district_name, state, childs, hu), hoverinfo = "text") |>
+        add_lines(x = c(0, mx), y = c(0, mx), line = list(color = "#999999", dash = "dash"), inherit = FALSE, hoverinfo = "none") |>
+        layout(showlegend = FALSE, xaxis = list(title = "Hu et al. (GFED), mean ug/m3"), yaxis = list(title = "Childs et al., mean ug/m3")) |>
+        config(displayModeBar = FALSE)
+    })
+    output$sm_trend <- renderPlotly({
+      v <- if (input$sm_metric == "days_smoke_gt5") "days_gt5" else "mean_pm"
+      d <- copy(smk$yearly)[product %in% names(sm_names)][, `:=`(name = sm_names[product], y = get(v))]
+      plot_ly(d, x = ~year, y = ~y, color = ~name, colors = unname(sm_cols[names(sm_names)][order(sm_names)]),
+              type = "scatter", mode = "lines+markers") |>
+        layout(yaxis = list(title = names(sm_metrics)[sm_metrics == input$sm_metric]), xaxis = list(title = ""), legend = list(orientation = "h", y = 1.15)) |>
+        config(displayModeBar = FALSE)
+    })
+    output$sm_coefs <- renderPlot({
+      lab <- c(sm_names, hms = "NOAA HMS plumes")
+      d <- copy(smk$coefs)[, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
+                                 name = factor(lab[product], levels = rev(lab)))]
+      d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
+      d[, label := factor(label, levels = unique(smk$coefs$label))]
+      pad <- d[, .(x = max(hi) + 0.45 * (max(hi) - min(lo, 0)), name = name[1]), by = label]
+      ggplot(d, aes(x = estimate, y = name, colour = product)) +
+        geom_vline(xintercept = 0, colour = "#bbbbbb") +
+        geom_errorbar(aes(xmin = lo, xmax = hi), width = 0.25, orientation = "y", colour = "#555555") +
+        geom_point(size = 3) +
+        geom_text(aes(x = hi, label = qlab), hjust = -0.15, size = 3.1, colour = "#555555") +
+        geom_blank(data = pad, aes(x = x, y = name), inherit.aes = FALSE) +
+        facet_wrap(~ label, ncol = 3, scales = "free", labeller = label_wrap_gen(34)) +
+        scale_colour_manual(values = sm_cols, guide = "none") +
+        labs(x = NULL, y = NULL) +
+        theme_minimal(base_size = 13) + theme(strip.text = element_text(face = "bold", hjust = 0), panel.grid.minor = element_blank(),
+                                              panel.spacing.y = unit(1.6, "lines"), panel.spacing.x = unit(1.4, "lines"), plot.margin = margin(5, 20, 5, 5))
+    }, res = 96)
+    output$dl_page_sm <- page_download(c("Smoke data: national averages under each product", "Smoke data: agreement with station smoke estimates, 2020",
+                                         "Smoke data: agreement with Childs et al.", "Smoke data: key estimates under each product",
+                                         "Smoke data: Childs et al. by centroid cell, area-weighted mean and highest cell"))
+  }
 
   # ---------------- State case studies ----------------
   state_metrics <- list(

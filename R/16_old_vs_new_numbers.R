@@ -308,7 +308,14 @@ claims <- with(env_sens, data.table(
 
 fwrite(out, file.path(rev_dir, "old_vs_new_numbers.csv"))
 fwrite(claims, file.path(rev_dir, "abstract_claims_check.csv"))
-writexl::write_xlsx(list(numbers = out, abstract_claims = claims),
+# Smoke threshold sensitivity (R/15b), when it has been run, goes in its own sheet.
+smoke_sens_file <- file.path(rev_dir, "Table_SI_smoke_threshold_sensitivity.csv")
+fin_dollar_file <- file.path(DERIVED_DIR, "coexposure_outputs_liu", "final_analytic_panel", "national_finance_heterogeneity_analysis_UPDATED",
+                             "tables", "Table_finance_sensitivity_2020_trimmed_nominal.csv")
+extra_sheets <- list()
+if (file.exists(smoke_sens_file)) extra_sheets$smoke_threshold <- fread(smoke_sens_file)
+if (file.exists(fin_dollar_file)) extra_sheets$finance_dollars <- fread(fin_dollar_file)
+writexl::write_xlsx(c(list(numbers = out, abstract_claims = claims), extra_sheets),
                     file.path(rev_dir, "old_vs_new_numbers.xlsx"))
 
 message("Rows: ", nrow(out), "  reproduced: ", sum(out$reproduced),

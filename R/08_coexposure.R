@@ -339,9 +339,17 @@ smoke_daily <- smoke_daily[
     join_id,
     date,
     smoke_gt0 = as.integer(!is.na(smoke_value) & smoke_value > 0),
-    smoke_gt5 = as.integer(!is.na(smoke_value) & smoke_value > 5)
+    smoke_gt5 = as.integer(!is.na(smoke_value) & smoke_value > 5),
+    smoke_gt15 = as.integer(!is.na(smoke_value) & smoke_value > 15)
   )
 ]
+# Smoke-wave days (Casey et al. 2024): days inside a run of 2 or more consecutive days with
+# smoke PM2.5 above 15 ug/m3. Used only by the SMOKE_MAIN=wave sensitivity analysis.
+setorder(smoke_daily, join_id, date)
+smoke_daily[, run_id := cumsum(is.na(shift(join_id)) | join_id != shift(join_id) |
+                                 date != shift(date) + 1L | smoke_gt15 != shift(smoke_gt15))]
+smoke_daily[, smoke_wave := as.integer(smoke_gt15 == 1L & .N >= 2L), by = run_id]
+smoke_daily[, c("run_id", "smoke_gt15") := NULL]
 
 cat("Smoke rows:", format(nrow(smoke_daily), big.mark = ","), "\n")
 
@@ -755,6 +763,11 @@ daily <- merge(daily, smoke_daily, by = c("join_id", "date"), all.x = TRUE)
 daily <- merge(daily, ozone_daily, by = c("join_id", "date"), all.x = TRUE)
 daily <- merge(daily, tc_daily, by = c("join_id", "date"), all.x = TRUE)
 daily <- merge(daily, burn_daily, by = c("join_id", "date"), all.x = TRUE)
+# Smoke threshold sensitivity (SMOKE_MAIN=gt5, see R/00_config.R): the primary set's smoke
+# flag uses the >5 ug/m3 rule, so every primary multi-hazard count follows it.
+if (SMOKE_MAIN == "gt5") daily[, smoke_gt0 := smoke_gt5]
+if (SMOKE_MAIN == "wave") daily[, smoke_gt0 := smoke_wave]
+daily[, smoke_wave := NULL]
 
 hazard_flags <- c(
   "heat_eh_paper",
@@ -1452,6 +1465,20 @@ add_combo_set <- function(dt_daily, dt_year, vars_use, prefix, key_cols) {
     dt_daily = dt_daily,
     dt_year = dt_year
   )
+}
+
+# Two-day coexposure window (COEXP_DAYS=2, see R/00_config.R), following the sensitivity
+# analysis of Hu et al. (2025). Single-hazard day counts above stay as they are. For the
+# multi-hazard counts, a hazard counts as present on a day when it occurred that day or the
+# day before in the same district, so two hazards on the same or adjacent days co-occur.
+if (COEXP_DAYS == 2L) {
+  setorder(district_day, join_id, date)
+  for (v in union(primary_vars, supp_vars)) {
+    district_day[, (v) := as.integer(
+      (get(v) %in% 1L) |
+        (shift(get(v)) %in% 1L & shift(join_id) == join_id & shift(date) == date - 1L)
+    )]
+  }
 }
 
 # ------------------------------------------------------------

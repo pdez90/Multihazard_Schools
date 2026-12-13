@@ -1,6 +1,6 @@
 # ============================================================
 # 12_race_disparities.R
-# Race disparity analyses (CONUS + DC, 2013-2022)
+# Race disparity analyses (CONUS + DC, ANALYSIS_YEARS: 2010-2023 in the main run, 2013-2022 in the window sensitivity)
 #
 # Lifted from SchoolDistricts.Rmd ("#Race disparities" lines 13911-15004).
 # CHANGES vs the Rmd:

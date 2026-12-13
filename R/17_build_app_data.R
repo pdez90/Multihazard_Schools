@@ -69,6 +69,11 @@ avail <- names(read_fst(panel_file, from = 1, to = 1))
 dy <- as.data.table(read_fst(panel_file, columns = intersect(keep_cols, avail)))
 # enrollment_total covers every year. The finance file's enrollment column stops in 2020.
 if ("enrollment_total" %in% names(dy)) setnames(dy, "enrollment_total", "enrollment")
+# Finance amounts in 2020 dollars (CPI-U, see R/00_config.R), matching the R/14 models.
+if (FINANCE_DOLLARS == "2020") {
+  for (v in intersect(c("rev_total_pp", "rev_local_pp", "rev_local_prop_tax_pp", "rev_state_pp", "rev_fed_pp", "dcd_fundinggap"), names(dy)))
+    dy[, (v) := get(v) * to_2020_factor(year)]
+}
 setnames(dy, unname(hazards), names(hazards))
 dy[, join_id := std_id(join_id)]
 dy[, st := substr(join_id, 1, 2)]
@@ -224,17 +229,17 @@ dict <- data.table(
     "Share of students who are Hispanic", "Share of students who are Black", "Share of students who are Asian",
     "Share of students who are American Indian or Alaska Native", "Share of students who are White",
     "Share of children aged 5-17 living in poverty",
-    "Extreme heat days: district mean daily maximum temperature at or above both its May-September 2010-2014 95th percentile and 90 F",
+    "Extreme heat days: district daily maximum temperature (PRISM 800 m, area-weighted mean over the district) at or above both 90 F and the district's own 95th percentile for May-September 2010-2014. Missing for districts with no 2010-2014 record",
     "Wildfire smoke days: district mean smoke PM2.5 above 0",
     "Ozone days: district mean maximum daily 8-hour ozone at or above 70 ppb (Liu et al.)",
     "Wildfire burn days: days the district overlaps an active wildfire burn zone",
-    "Tropical storm days: days with tropical storm or hurricane force winds over the district",
+    "Tropical storm days: days when a storm whose modelled winds reached tropical storm force in the district passed within 300 km of it",
     "Days with two or more of the five hazards", "Days with three or more of the five hazards",
     "Sum of the five hazards' days (a day with two hazards counts twice)",
     "Total revenue per pupil", "Local revenue per pupil", "Local property tax revenue per pupil",
     "State revenue per pupil", "Federal revenue per pupil"),
   units = c("", "", "", "", "", "", "", "students", "proportion (0-1)", "proportion (0-1)", "proportion (0-1)",
-            "proportion (0-1)", "proportion (0-1)", "proportion (0-1)", rep("days per year", 8), rep("US dollars, nominal", 5)),
+            "proportion (0-1)", "proportion (0-1)", "proportion (0-1)", rep("days per year", 8), rep(paste0("US ", DOLLAR_LABEL, " (CPI-U)"), 5)),
   source = c(rep("NCES EDGE boundaries and Common Core of Data, via the Urban Institute Education Data Portal (ODC-By 1.0)", 2),
              rep("Derived from the NCES district ID", 3), "NCES locale codes", "", "Common Core of Data, via the Urban Institute Education Data Portal (ODC-By 1.0)",
              rep("Common Core of Data enrollment by race, via the Urban Institute Education Data Portal (ODC-By 1.0)", 5),
@@ -285,8 +290,8 @@ coef_fin <- rbindlist(lapply(names(oz_dirs), function(k) {
                  "tables", "Table_National_finance_hazard_models_long.csv")
   x <- fread(f)[, q := p.adjust(p, "BH")]
   x[hazard == "days_ozone_ge140_ugm3" & outcome %in% c("rev_local_pp", "rev_state_pp"),
-    .(product = k, label = fifelse(outcome == "rev_local_pp", "Local revenue per pupil ($) per ozone day",
-                                   "State revenue per pupil ($) per ozone day"),
+    .(product = k, label = fifelse(outcome == "rev_local_pp", paste0("Local revenue per pupil (", DOLLAR_LABEL, ") per ozone day"),
+                                   paste0("State revenue per pupil (", DOLLAR_LABEL, ") per ozone day")),
       estimate, se, p, q, years = if (k == "wang") "2013-2020" else "2010-2020")]
 }))
 saveRDS(list(
@@ -296,6 +301,36 @@ saveRDS(list(
   monitor_days = fread(file.path(qa_dir, "3_aqs_exceedance_days_per_monitor.csv")),
   coefs = rbind(coef_race, coef_trend, coef_fin)
 ), file.path(app_dir, "ozone.rds"), compress = "xz")
+
+# ------------------------------------------------------------
+# Smoke products compared (app page "Smoke data"), from R/03c, R/03e and R/15d
+# ------------------------------------------------------------
+sm_dir <- file.path(OUTPUT_DIR, "revision", "smoke_alt_comparison")
+if (file.exists(file.path(sm_dir, "models_long.csv"))) {
+  sm_dy <- as.data.table(read_fst(file.path(sm_dir, "district_year_smoke_products.fst")))
+  sm_dy[, join_id := std_id(join_id)]
+  sm_dy <- sm_dy[join_id %in% dy_public$join_id & year %in% 2010:2023]
+  sm_models <- fread(file.path(sm_dir, "models_long.csv"))
+  keep_terms <- c(year_centered = "Yearly change", race_hispanic = "Hispanic share (0 to 100%)", race_black = "Black share (0 to 100%)")
+  keep_out <- c(days_smoke_gt5 = "smoke days above 5 ug/m3", mean_smoke_pm = "annual mean smoke PM2.5 (ug/m3)",
+                days_plume_medium_heavy = "days under a medium or heavy HMS plume", days_2plus = "days with 2+ hazards")
+  sm_coefs <- sm_models[window == "2010-2018" & term %in% names(keep_terms) & outcome %in% names(keep_out)]
+  sm_coefs[outcome == "days_plume_medium_heavy", product := "hms"]
+  sm_coefs <- sm_coefs[, .(product, label = paste0(keep_terms[term], " and ", keep_out[outcome]), outcome, term,
+                           estimate, se, p, q, years = window)]
+  alloc_file <- file.path(OUTPUT_DIR, "revision", "smoke_allocation_check", "smoke_allocation_models_long.csv")
+  st_file <- file.path(sm_dir, "station_validation_2020.csv")
+  saveRDS(list(
+    district_year = sm_dy,
+    yearly = fread(file.path(sm_dir, "national_means_by_product_year.csv")),
+    yearly_hms = fread(file.path(sm_dir, "national_means_hms_by_year.csv")),
+    agreement = fread(file.path(sm_dir, "agreement_with_childs.csv")),
+    coexposure = fread(file.path(sm_dir, "coexposure_means_by_product_year.csv")),
+    station = if (file.exists(st_file)) fread(st_file) else data.table(),
+    allocation = if (file.exists(alloc_file)) fread(alloc_file) else data.table(),
+    coefs = sm_coefs
+  ), file.path(app_dir, "smoke.rds"), compress = "xz")
+}
 
 sizes <- file.info(list.files(app_dir, full.names = TRUE))
 print(data.table(file = basename(rownames(sizes)), MB = round(sizes$size / 1e6, 2)))

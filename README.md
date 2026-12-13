@@ -16,8 +16,18 @@ of each script lists every change made to the original code.
 ```r
 install.packages("renv")
 renv::restore()        # installs the package versions pinned in renv.lock
-source("run_all.R")    # runs R/01 ... R/15 in order, skipping finished steps
+source("run_all.R")            # runs R/01 ... R/15 in order, skipping finished steps
+source("run_sensitivities.R")  # sensitivity runs, smoke comparison, old-vs-new table, app data
 ```
+
+Every step is an R script, and nothing is done by hand in a console. A few inputs cannot be
+downloaded by a script, and [data/raw/README.md](data/raw/README.md) says where to get each:
+the Wilkins and Connolly (2024) smoke files, because Dryad refuses scripted downloads, the
+Childs et al. smoke predictions and grid from the Stanford ECHO Lab page, the wildfire burn
+zone file, and the Colorado Department of Education facility files, which CDE sent by email
+and which must never be committed. No analysis step draws random numbers, so no seed is needed.
+The download scripts use the system `unzip` for the Wang et al. ozone files only, because R's
+own unzip stops part way through a damaged member and only warns.
 
 To run only some steps, use `ONLY_STEPS="01,02" Rscript run_all.R`. To force a
 finished step to run again, use `FORCE_STEPS="03"`. Each step writes its log to `logs/`.
@@ -50,12 +60,26 @@ the files that no script can download. Everything the scripts write goes in
 | 15 | `15_reviewer_analyses.R` | Analyses requested by reviewers (ozone sensitivity, BH q-values, composite index, co-exposure under independence, robustness) |
 | 16 | `16_old_vs_new_numbers.R` | Compares every number cited in the manuscript with the rebuilt results |
 | 17 | `17_build_app_data.R` | Builds the compact data files for the Shiny companion site |
+| 18 | `18_trend_windows.R` | Hazard trends over several year windows |
+| 19 | `19_heat_baseline_check.R` | Heat days against other baseline periods |
+| 03b | `03b_smoke_metrics.R` | The five long-term smoke metrics of Casey et al. (2024) per district-year |
+| 03c | `03c_smoke_allocation_check.R` | Childs smoke by centroid cell (main), area-weighted mean and highest cell |
+| 03d | `03d_smoke_alt_products.R` | District daily smoke from the alternative smoke products (Hu et al. 2025, Wilkins and Connolly 2024, Qiu et al. 2024, NOAA HMS) |
+| 03e | `03e_smoke_station_validation.R` | Each smoke product against station smoke PM2.5, 2020 |
+| 15b | `15b_smoke_threshold_sensitivity.R` | Smoke above 5 ug/m3 and the 2-day co-exposure window (Hu et al. 2025) beside the main run |
+| 15c | `15c_smoke_metrics_casey.R` | Trends, disparities and finance models for the Casey et al. metrics |
+| 15d | `15d_smoke_alt_comparison.R` | Compares the smoke products: national averages, agreement, trends, race models, 2+ and 3+ hazard days |
 
-A district has a heat day when its mean daily maximum temperature reaches both
-its own May-September 2010-2014 95th percentile and 90 F.
-Districts with no May-September 2010-2014 PRISM record (a few hundred, mostly in
-Vermont and Maine, that first appear after 2014) have missing heat days and missing
-multi-hazard counts.
+`run_all.R` runs steps 01-15. `run_sensitivities.R` runs the rest, including steps 08-15 again for
+each sensitivity setting (`OZONE_MAIN=wang` or `liumax`, `ANALYSIS_WINDOW=2013_2022`,
+`SMOKE_MAIN=gt5`, `COEXP_DAYS=2`), each of which writes to its own folder.
+
+We define heat days following Hu et al. (2025), who combine a local relative threshold with an absolute floor. A heat day is a day when a district's daily maximum temperature reached both its own heat threshold and 90°F (32.2°C). We took daily maximum temperature from PRISM at 800 m resolution and averaged it over each district's boundary for that year, weighting each grid cell by the share of it that falls inside the district. Each district's threshold is the 95th percentile of its own daily maximum temperatures from May through September of 2010 to 2014, so the threshold differs from place to place. Hu et al. took temperature from gridMET and set the threshold over May to September 2006-2010. Our panel starts in 2010, so we use PRISM and May to September 2010-2014. We count heat days in every month of the year, although 99% of them fall between May and September. Because the baseline is fixed at 2010-2014, a period that includes the very hot summers of 2011 and 2012, the thresholds are set by hot years. Later years therefore show fewer heat days than they would against a baseline from cooler years, and the 2010-2023 heat trend starts from two of the hottest years in the record.
+
+In the contiguous US, 177 districts have no PRISM record for May-September 2010-2014,
+because they first appear in the boundary files after 2014 (about half are in Vermont
+and Maine). Their 893 district-years (2016-2023) have missing heat days and missing
+multi-hazard counts rather than zeros.
 
 A district has a tropical storm day when StormR's wind field reached 18 m/s somewhere
 in the district during that storm (33 m/s for a hurricane) and the storm's IBTrACS
@@ -64,8 +88,13 @@ winds of at least 64 kt that day. Before the December 2026 audit, step 08 counte
 every day of an exposed storm's life, which overstated storm days about fivefold. The
 old count is kept as `days_tc_storm_or_hurricane_lifetime`.
 
-Finance results are in nominal dollars. Step 14 also writes a sensitivity table in
-2020 dollars (CPI-U) with each outcome trimmed to its 1st-99th percentile.
+Finance results, including the District Cost Database funding gap, are in 2020 dollars.
+Steps 11, 14 and 17 convert each year's current-dollar values with the BLS CPI-U annual
+average (series CUUR0000SA0, U.S. city average, all items) using the factors in
+`R/00_config.R`. Set `FINANCE_DOLLARS=nominal` to keep current-year dollars. Step 14 also
+writes `Table_finance_sensitivity_2020_trimmed_nominal.csv`, which sets the main
+estimates beside a version trimmed to each outcome's 1st-99th percentile and a nominal
+dollar version.
 
 ## Runtime and disk
 
@@ -91,6 +120,12 @@ several GB of RAM.
 Every reference below was checked against its DOI record or landing page on 2026-12-10.
 
 - Childs, M. L., Li, J., Wen, J., Heft-Neal, S., Driscoll, A., Wang, S., Gould, C. F., Qiu, M., Burney, J. & Burke, M. (2022). Daily local-level estimates of ambient wildfire smoke PM2.5 for the contiguous US. *Environmental Science & Technology* 56, 13607-13621. https://doi.org/10.1021/acs.est.2c02934. We downloaded the daily 10 km predictions (2006-2023) and the 10 km grid from the Stanford ECHO Lab at https://www.stanfordecholab.com/wildfire_smoke.
+- Hu, Y., Tian, C., Yue, X., Lei, Y., Cao, Y., Xu, R. & Guo, Y. (2025). Global high-resolution fire-sourced PM2.5 concentrations for 2000-2023. *Earth System Science Data* 17, 3741-3756. https://doi.org/10.5194/essd-17-3741-2025. Data on Zenodo at https://doi.org/10.5281/zenodo.15493914 (GFED version) and https://doi.org/10.5281/zenodo.15496596 (QFED version), CC BY 4.0. Smoke comparison only.
+- Wilkins, J. & Connolly, R. (2024). Wildland fire PM2.5 modeled estimates for the US from 2008-2018. Dryad, version 3, CC0. https://doi.org/10.5061/dryad.sxksn03b3. Downloaded by hand, because Dryad refuses scripted downloads. Smoke comparison only.
+- Qiu, M., Kelp, M., Heft-Neal, S., Jin, X., Gould, C. F., Tong, D. Q. & Burke, M. (2024). Evaluating chemical transport and machine learning models for wildfire smoke PM2.5: Implications for assessment of health impacts. *Environmental Science & Technology* 58, 22880-22893. https://doi.org/10.1021/acs.est.4c05922. Smoke comparison and station check only.
+- NOAA NESDIS Office of Satellite and Product Operations. Hazard Mapping System Fire and Smoke Product, daily smoke shapefiles 2010-2023. https://www.ospo.noaa.gov/products/land/hms.html. Smoke comparison only.
+- Hu, J. K., Trišović, A., Bakshi, A., Braun, D., Dominici, F. & Casey, J. A. (2025). Coexposure to extreme heat, wildfire burn zones, and wildfire smoke in the Western US from 2006 to 2020. *Science Advances* 11, eadq6453. https://doi.org/10.1126/sciadv.adq6453. Source of the heat and smoke day definitions and the smoke sensitivity analyses.
+- Casey, J. A., Kioumourtzoglou, M.-A., Padula, A., González, D. J. X., Elser, H., Aguilera, R., et al. (2024). Measuring long-term exposure to wildfire PM2.5 in California: Time-varying inequities in environmental burden. *Proceedings of the National Academy of Sciences* 121, e2306729121. https://doi.org/10.1073/pnas.2306729121. Source of the five long-term smoke metrics.
 - Wang, R., Shen, H., Zeng, C., Chen, J., Wang, Y. & Li, Y. (2025). A global land daily 10-km-resolution surface ozone dataset from 2013-2022. *Scientific Data* 12, 1710. https://doi.org/10.1038/s41597-025-05990-x. Data on Zenodo at https://doi.org/10.5281/zenodo.16683952.
 - Liu, R., Chu, L., Deziel, N. C. & Chen, K. (2026). Four-decade (1980-2023) surface ozone concentrations across the contiguous United States: fine-resolution estimates and health implications. *Environmental Science & Technology* 60, 14292-14306. https://doi.org/10.1021/acs.est.5c16412. Data on Yale Dataverse at https://doi.org/10.60600/YU/M1WT9R.
 - Knapp, K. R., Kruk, M. C., Levinson, D. H., Diamond, H. J. & Neumann, C. J. (2010). The International Best Track Archive for Climate Stewardship (IBTrACS). *Bulletin of the American Meteorological Society* 91, 363-376. https://doi.org/10.1175/2009BAMS2755.1
@@ -103,7 +138,7 @@ Every reference below was checked against its DOI record or landing page on 2026
 - Colorado Department of Education, Statewide Facility Assessment school results (export received by email, April 2026).
 - Maryland school facilities list (optional, not used in the paper). https://www.devmdschoolconstruction.org/web/facilities/list
 - Florida Department of Education, Florida Inventory of School Houses (FISH) (optional, not used in the paper). https://www.fldoe.org/finance/edual-facilities/fl-inventory-of-school-houses-fish.stml
-- School Finance Indicators Database, District Cost Database, 2026 v6 release. Albert Shanker Institute and Rutgers Graduate School of Education. https://schoolfinancedata.org/download-data/. The rebuild uses the 2026 v6 release, while the submitted manuscript used the 2025 release, so the funding gap figures may shift slightly.
+- Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org. We use it for non-commercial research under its data use agreement. Please cite it as above. The rebuild uses the 2026 v6 release, while the submitted manuscript used the 2025 release, so the funding gap figures may shift slightly.
 
 ## Website
 

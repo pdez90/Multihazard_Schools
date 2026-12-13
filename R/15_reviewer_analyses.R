@@ -27,6 +27,8 @@ suppressPackageStartupMessages({
 })
 
 rev_dir <- if (ANALYSIS_WINDOW == "main") file.path(OUTPUT_DIR, "revision") else file.path(OUTPUT_DIR, "revision", paste0("window_", WINDOW_TAG))
+if (SMOKE_MAIN != "gt0") rev_dir <- file.path(OUTPUT_DIR, "revision", paste0("smoke_", SMOKE_MAIN))
+if (COEXP_DAYS == 2L) rev_dir <- file.path(OUTPUT_DIR, "revision", "window2day")
 dir.create(rev_dir, recursive = TRUE, showWarnings = FALSE)
 YEARS <- ANALYSIS_YEARS
 # Wang ozone covers only 2013-2022, so the ozone comparison in section A uses the years every

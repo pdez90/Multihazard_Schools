@@ -90,6 +90,23 @@ WFBZ_DIR     <- file.path(RAW_DIR, "wfbz")
 WFBZ_GEOJSON <- file.path(WFBZ_DIR, "wfbz_disasters_2000-2025.geojson")
 COEXP_SUBDIR <- switch(OZONE_MAIN, liu = "coexposure_outputs_liu", liumax = "coexposure_outputs_liumax",
   wang = "coexposure_outputs_wang137")
+# Smoke day rule for the multi-hazard counts. The main analysis counts a smoke day when the
+# district's smoke PM2.5 is above 0. Two sensitivity analyses rerun steps 08-15 in a parallel
+# folder with a different daily smoke rule:
+#   SMOKE_MAIN=gt5   smoke PM2.5 above 5 ug/m3 (folder ending _smokegt5)
+#   SMOKE_MAIN=wave  smoke-wave days, days inside a run of 2+ consecutive days above
+#                    15 ug/m3 (Casey et al. 2024) (folder ending _smokewave)
+# In those folders the primary hazard set, days_smoke_gt0 and every multi-hazard count use the
+# new rule. Heat, ozone, storm and burn days are unchanged, so only the smoke rule differs.
+SMOKE_MAIN <- Sys.getenv("SMOKE_MAIN", "gt0")
+stopifnot(SMOKE_MAIN %in% c("gt0", "gt5", "wave"))
+if (SMOKE_MAIN == "gt5") COEXP_SUBDIR <- paste0(COEXP_SUBDIR, "_smokegt5")
+if (SMOKE_MAIN == "wave") COEXP_SUBDIR <- paste0(COEXP_SUBDIR, "_smokewave")
+# Coexposure window for the multi-hazard counts. 1 (main): hazards co-occur when they fall on
+# the same day. 2: the same day or adjacent days (Hu et al. 2025), in a folder ending _window2day.
+COEXP_DAYS <- as.integer(Sys.getenv("COEXP_DAYS", "1"))
+stopifnot(COEXP_DAYS %in% c(1L, 2L))
+if (COEXP_DAYS == 2L) COEXP_SUBDIR <- paste0(COEXP_SUBDIR, "_window2day")
 COEXP_SUBDIR <- Sys.getenv("COEXP_SUBDIR_OVERRIDE", COEXP_SUBDIR)   # for tests against another run
 COEXP_DIR <- file.path(DERIVED_DIR, COEXP_SUBDIR)
 FINAL_DIR <- file.path(COEXP_DIR, "final_analytic_panel")
@@ -167,3 +184,17 @@ stopifnot(COOLING_MAIN %in% c("central", "refrigerated"))
 COOLING_LABELS <- c(central = "Campus lacks central cooling (pp)", refrigerated = "Campus has no refrigerated cooling (pp)")
 COOLING_SHORT  <- c(central = "without central cooling", refrigerated = "without any refrigerated cooling")
 COOLING_SENS   <- setdiff(names(COOLING_LABELS), COOLING_MAIN)
+
+# Dollars. Finance outcomes (Urban Institute F-33 revenue, spending and debt per pupil) and the
+# District Cost Database funding gap are reported in current-year dollars. The main analysis
+# converts every per-pupil dollar amount to 2020 dollars with the BLS CPI-U annual average
+# (series CUUR0000SA0, U.S. city average, all items, 1982-84 = 100). Set FINANCE_DOLLARS=nominal
+# to keep current-year dollars.
+FINANCE_DOLLARS <- Sys.getenv("FINANCE_DOLLARS", "2020")
+stopifnot(FINANCE_DOLLARS %in% c("2020", "nominal"))
+CPI_U_ANNUAL <- c(`2009` = 214.537, `2010` = 218.056, `2011` = 224.939, `2012` = 229.594, `2013` = 232.957,
+                  `2014` = 236.736, `2015` = 237.017, `2016` = 240.007, `2017` = 245.120, `2018` = 251.107,
+                  `2019` = 255.657, `2020` = 258.811, `2021` = 270.970, `2022` = 292.655, `2023` = 304.702)
+DOLLAR_LABEL <- if (FINANCE_DOLLARS == "2020") "2020 dollars" else "nominal dollars"
+# Multiply a current-year dollar amount by this factor to express it in 2020 dollars.
+to_2020_factor <- function(year) unname(CPI_U_ANNUAL["2020"] / CPI_U_ANNUAL[as.character(year)])
