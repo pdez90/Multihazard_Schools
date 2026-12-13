@@ -288,6 +288,11 @@ baseline <- heat_daily[
 ]
 
 heat_daily <- merge(heat_daily, baseline, by = "join_id", all.x = TRUE)
+# Districts with no May-September 2010-2014 PRISM record (mostly districts that first appear
+# after 2014) have no heat baseline. Their heat days are unknown, not zero, so heat and every
+# multi-hazard count are set to missing for them after aggregation (December 2026 audit).
+heat_no_baseline_ids <- setdiff(unique(std_join_id(district_saipe_panel_final$join_id)), baseline$join_id)
+cat("Districts with no heat baseline:", length(heat_no_baseline_ids), "\n")
 
 heat_daily[, heat_eh_paper := as.integer(
   !is.na(p95_tmax_c) &
@@ -541,51 +546,77 @@ if (is.na(storm_id_col) || is.na(time_col)) {
 ib[, storm_id := as.character(get(storm_id_col))]
 ib[, storm_time := as.POSIXct(get(time_col), tz = "UTC")]
 
+# Storm days. The StormR exposure in R/04 says whether any part of a district saw winds of
+# at least 18 m/s (33 m/s for hurricanes) at some point in a storm's life. It does not say on
+# which days. An earlier version counted every day from the storm's first to its last track
+# point, which includes days when the storm was far out at sea. Here a district counts a
+# storm day only on dates when a track point lay within TC_NEAR_KM of the district's
+# boundary. A hurricane day also needs track winds of at least 64 kt on that date. If no
+# track point came that close (a very wide wind field), the date of closest approach is used,
+# so every district that StormR marks as exposed keeps at least one day.
+# The old whole-lifetime count is kept as days_tc_storm_or_hurricane_lifetime for comparison.
+# (December 2026 audit. A time-resolved StormR wind field needed over 100 GB of memory.)
+TC_NEAR_KM <- 300
+ib[, date := as.Date(storm_time)]
+ib[, season_num := as.integer(sub("^[A-Z]+_.*_([0-9]{4})_[^_]+$", "\\1", storm_id))]
+tc_exp[, season := as.integer(sub("^[A-Z]+_.*_([0-9]{4})_[^_]+$", "\\1", storm_id))]
+tc_exp <- tc_exp[!is.na(season) & storm_id %in% ib$storm_id]
+
 storm_dates <- ib[
   !is.na(storm_id) & !is.na(storm_time),
-  .(
-    storm_start = as.Date(min(storm_time, na.rm = TRUE)),
-    storm_end = as.Date(max(storm_time, na.rm = TRUE))
-  ),
+  .(storm_start = as.Date(min(storm_time, na.rm = TRUE)), storm_end = as.Date(max(storm_time, na.rm = TRUE))),
   by = storm_id
 ]
-
-tc_exp <- merge(tc_exp, storm_dates, by = "storm_id", all.x = TRUE)
-tc_exp <- tc_exp[!is.na(storm_start) & !is.na(storm_end)]
-
-if (nrow(tc_exp) == 0) {
-
-  tc_daily <- data.table(
-    join_id = character(),
-    date = as.Date(character()),
-    tc_storm_or_hurricane = integer(),
-    tc_hurricane = integer()
-  )
-
+tc_life <- merge(tc_exp, storm_dates, by = "storm_id")
+tc_daily_lifetime <- if (nrow(tc_life) == 0) {
+  data.table(join_id = character(), date = as.Date(character()),
+             tc_storm_or_hurricane_lifetime = integer(), tc_hurricane_lifetime = integer())
 } else {
-
-  tc_daily <- rbindlist(lapply(seq_len(nrow(tc_exp)), function(i) {
-    rr <- tc_exp[i]
-
-    data.table(
-      join_id = rr$join_id,
-      date = seq(rr$storm_start, rr$storm_end, by = "day"),
-      tc_storm_or_hurricane = rr$tc_storm_or_hurricane,
-      tc_hurricane = rr$tc_hurricane
-    )
-  }), fill = TRUE)
-
-  tc_daily <- tc_daily[date >= date_start & date <= date_end]
-
-  tc_daily <- tc_daily[
-    ,
-    .(
-      tc_storm_or_hurricane = as.integer(any(tc_storm_or_hurricane == 1, na.rm = TRUE)),
-      tc_hurricane = as.integer(any(tc_hurricane == 1, na.rm = TRUE))
-    ),
-    by = .(join_id, date)
-  ]
+  tc_life[, .(date = seq(storm_start, storm_end, by = "day")), by = .(join_id, storm_id, tc_storm_or_hurricane, tc_hurricane)][
+    date >= date_start & date <= date_end,
+    .(tc_storm_or_hurricane_lifetime = as.integer(any(tc_storm_or_hurricane == 1L)),
+      tc_hurricane_lifetime = as.integer(any(tc_hurricane == 1L))),
+    by = .(join_id, date)]
 }
+
+old_s2_tc <- sf::sf_use_s2(); sf::sf_use_s2(FALSE)
+tc_geom <- districts_panel %>% dplyr::select(join_id, year) %>% st_transform(5070)
+tc_geom <- tc_geom[tc_geom$join_id %in% unique(tc_exp$join_id), ]
+ib_sf <- st_transform(st_as_sf(ib[!is.na(lon) & !is.na(lat), .(storm_id, date, wind, lon, lat)],
+                               coords = c("lon", "lat"), crs = 4326), 5070)
+tc_near_list <- lapply(split(tc_exp, by = "storm_id"), function(ee) {
+  sid <- ee$storm_id[1]
+  pts <- ib_sf[ib_sf$storm_id == sid, ]
+  gg <- tc_geom[tc_geom$year == ee$season[1] & tc_geom$join_id %in% ee$join_id, ]
+  if (nrow(pts) == 0 || nrow(gg) == 0) return(NULL)
+  dkm <- matrix(as.numeric(st_distance(gg, pts)), nrow = nrow(gg)) / 1000
+  out <- rbindlist(lapply(seq_len(nrow(gg)), function(k) {
+    d <- dkm[k, ]
+    near <- d <= TC_NEAR_KM
+    if (!any(near)) near <- d == min(d)
+    hur_ok <- near & pts$wind >= 64
+    if (!any(hur_ok)) hur_ok <- near & d == min(d[near])
+    data.table(join_id = gg$join_id[k], date = pts$date[near], hur_date = pts$date[near] %in% pts$date[hur_ok])
+  }))
+  out <- merge(out, ee[, .(join_id, tc_storm_or_hurricane, tc_hurricane)], by = "join_id")
+  out[, .(tc_storm_or_hurricane = as.integer(any(tc_storm_or_hurricane == 1L)),
+          tc_hurricane = as.integer(any(tc_hurricane == 1L & hur_date))), by = .(join_id, date)]
+})
+sf::sf_use_s2(old_s2_tc)
+tc_daily <- rbindlist(tc_near_list, fill = TRUE)
+if (nrow(tc_daily) == 0) {
+  tc_daily <- data.table(join_id = character(), date = as.Date(character()),
+                         tc_storm_or_hurricane = integer(), tc_hurricane = integer())
+}
+tc_daily <- tc_daily[date >= date_start & date <= date_end,
+                     .(tc_storm_or_hurricane = max(tc_storm_or_hurricane), tc_hurricane = max(tc_hurricane)),
+                     by = .(join_id, date)]
+tc_daily <- merge(tc_daily, tc_daily_lifetime, by = c("join_id", "date"), all = TRUE)
+for (cc in c("tc_storm_or_hurricane", "tc_hurricane", "tc_storm_or_hurricane_lifetime", "tc_hurricane_lifetime")) {
+  tc_daily[is.na(get(cc)), (cc) := 0L]
+}
+cat("TC storm days (near-track rule):", sum(tc_daily$tc_storm_or_hurricane),
+    " whole-lifetime rule:", sum(tc_daily$tc_storm_or_hurricane_lifetime), "\n")
 
 cat("TC daily rows:", format(nrow(tc_daily), big.mark = ","), "\n")
 
@@ -732,6 +763,8 @@ hazard_flags <- c(
   "ozone_ge140_ugm3",
   "tc_storm_or_hurricane",
   "tc_hurricane",
+  "tc_storm_or_hurricane_lifetime",
+  "tc_hurricane_lifetime",
   "wildfire_burn_any"
 )
 
@@ -828,6 +861,8 @@ rename_map <- c(
   ozone_ge140_ugm3 = "days_ozone_ge140_ugm3",
   tc_storm_or_hurricane = "days_tc_storm_or_hurricane",
   tc_hurricane = "days_tc_hurricane",
+  tc_storm_or_hurricane_lifetime = "days_tc_storm_or_hurricane_lifetime",
+  tc_hurricane_lifetime = "days_tc_hurricane_lifetime",
   wildfire_burn_any = "days_wildfire_burn_any",
   any_primary_hazard = "days_any_primary_hazard",
   any_supplementary_hazard = "days_any_supplementary_hazard",
@@ -839,6 +874,12 @@ for (old in names(rename_map)) {
     setnames(district_year_hazard_coexposure, old, rename_map[[old]])
   }
 }
+
+heat_dep_cols <- grep("heat|^primary_|^supplementary_|any_primary|any_supplementary|total_hazard_days",
+                      names(district_year_hazard_coexposure), value = TRUE)
+district_year_hazard_coexposure[join_id %in% heat_no_baseline_ids, (heat_dep_cols) := NA]
+cat("District-years set to missing for heat-based outcomes:",
+    district_year_hazard_coexposure[join_id %in% heat_no_baseline_ids, .N], "\n")
 
 # Keep original daily ozone MDA8 annual summaries too.
 # Annual exceedance days are already stored as days_ozone_ge140_ugm3 above
@@ -1093,6 +1134,8 @@ if (file.exists(in_fst)) {
     "ozone_ge140_ugm3",
     "tc_storm_or_hurricane",
     "tc_hurricane",
+    "tc_storm_or_hurricane_lifetime",
+    "tc_hurricane_lifetime",
     "wildfire_burn_any"
   )
 
@@ -1157,6 +1200,8 @@ hazard_vars_all <- intersect(
     "ozone_ge140_ugm3",
     "tc_storm_or_hurricane",
     "tc_hurricane",
+    "tc_storm_or_hurricane_lifetime",
+    "tc_hurricane_lifetime",
     "wildfire_burn_any"
   ),
   names(district_day)
@@ -1595,6 +1640,11 @@ fwrite(combo_sanity, sub("\\.csv$", "_combo_sanity.csv", out_diag))
 # ------------------------------------------------------------
 # 11) SAVE
 # ------------------------------------------------------------
+# Districts with no heat baseline: heat and every multi-hazard count are unknown (December 2026 audit).
+heat_dep_cols2 <- grep("heat|^primary_|^supp_|any_primary|any_supp|total_hazard", names(district_year), value = TRUE)
+district_year[join_id %in% heat_no_baseline_ids, (heat_dep_cols2) := NA]
+cat("District-years with missing heat-based outcomes:", district_year[join_id %in% heat_no_baseline_ids, .N], "\n")
+
 save(
   district_year,
   primary_vars,

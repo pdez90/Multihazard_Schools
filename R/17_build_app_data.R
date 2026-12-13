@@ -61,12 +61,14 @@ hazards <- c(
 # 1) District-year panel
 # ------------------------------------------------------------
 panel_file <- file.path(final, "district_year_final_analytic_panel_directory_dcd.fst")
-keep_cols <- c("join_id", "year", "district_name", "enrollment", "pct_hispanic", "pct_black",
+keep_cols <- c("join_id", "year", "district_name", "enrollment_total", "pct_hispanic", "pct_black",
                "pct_asian", "pct_aian", "pct_white", "nces_locale_group4", "est_population_5_17_poverty_pct",
                unname(hazards), "rev_total_pp", "rev_local_pp", "rev_local_prop_tax_pp",
                "rev_state_pp", "rev_fed_pp", "dcd_fundinggap", "dcd_funding_gap_pct_predcost")
 avail <- names(read_fst(panel_file, from = 1, to = 1))
 dy <- as.data.table(read_fst(panel_file, columns = intersect(keep_cols, avail)))
+# enrollment_total covers every year. The finance file's enrollment column stops in 2020.
+if ("enrollment_total" %in% names(dy)) setnames(dy, "enrollment_total", "enrollment")
 setnames(dy, unname(hazards), names(hazards))
 dy[, join_id := std_id(join_id)]
 dy[, st := substr(join_id, 1, 2)]

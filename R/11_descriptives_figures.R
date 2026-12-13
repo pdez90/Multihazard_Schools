@@ -2127,7 +2127,7 @@ combo_labels <- function(x) {
     str_replace("^primary_", "") |>
     str_replace_all("__and__", " + ") |>
     str_replace_all("heat_eh_paper", "Heat") |>
-    str_replace_all("ozone_ge140_ugm3", "Ozone >= 140") |>
+    str_replace_all("ozone_ge140_ugm3", "Ozone >= 70 ppb") |>
     str_replace_all("smoke_gt0", "Smoke > 0") |>
     str_replace_all("tc_storm_or_hurricane", "Tropical storm") |>
     str_replace_all("wildfire_burn_any", "Wildfire burn")

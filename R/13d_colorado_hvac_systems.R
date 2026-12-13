@@ -128,8 +128,12 @@ sys[, room_unit := cooling_kind == "refrigerated" & grepl("window ac|thru-wall|t
 # Food-service refrigeration (kitchen coolers, freezers, walk-ins) is never space cooling.
 central_pat <- paste(c("chiller", "cooling tower", "chilled water", "chilled-water", "ice storage", "condenser water",
                        "rooftop unitary ac", "rooftop ac", "unitary ac", "furnace with ac", "vrf", "vrv",
-                       "water source heat pump", "4 pipe", "6 to 50 ton", "11 to 50 tons", "packaged cooling",
+                       "water source heat pump", "heat pump - water source", "geotherm", "rooftop unit - cooling",
+                       "rooftop unitary - cooling", "4 pipe", "6 to 50 ton", "11 to 50 tons", "packaged cooling",
                        "cooling systems - "), collapse = "|")
+# Ground-source (geothermal) heat pumps condition whole buildings, so they count as central.
+# A sensitivity table below counts them as spot instead (December 2026 audit).
+ground_source_pat <- "heat pump - ground source|ground source heat pump"
 spot_pat <- paste(c("split", "0 to 5 ton", "0 to 10 tons", "window", "thru-wall", "through-wall", "residential",
                     "\\bdx\\b", "heat pump", "air condition", "condensing unit", "compressor and condenser"), collapse = "|")
 food_pat <- "kitchen|cooler & freezer|cooler and freezer|walk-in|freezer|refrigeration system"
@@ -137,6 +141,7 @@ sys[, cooling_tier := fcase(
   cooling_kind != "refrigerated", "none",
   grepl(food_pat, nm), "food refrigeration",
   grepl(central_pat, nm), "central",
+  grepl(ground_source_pat, nm), "central",
   grepl(spot_pat, nm), "spot",
   default = "generic")]
 
@@ -346,6 +351,19 @@ tiers[, pct := 100 * campuses / sum(campuses), by = scope]
 fwrite(dcast(tiers, scope ~ cooling_tier, value.var = "campuses", fill = 0), file.path(tab_dir, "Table_SI_CO_cooling_tiers.csv"))
 fwrite(sys[cooling_tier != "none", .N, by = .(cooling_tier, system_name)][order(cooling_tier, -N)],
        file.path(tab_dir, "CHECK_CO_cooling_tier_system_names.csv"))
+# Sensitivity: ground-source heat pumps counted as spot cooling instead of central.
+gs_campus <- sys[, .(central_wo_gs = any(cooling_tier == "central" & !(grepl(ground_source_pat, nm) & !grepl(central_pat, nm)))),
+                 by = .(district_name, campus_name)]
+gs_campus <- merge(campus_all[, .(district_name, campus_name, urbanicity, no_central_cooling)], gs_campus,
+                   by = c("district_name", "campus_name"), all.x = TRUE)
+gs_tab <- rbind(
+  gs_campus[, .(scope = "All matched campuses", campuses = .N, pct_no_central_main = mean(no_central_cooling),
+                pct_no_central_ground_source_as_spot = 100 * mean(!central_wo_gs, na.rm = TRUE))],
+  gs_campus[urbanicity %in% c("City", "Suburb", "Town", "Rural"), .(campuses = .N, pct_no_central_main = mean(no_central_cooling),
+                pct_no_central_ground_source_as_spot = 100 * mean(!central_wo_gs, na.rm = TRUE)), by = .(scope = urbanicity)],
+  gs_campus[grepl("^Denver County", district_name), .(scope = "Denver Public Schools", campuses = .N, pct_no_central_main = mean(no_central_cooling),
+                pct_no_central_ground_source_as_spot = 100 * mean(!central_wo_gs, na.rm = TRUE))], use.names = TRUE)
+fwrite(gs_tab, file.path(tab_dir, "Table_SI_CO_cooling_ground_source_sensitivity.csv"))
 
 # ------------------------------------------------------------
 # 6) Figure: share of campuses without cooling (main measure)

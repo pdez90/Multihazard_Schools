@@ -53,6 +53,19 @@ the files that no script can download. Everything the scripts write goes in
 
 A district has a heat day when its mean daily maximum temperature reaches both
 its own May-September 2010-2014 95th percentile and 90 F.
+Districts with no May-September 2010-2014 PRISM record (a few hundred, mostly in
+Vermont and Maine, that first appear after 2014) have missing heat days and missing
+multi-hazard counts.
+
+A district has a tropical storm day when StormR's wind field reached 18 m/s somewhere
+in the district during that storm (33 m/s for a hurricane) and the storm's IBTrACS
+track passed within 300 km of the district that day. A hurricane day also needs track
+winds of at least 64 kt that day. Before the December 2026 audit, step 08 counted
+every day of an exposed storm's life, which overstated storm days about fivefold. The
+old count is kept as `days_tc_storm_or_hurricane_lifetime`.
+
+Finance results are in nominal dollars. Step 14 also writes a sensitivity table in
+2020 dollars (CPI-U) with each outcome trimmed to its 1st-99th percentile.
 
 ## Runtime and disk
 

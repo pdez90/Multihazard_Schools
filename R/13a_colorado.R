@@ -469,7 +469,7 @@ co_raw_joined[, `:=`(
 
 manual_id_xwalk <- data.table(
   facility_regex = c(
-    "south\\s*conejos", "plateau\\s*valley", "platte\\s*valley", "platte\\s*canyon",
+    "south\\s*conejos", "plateau\\s*valley", "platte\\s*valley.*re[- ]?3", "platte\\s*canyon",
     "bayfield", "boulder\\s*valley", "calhan", "cheraw", "cherry\\s*creek",
     "cheyenne\\s*mountain", "colorado\\s*springs", "dolores\\s*county",
     "kiowa\\s*county|kiowa\\s*re[- ]?1", "kiowa\\s*c[- ]?2", "eads\\s*re[- ]?1",
@@ -488,7 +488,9 @@ manual_id_xwalk <- data.table(
     "johnstown|milliken", "weld.*re[- ]?3j", "hi[- ]?plains", "academy\\s*20",
     "adams\\s*county\\s*14", "aspen", "greeley", "harrison", "littleton", "mapleton",
     "pueblo\\s*city", "trinidad", "upper\\s*rio", "moffat\\s*2", "arriba|flagler",
-    "de\\s*beque", "sanford", "silverton"
+    "de\\s*beque", "sanford", "silverton",
+    # Added in the December 2026 audit: these three districts were dropped before.
+    "27j", "estes\\s*park", "creede", "platte\\s*valley.*re[- ]?7"
   ),
   join_id = c(
     "0802130", "0803030", "0806000", "0802370", "0802400", "0802490", "0802730",
@@ -500,11 +502,11 @@ manual_id_xwalk <- data.table(
     "0802850", "0803630", "0804020", "0804050", "0805520", "0805640", "0806030",
     "0806060", "0807350", "0803870", "0802340", "0803360", "0807230", "0806480",
     "0802790", "0803720", "0804380", "0802310", "0806780", "0802550", "0803120",
-    "0807200", "0804440", "0806720", "0806930", "0806930", "0803600", "0803930",
+    "0807200", "0804440", "0806720", "0806930", "0806000", "0803600", "0803930",
     "0806690", "0806300", "0805370", "0804200", "0804830", "0804920", "0806510",
     "0801920", "0801950", "0802280", "0804410", "0804530", "0805310", "0805550",
     "0806120", "0806960", "0803300", "0805700", "0802260", "0803240", "0806390",
-    "0806570"
+    "0806570", "0802580", "0803810", "0803150", "0804950"
   )
 )
 
@@ -547,7 +549,7 @@ hard_override <- function(pattern, correct_join_id, label) {
 }
 
 hard_override("^\\s*mountain\\s*valley\\s*re\\s*1\\s*$", "0806300", "mountain_valley")
-hard_override("^\\s*platte\\s*valley\\s*re[- ]?7\\s*$", "0806000", "platte_valley")
+hard_override("^\\s*platte\\s*valley\\s*re[- ]?7\\s*$", "0804950", "platte_valley")
 hard_override("^\\s*eads\\s*re[- ]?1\\s*$", "0803510", "eads_re1")
 
 exact_xwalk <- unique(panel_names[, .(
@@ -717,7 +719,8 @@ geom_names <- tolower(paste(
 ))
 
 co_geom$join_id_before_name_patch <- co_geom$join_id
-co_geom$join_id[grepl("platte\\s*valley", geom_names)] <- "0806000"
+co_geom$join_id[grepl("platte\\s*valley.*re[- ]?3", geom_names)] <- "0806000"
+co_geom$join_id[grepl("platte\\s*valley.*re[- ]?7", geom_names)] <- "0804950"
 co_geom$join_id[grepl("eads|kiowa\\s*county", geom_names)] <- "0803510"
 
 map_data <- merge(

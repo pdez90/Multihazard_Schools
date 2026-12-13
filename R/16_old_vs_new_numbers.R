@@ -208,7 +208,7 @@ rows <- list(
   list("Results p18", "Maryland smoke, mean facility age (years)", 5.56, 2.43, quote(g_md("facility_age_mean", "Smoke >0 ug/m3")))
 )
 
-ozone_terms <- "ozone|Ozone|3\\+|2\\+|Q1|Q4|single hazard|Northeast|Suburban ozone"
+ozone_terms <- "ozone|Ozone|3\\+|2\\+|ozone Q1|ozone Q4|single hazard|Northeast|Suburban ozone"
 
 # The manuscript used 2013-2022, so the rebuilt values that sit beside it use the same years
 # (the sensitivity window). The main analysis now covers 2010-2023, and its values get their
@@ -249,7 +249,7 @@ digits_of <- function(x) {
   ifelse(grepl("\\.", s), nchar(sub(".*\\.", "", s)), 0L)
 }
 out[, reproduced := !is.na(rebuilt_value) &
-      abs(round(rebuilt_value, digits_of(manuscript_value)) - manuscript_value) <= 10^-digits_of(manuscript_value) + 1e-9]
+      abs(round(rebuilt_value, digits_of(manuscript_value)) - manuscript_value) < 0.5 * 10^-digits_of(manuscript_value)]
 
 # Reason for any difference.
 out[, involves_ozone := grepl(ozone_terms, quantity) | grepl("Table S16|Table S17|Tables S18", location) & grepl("hazards", quantity)]
@@ -271,6 +271,9 @@ out[, involves_ozone := NULL]
 out[, sign_flipped := !is.na(rebuilt_value) & sign(rebuilt_value) != sign(manuscript_value) & manuscript_value != 0]
 out[, significant_before := !is.na(manuscript_se) & abs(manuscript_value / manuscript_se) >= 1.96]
 out[, significant_now := !is.na(rebuilt_se) & abs(rebuilt_value / rebuilt_se) >= 1.96]
+# The resubmission's main window is 2010-2023, so flag sign flips and significance there too.
+out[, sign_flipped_main := !is.na(main_2010_2023_value) & sign(main_2010_2023_value) != sign(manuscript_value) & manuscript_value != 0]
+out[, significant_main := !is.na(main_2010_2023_se) & abs(main_2010_2023_value / main_2010_2023_se) >= 1.96]
 
 num_cols <- c("rebuilt_value", "rebuilt_se", "change", "rel_change_pct", "main_2010_2023_value", "main_2010_2023_se",
               "wang137_value", "wang137_se", "liu_highest_cell_2010_2023_value")

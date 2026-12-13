@@ -2820,34 +2820,34 @@
       "checksum": "be67c96853562d0459618e4ba3d90338"
     },
     "about.md": {
-      "checksum": "42e225c649c6aa9f1e4d30534a6d3cec"
+      "checksum": "a9b6d6470a16d8feb154eacfd2de66d6"
     },
     "app.R": {
-      "checksum": "e5f6214e7f65c2bb89ae160f16648cf2"
+      "checksum": "f50ee6428d213a7f60ec2d2c294d8bac"
     },
     "data/data_dictionary.csv": {
       "checksum": "6e5eaed240dbb724eff8ccd1775fe641"
     },
     "data/disparities.rds": {
-      "checksum": "2a38c537af499d7e1812695239c8bb6b"
+      "checksum": "de022f3e1cbb3b4f86c49fc10a1b00f3"
     },
     "data/district_year.fst": {
-      "checksum": "21454dece69a5a5c24efe4f5a1676f42"
+      "checksum": "af3bdbef9ee8eeee09adc8cff23c0ebd"
     },
     "data/districts.rds": {
       "checksum": "1dc5111874156f19e115ff5fa898216e"
     },
     "data/finance.rds": {
-      "checksum": "e5cb86e3e6bac965aefdba7f503da739"
+      "checksum": "7853068341e566ceac28eb3f5494b3f4"
     },
     "data/ozone.rds": {
-      "checksum": "2dee5f2071a0260239cf3c295b287e92"
+      "checksum": "085132956f363cfa8c489c91adb7d237"
     },
     "data/states_models.rds": {
-      "checksum": "b1ff01aef989310da44bb0c01e5d35aa"
+      "checksum": "baaddb286296aac2d064757cbf9e56e1"
     },
     "data/trends.rds": {
-      "checksum": "5a3f5abfe378e7c0966bfb17c7f4c19e"
+      "checksum": "abffbf35e6c36e51f79eacfd9ca6c5c1"
     }
   },
   "users": null

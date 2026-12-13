@@ -328,6 +328,28 @@ national_finance_results <- rbindlist(lapply(finance_vars, function(y) {
     run_finance_model(y, x, dt)
   }), fill = TRUE)
 }), fill = TRUE)
+national_finance_results[, dollars := "nominal"]
+
+# Sensitivity (December 2026 audit): the main models use nominal dollars with no trimming.
+# Here per-pupil dollar outcomes are converted to 2020 dollars with the BLS CPI-U annual
+# average (U.S. city average, all items) and trimmed to each outcome's 1st-99th percentile.
+cpi_u <- data.table(year = 2010:2020, cpi = c(218.056, 224.939, 229.594, 232.957, 236.736, 237.017,
+                                              240.007, 245.120, 251.107, 255.657, 258.811))
+dt_real <- merge(copy(dt), cpi_u, by = "year")
+pp_vars <- grep("_pp$", finance_vars, value = TRUE)
+for (v in pp_vars) {
+  dt_real[, (v) := get(v) * 258.811 / cpi]
+  qq <- quantile(dt_real[[v]], c(0.01, 0.99), na.rm = TRUE)
+  dt_real[get(v) < qq[1] | get(v) > qq[2], (v) := NA_real_]
+}
+finance_sens_cpi_trim <- rbindlist(lapply(pp_vars, function(y) {
+  rbindlist(lapply(unname(hazard_vars), function(x) run_finance_model(y, x, dt_real)), fill = TRUE)
+}), fill = TRUE)
+finance_sens_cpi_trim[, dollars := "2020 dollars (CPI-U), trimmed 1st-99th percentile"]
+finance_sens_cpi_trim <- merge(finance_sens_cpi_trim,
+  national_finance_results[, .(outcome, hazard, estimate_main_nominal = estimate, p_main_nominal = p)],
+  by = c("outcome", "hazard"), all.x = TRUE)
+fwrite(finance_sens_cpi_trim, file.path(tables_dir, "Table_finance_sensitivity_cpi2020_trimmed.csv"))
 
 national_finance_results[, outcome_label := finance_labels[outcome]]
 national_finance_results[, hazard_label := names(hazard_vars)[match(hazard, unname(hazard_vars))]]

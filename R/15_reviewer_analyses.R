@@ -179,7 +179,7 @@ add_q <- function(d, p_col, family_cols) {
   d[]
 }
 race_dir <- file.path(RESULTS_DIR, paste0("race_disparity_outputs_", WINDOW_TAG, "_CONUS_DC_UPDATED"), "tables")
-fin_dir  <- file.path(FINAL_DIR, "national_finance_heterogeneity_analysis_UPDATED", "tables")
+fin_dir  <- file.path(RESULTS_FINAL_DIR, "national_finance_heterogeneity_analysis_UPDATED", "tables")
 b_out <- list()
 f <- file.path(race_dir, "race_disparity_regression_results_all_models.csv")
 if (file.exists(f)) {
@@ -228,6 +228,8 @@ if (file.exists(dd_file)) {
   dd <- dd[year %in% YEARS]
   dd[, join_id := std_join_id(join_id)]
   dd <- dd[substr(join_id, 1, 2) %in% names(state_abb)]
+  # Districts without a heat baseline have unknown heat days, so they are left out here too.
+  dd <- dd[paste(join_id, year) %in% dt[!is.na(days_heat_eh_paper), paste(join_id, year)]]
   for (cc in day_cols) dd[is.na(get(cc)), (cc) := 0L]
   dd[, n_haz := rowSums(.SD), .SDcols = unname(day_cols)]
   pairs <- combn(names(day_cols), 2, simplify = FALSE)

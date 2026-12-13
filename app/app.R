@@ -158,7 +158,7 @@ ui <- page_navbar(
 
   nav_panel(
     "Hazard map",
-    summary_box("Wildfire smoke now reaches almost every school district in the country. The average district saw 21 smoke days in 2010 and 153 in 2023, and the heaviest smoke from 2010 to 2023 fell across the Plains and the Midwest, from Oklahoma and Kansas up through Iowa and Minnesota. Extreme heat runs highest in Arizona, Nevada, Florida and California, tropical storms stay close to the Gulf and Atlantic coasts, and ozone above the federal standard is rare outside California. Choose a hazard and a year, then click any district to follow its own record over time."),
+    summary_box("Wildfire smoke now reaches almost every school district in the country. The average district saw 21 smoke days in 2010 and 153 in 2023, and the heaviest smoke from 2010 to 2023 fell across the Plains and the Midwest, from Oklahoma and Kansas up through Iowa and Minnesota. Extreme heat runs highest in Arizona, Nevada, Florida and California, tropical storms stay close to the Gulf and Atlantic coasts, and ozone above the federal standard is highest in California, with smaller pockets along the Northeast corridor and around Chicago. Choose a hazard and a year, then click any district to follow its own record over time."),
     layout_sidebar(
       sidebar = sidebar(
         width = 330,
@@ -176,7 +176,7 @@ ui <- page_navbar(
 
   nav_panel(
     "Trends",
-    summary_box("Wildfire smoke days rose strongly from 2010 to 2023, by almost seven days a year in the average district, and they rose in every window we tested. Extreme heat swings with hot summers instead of climbing steadily. 2011 and 2012 were the hottest years in our record, so heat days show no clear trend over the full period even though they climb from 2013 to 2022. Days with two or more hazards rose slowly, by about one day every five years, and ozone days above the federal standard fell. The hazards also tend to arrive together. Districts saw about 2.6 times as many days with two or more hazards, and about 16 times as many with three or more, as they would if each hazard kept its own schedule."),
+    summary_box("Wildfire smoke days rose strongly from 2010 to 2023, by almost seven days a year in the average district, and they rose in every window we tested. Extreme heat swings with hot summers instead of climbing steadily. 2011 and 2012 were the hottest years in our record, so heat days dip slightly over the full period, by about a tenth of a day a year, even though they climb from 2013 to 2022. Days with two or more hazards rose slowly, by about one day every five to six years, and ozone days above the federal standard fell. The hazards also tend to arrive together. Districts saw about 2.7 times as many days with two or more hazards, and about 18 times as many with three or more, as they would if each hazard kept its own schedule."),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
@@ -195,7 +195,7 @@ ui <- page_navbar(
              note(paste0("Each bar compares how often a combination happened from ", MAIN_TEXT, " with how often it would happen if each hazard arrived independently. A value of 3 means three times as often as chance would predict. Combinations that occur on fewer than 0.01 days a year are left out.")))
       ),
       card(card_header("How much each hazard changed per year depends on the years you start and end with"),
-           note("Each bar shows the average yearly change in a district's hazard days, with a 95% confidence interval. The model compares each district with itself over time, so differences between places do not drive the result. Smoke rises whichever years we use. Heat days rise from 2013 to 2022 but show no clear trend from 2010 to 2023, because the longer window begins with the hot years 2011 and 2012, and multi-hazard days rise more slowly over the longer window."),
+           note("Each bar shows the average yearly change in a district's hazard days, with a 95% confidence interval. The model compares each district with itself over time, so differences between places do not drive the result. Smoke rises whichever years we use. Heat days rise from 2013 to 2022 but dip slightly from 2010 to 2023, because the longer window begins with the hot years 2011 and 2012, and multi-hazard days rise more slowly over the longer window."),
            plotlyOutput("tr_win", height = "380px"),
            DTOutput("tr_fe"),
            downloadLink("dl_page_trends", "Download these results (CSV)"))
@@ -240,7 +240,7 @@ ui <- page_navbar(
 
   nav_panel(
     "School finance",
-    summary_box("Districts exposed to more ozone and smoke raise less money locally and lean more on state aid. Each extra day with three or more hazards goes with about $170 less property tax revenue and $190 more state aid per pupil, yet these districts still spend less on buildings and borrow less. Districts in hurricane-prone places raise more from local taxes, and hotter districts receive somewhat more state aid. The sharpest pattern ties heat, race and money together, because hotter districts that serve more Hispanic students have less revenue and fall further below the spending that adequate outcomes require. These are associations between places, not proof that hazards cause these differences."),
+    summary_box("Districts exposed to more ozone and smoke raise less money locally and lean more on state aid. Each extra day with three or more hazards goes with about $165 less property tax revenue and $190 more state aid per pupil, yet these districts still spend less on buildings and borrow less. Districts in hurricane-prone places raise more from local taxes, and hotter districts receive somewhat more state aid. The sharpest pattern ties heat, race and money together, because hotter districts that serve more Hispanic students have less revenue and fall further below the spending that adequate outcomes require. These are associations between places, not proof that hazards cause these differences."),
     navset_card_tab(
       nav_panel(
         "Hazards and revenue",
@@ -345,7 +345,7 @@ ui <- page_navbar(
     "Colorado case study",
     div(class = "px-3 py-2 mb-2 border rounded bg-light", style = "font-size: 1.02rem; line-height: 1.45;",
         p(class = "mb-2", "Colorado’s school facility records allow us to examine whether districts with the greatest hazard exposure also have older buildings, poorer facility conditions or greater HVAC repair needs. After accounting for multiple comparisons, we found little evidence of such associations, although greater smoke exposure showed a modest association with lower facility adequacy before that correction. HVAC repair needs were substantial across the state, amounting to about 70% of HVAC replacement costs in the median district."),
-        p(class = "mb-2", "The state’s inventory of individual HVAC systems reveals more pronounced geographic disparities in access to cooling. About 19% of Colorado school campuses lacked central cooling, such as a chiller or large rooftop unit, relying instead on small split systems or having no recorded cooling at all. These campuses were concentrated in two settings. In cooler, high-elevation rural areas and mountain towns, 37% of rural campuses and 31% of town campuses lacked central cooling. Many of the remaining campuses without central cooling were in Denver, where 40% lacked it at the time of assessment."),
+        p(class = "mb-2", "The state’s inventory of individual HVAC systems reveals more pronounced geographic disparities in access to cooling. About 18% of Colorado school campuses lacked central cooling, such as a chiller or large rooftop unit, relying instead on small split systems or having no recorded cooling at all. These campuses were concentrated in two settings. In cooler, high-elevation rural areas and mountain towns, 31% of rural campuses and 29% of town campuses lacked central cooling. Many of the remaining campuses without central cooling were in Denver, where 40% lacked it at the time of assessment."),
         p(class = "mb-0", "Heat exposure explained little of this geographic pattern. Campuses exposed to greater heat were somewhat more likely to have central cooling, but this association largely disappeared after adjusting for elevation. Most Denver assessments date to around 2020, and the district has since installed air conditioning in many schools through its 2020 and 2024 bond programs. The inventory therefore likely overstates the current cooling gap in Denver.")),
     uiOutput("co_ui")
   ),

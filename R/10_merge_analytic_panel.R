@@ -607,6 +607,8 @@ make_race_wide_panel <- function(race_raw, out_dir = final_dir) {
   race_cols <- setdiff(names(race_wide), c("join_id", "year"))
   setnames(race_wide, race_cols, paste0("enroll_", race_cols))
   race_enroll_cols <- grep("^enroll_", names(race_wide), value = TRUE)
+  # Urban Institute uses negative codes (-1, -2, -3) for missing or suppressed counts.
+  for (v in race_enroll_cols) race_wide[get(v) < 0, (v) := NA_real_]
 
   race_wide[
     ,
