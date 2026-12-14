@@ -1993,7 +1993,7 @@ p_b <- ggplot(fig2_b, aes(x = year, y = mean_district_days, color = exposure, sh
 
 fig2 <- p_a / p_b +
   plot_annotation(
-    title = "Climate hazard exposure increased along both extensive and intensive margins",
+    title = "Extensive and intensive margins of climate hazard co-exposure",
     subtitle = "Main hazards: extreme heat, ozone >= 70 ppb, wildfire smoke > 0 ug/m3, tropical cyclone exposure, and wildfire burn",
     theme = theme(
       plot.title = element_text(face = "bold", size = 18),
@@ -3846,7 +3846,7 @@ save_map_pages(
   single_map_dt,
   file.path(fig_dir, "figureS1_total_single_hazard_days"),
   paste0("Total individual hazard days by district, ", WINDOW_LABEL, ""),
-  "Contiguous U.S. + DC only; existing annual final-panel variables",
+  "Contiguous U.S. and DC",
   per_page = 8,
   ncol = 3,
   width = 13.5,
@@ -4094,7 +4094,7 @@ if (length(top_primary_pairs) > 0 && nrow(fig_main_dt) > 0) {
     p_main <- p_main_1 / p_main_2 +
       plot_annotation(
         title = "Spatial distribution of the most common pairwise hazard overlaps by year",
-        subtitle = paste0("Contiguous U.S. + DC only; primary existing co-exposure columns, ", WINDOW_LABEL, ""),
+        subtitle = paste0("Contiguous U.S. and DC, main hazards, ", WINDOW_LABEL, ""),
         theme = theme(
           plot.title = element_text(face = "bold", size = 14),
           plot.subtitle = element_text(size = 11)
