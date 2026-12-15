@@ -7,7 +7,7 @@
 #   source("run_all.R")            # main analysis (Liu ozone, smoke > 0, same-day co-exposure)
 #   source("run_sensitivities.R")  # everything below
 #
-# Set SKIP_DOWNLOADS=1 to skip downloading the alternative smoke products. The Wilkins and
+# Set SKIP_DOWNLOADS=1 to skip downloading the alternative smoke and PM2.5 products. The Wilkins and
 # Connolly (2024) files must be downloaded by hand (see data/raw/README.md). Without them the
 # smoke comparison runs with the other products.
 # ============================================================
@@ -45,6 +45,17 @@ if (Sys.getenv("SKIP_DOWNLOADS") != "1") run("download_smoke_alt", "R/download_s
 run("03d", "R/03d_smoke_alt_products.R", c("childs", "qiu", "wilkins", "hms", "hu_gfed", "hu_qfed", "metrics"))
 run("03e", "R/03e_smoke_station_validation.R")
 run("15d", "R/15d_smoke_alt_comparison.R")
+
+# ---------------- Daily total PM2.5 (EPA 35 and WHO 15 ug/m3 days) ----------------
+# R/download_pm25.R fetches USHighPM2.5, NACR 1.0 and EPA AQS PM2.5 (about 18 GB).
+# R/download_globalhighpm25.R fetches and crops GlobalHighPM2.5 (about 490 GB, a day or more).
+# Each 03f run handles one year at a time and skips finished years.
+if (Sys.getenv("SKIP_DOWNLOADS") != "1") {
+  run("download_pm25", "R/download_pm25.R")
+  run("download_globalhighpm25", "R/download_globalhighpm25.R")
+}
+for (p in c("nacr", "ushighpm25", "globalhighpm25")) run(paste0("03f_", p), "R/03f_pm25_products.R", env = paste0("PM25_PRODUCT=", p))
+run("15e", "R/15e_pm25_products.R")
 
 # ---------------- Comparison tables and the app ----------------
 run("18", "R/18_trend_windows.R")

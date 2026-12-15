@@ -336,6 +336,32 @@ if (file.exists(file.path(sm_dir, "models_long.csv"))) {
   ), file.path(app_dir, "smoke.rds"), compress = "xz")
 }
 
+# ------------------------------------------------------------
+# Daily total PM2.5 compared (app page "PM2.5 data"), from R/03f and R/15e
+# ------------------------------------------------------------
+pm_dir <- file.path(OUTPUT_DIR, "revision", "pm25_products")
+if (file.exists(file.path(pm_dir, "models_long.csv"))) {
+  pm_dy <- as.data.table(read_fst(file.path(pm_dir, "district_year_pm25_products.fst")))
+  pm_dy[, join_id := std_id(join_id)]
+  pm_dy <- pm_dy[join_id %in% dy_public$join_id]
+  # NACR 1.0 district values stay off the public site until its license terms are clear (the provider
+  # README says CC BY-SA 4.0, research use only). The app keeps only national NACR results.
+  pm_dy <- pm_dy[, !grepl("_nacr$", names(pm_dy)), with = FALSE]
+  pm_models <- fread(file.path(pm_dir, "models_long.csv"))
+  keep_terms <- c(year_centered = "Yearly change", race_hispanic = "Hispanic share (0 to 100%)", race_black = "Black share (0 to 100%)")
+  keep_out <- c(days_pm25_gt35 = "days above 35 ug/m3", days_pm25_gt15 = "days above 15 ug/m3")
+  pm_coefs <- pm_models[years == "2010-2020" & term %in% names(keep_terms) & outcome %in% names(keep_out)]
+  pm_coefs <- pm_coefs[, .(product, label = paste0(keep_terms[term], " and ", keep_out[outcome]), outcome, term, estimate, se, p, q, years)]
+  saveRDS(list(
+    district_year = pm_dy,
+    yearly = fread(file.path(pm_dir, "national_means_by_product_year.csv")),
+    overall = fread(file.path(pm_dir, "national_means_by_product.csv")),
+    agreement = fread(file.path(pm_dir, "agreement_between_products_2010_2020.csv")),
+    monitor = fread(file.path(pm_dir, "aqs_monitor_check.csv")),
+    coefs = pm_coefs
+  ), file.path(app_dir, "pm25.rds"), compress = "xz")
+}
+
 sizes <- file.info(list.files(app_dir, full.names = TRUE))
 print(data.table(file = basename(rownames(sizes)), MB = round(sizes$size / 1e6, 2)))
 cat("Total MB:", round(sum(sizes$size) / 1e6, 1), "\n")

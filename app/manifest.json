@@ -2823,7 +2823,7 @@
       "checksum": "553318d9fc7f0f6c85aef3793f65cd99"
     },
     "app.R": {
-      "checksum": "3931da99356ecabc391ce4189ff8c2e7"
+      "checksum": "7c3d7cf9bdee7d4e953e3f960c484257"
     },
     "data/data_dictionary.csv": {
       "checksum": "5b1d1687766ec23af2765ae4683fed95"
@@ -2842,6 +2842,9 @@
     },
     "data/ozone.rds": {
       "checksum": "260d095b406bf5c4c8f6c2ad114b5d18"
+    },
+    "data/pm25.rds": {
+      "checksum": "4be1999352f5d6a6dfc77b1747668508"
     },
     "data/smoke.rds": {
       "checksum": "f4683c0d8780cb0528d9ebb67001d443"

@@ -39,6 +39,8 @@ states    <- readRDS(dd("states_models.rds"))
 oz        <- readRDS(dd("ozone.rds"))
 has_smoke <- file.exists(dd("smoke.rds"))
 if (has_smoke) smk <- readRDS(dd("smoke.rds"))
+has_pm25 <- file.exists(dd("pm25.rds"))
+if (has_pm25) pmk <- readRDS(dd("pm25.rds"))
 dict      <- fread(dd("data_dictionary.csv"))
 # District-level facility maps appear only when their data file is present (see R/17_build_app_data.R).
 has_state_maps <- file.exists(dd("states_maps.rds"))
@@ -70,6 +72,10 @@ result_tables <- list(
   "Smoke data: agreement with Childs et al." = function() if (has_smoke) smk$agreement else data.table(),
   "Smoke data: key estimates under each product" = function() if (has_smoke) smk$coefs else data.table(),
   "Smoke data: Childs et al. by centroid cell, area-weighted mean and highest cell" = function() if (has_smoke) smk$allocation else data.table(),
+  "PM2.5 data: national averages under each product" = function() if (has_pm25) pmk$yearly else data.table(),
+  "PM2.5 data: agreement with EPA monitors" = function() if (has_pm25) pmk$monitor else data.table(),
+  "PM2.5 data: agreement between products" = function() if (has_pm25) pmk$agreement else data.table(),
+  "PM2.5 data: key estimates under each product" = function() if (has_pm25) pmk$coefs else data.table(),
   "State case study: Colorado facility models" = function() states$CO$models,
   "State case study: Colorado HVAC models" = function() states$CO$hvac_models,
   "State case study: Colorado HVAC by exposure group" = function() states$CO$hvac_quartiles,
@@ -158,6 +164,22 @@ sm_pal_for <- function(cols, yr_sel, metric) {
   br <- if (metric == "days_smoke_gt5") unique(c(0, 1, 2, 5, 10, 20, 40, max(40.1, max(v, na.rm = TRUE))))
         else unique(c(0, 0.25, 0.5, 1, 2, 4, 8, max(8.1, max(v, na.rm = TRUE))))
   colorBin("YlOrRd", domain = c(0, max(br)), bins = br, na.color = "#eeeeee", right = FALSE)
+}
+
+# PM2.5 page
+pm_names <- c(ushighpm25 = "USHighPM2.5 (main)", globalhighpm25 = "GlobalHighPM2.5", nacr = "NACR (CMAQ)")
+pm_cols <- c(ushighpm25 = "#1f5f8b", globalhighpm25 = "#d95f02", nacr = "#1b9e77")
+pm_metrics <- c("Days above 35 ug/m3 (EPA 24-hour standard)" = "days_pm25_gt35", "Days above 15 ug/m3 (WHO 24-hour guideline)" = "days_pm25_gt15")
+pm_summary_text <- "Total PM2.5 counts fine particles from every source, wildfire smoke included, so this page reports it beside the hazards rather than inside the hazard counts. It counts the days when a district's average PM2.5 rose above 35 ug/m3, the EPA 24-hour standard, and above 15 ug/m3, the WHO 24-hour guideline. Our main PM2.5 product is USHighPM2.5, which ends in 2020. Under it, the average district had 19.7 days a year above the WHO guideline and 0.7 days above the EPA standard from 2010 to 2020. Days above 15 ug/m3 fell by 2.7 a year as background pollution declined, while days above 35 ug/m3 rose slightly, driven by the smoke years of 2017, 2018 and 2020. Districts that serve more Black or Hispanic students had more days above the WHO guideline. USHighPM2.5 tracks EPA monitors closely (r = 0.88), while the NACR model reanalysis tracks them far less well (r = 0.41) and places many more days above both thresholds."
+if (has_pm25) {
+  pm_names <- pm_names[names(pm_names) %in% pmk$yearly$product]
+  # district maps only for products whose district values are public (not NACR)
+  pm_map_names <- pm_names[names(pm_names) %in% sub("^days_pm25_gt35_", "", grep("^days_pm25_gt35_", names(pmk$district_year), value = TRUE))]
+  pm_value_cols <- grep("^days_pm25_gt(35|15)_", names(pmk$district_year), value = TRUE)
+  pm_avg <- pmk$district_year[, lapply(.SD, function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)), by = join_id, .SDcols = pm_value_cols]
+  pm_avg[, year := 0L]
+  pm_vals <- rbind(pmk$district_year[, c("join_id", "year", pm_value_cols), with = FALSE], pm_avg, use.names = TRUE)
+  setkey(pm_vals, year)
 }
 
 race_from_term <- function(term) {
@@ -415,6 +437,39 @@ ui <- page_navbar(
     card(card_header("Key estimates under each product, 2010-2018"), plotOutput("sm_coefs", height = "1150px"),
          note("Dots show estimates and lines show 95% confidence intervals. All models use 2010-2018, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. Days with 2+ hazards swap the main smoke measure for the product's days above 5 ug/m3 (for HMS, a medium or heavy plume) and keep heat, ozone, storms and burn zones as they are. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
          downloadLink("dl_page_sm", "Download these results (CSV)"))
+  ),
+  if (has_pm25) nav_panel(
+    "PM2.5 data",
+    summary_box(pm_summary_text),
+    card(card_header("The PM2.5 products"),
+         tags$table(class = "table table-sm small mb-1",
+           tags$thead(tags$tr(tags$th("Product"), tags$th("What it estimates"), tags$th("Grid"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
+           tags$tbody(
+             tags$tr(tags$td("USHighPM2.5"), tags$td("Daily total PM2.5 from monitors, satellites, reanalysis and machine learning, with no gaps"), tags$td("1 km"), tags$td("2010-2020"), tags$td("Main PM2.5 product"),
+                     tags$td(HTML('Wei, Wang, Li et al. (2023), <i>The Lancet Planetary Health</i> 7, e963-e975. Data: <a href="https://doi.org/10.5281/zenodo.7884640" target="_blank">doi:10.5281/zenodo.7884640</a>, CC BY 4.0'))),
+             if ("globalhighpm25" %in% names(pm_names)) tags$tr(tags$td("GlobalHighPM2.5"), tags$td("The same team's global daily product, cut to the US"), tags$td("1 km"), tags$td("2010-2022"), tags$td("Sensitivity"),
+                     tags$td(HTML('Wei, Li, Lyapustin et al. (2023), <i>Nature Communications</i> 14, 8349. Data: <a href="https://doi.org/10.5281/zenodo.21975240" target="_blank">doi:10.5281/zenodo.21975240</a>, CC BY 4.0'))),
+             tags$tr(tags$td("NACR 1.0"), tags$td("Daily total PM2.5 from the CMAQ chemical transport model with fire emissions"), tags$td("12 km"), tags$td("2010-2021"), tags$td("Sensitivity"),
+                     tags$td(HTML('Tong (2025), George Mason University Dataverse, <a href="https://doi.org/10.13021/ORC2020/PME0RX" target="_blank">doi:10.13021/ORC2020/PME0RX</a>. This page shows national NACR results only, with no district values.')))
+           )),
+         note("A district takes the area-weighted mean of the grid cells inside its boundary for that year. A day counts when that mean is above 35 ug/m3, the EPA 24-hour standard, or above 15 ug/m3, the WHO 2021 24-hour guideline. Total PM2.5 includes wildfire smoke, so it does not enter the counts of days with two or more hazards.")),
+    card(card_header("High PM2.5 days per district"),
+         layout_columns(col_widths = c(4, 4, 4),
+           selectInput("pm_product", "Product", setNames(names(pm_map_names), pm_map_names), "ushighpm25"),
+           selectInput("pm_metric", "Measure", pm_metrics, "days_pm25_gt15"),
+           selectInput("pm_year", "Year", c("Average of the years the product covers" = "0", setNames(2010:2022, 2010:2022)), "0")),
+         leafletOutput("pm_map", height = "420px"),
+         note("Years a product does not cover show in gray. The map shows only products whose district values can be shared publicly, so NACR appears only in the national panels below.")),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("Average high PM2.5 days per district, by year"), plotlyOutput("pm_trend", height = "340px"),
+           note("The measure follows the choice above the map. Averages cover every district in the contiguous US with data in that year.")),
+      card(card_header("Agreement with EPA monitors"), DTOutput("pm_monitor"),
+           note("Each EPA monitor day (parameter 88101) is compared with the product's mean for the district that contains the monitor. The caught columns give the share of monitor days above each threshold on which the district mean was also above it."))
+    ),
+    card(card_header("Key estimates under each product, 2010-2020"), plotOutput("pm_coefs", height = "560px"),
+         note("Dots show estimates and lines show 95% confidence intervals. All models use 2010-2020, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
+         downloadLink("dl_page_pm", "Download these results (CSV)"))
   ),
   nav_panel(
     "Colorado case study",
@@ -929,6 +984,74 @@ server <- function(input, output, session) {
     output$dl_page_sm <- page_download(c("Smoke data: national averages under each product", "Smoke data: agreement with station smoke estimates, 2020",
                                          "Smoke data: agreement with Childs et al.", "Smoke data: key estimates under each product",
                                          "Smoke data: Childs et al. by centroid cell, area-weighted mean and highest cell"))
+  }
+
+  # ---------------- PM2.5 data ----------------
+  if (has_pm25) {
+    pm_pal <- function(metric) {
+      br <- if (metric == "days_pm25_gt35") c(0, 0.5, 1, 2, 4, 8, 16, 400) else c(0, 1, 5, 10, 20, 40, 80, 400)
+      colorBin("YlOrRd", domain = c(0, 400), bins = br, na.color = "#eeeeee", right = FALSE)
+    }
+    pm_fill <- function(product, yr_sel, metric) {
+      vals <- pm_vals[J(as.integer(yr_sel)), c("join_id", paste0(metric, "_", product)), with = FALSE]
+      setnames(vals, 2, "v")
+      cols <- pm_pal(metric)(vals[match(districts$join_id, join_id)]$v); cols[is.na(cols)] <- "#eeeeee"
+      cols
+    }
+    output$pm_map <- renderLeaflet({
+      m0 <- isolate(input$pm_metric) %||% "days_pm25_gt15"
+      leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
+        addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
+        addLegend("bottomright", pal = pm_pal(m0), values = c(0, 1), opacity = 0.9, title = "days per year") |>
+        addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85,
+                    fillColor = pm_fill(isolate(input$pm_product) %||% "ushighpm25", isolate(input$pm_year) %||% "0", m0),
+                    label = ~paste0(district_name, ", ", state)) |>
+        onRender("function(el, x) { var map = this;
+          Shiny.addCustomMessageHandler('restyle_pm_map', function(msg) {
+            for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } });
+          Shiny.setInputValue('pm_map_ready', Date.now()); }")
+    })
+    observeEvent(list(input$pm_map_ready, input$pm_product, input$pm_year, input$pm_metric), {
+      req(input$pm_map_ready, input$pm_product, input$pm_year, input$pm_metric)
+      session$sendCustomMessage("restyle_pm_map", list(ids = districts$join_id, colors = pm_fill(input$pm_product, input$pm_year, input$pm_metric)))
+      leafletProxy("pm_map") |> clearControls() |>
+        addLegend("bottomright", pal = pm_pal(input$pm_metric), values = c(0, 1), opacity = 0.9, title = "days per year")
+    }, ignoreInit = TRUE)
+    output$pm_trend <- renderPlotly({
+      v <- if (input$pm_metric == "days_pm25_gt35") "days_gt35" else "days_gt15"
+      d <- copy(pmk$yearly)[product %in% names(pm_names)][, `:=`(name = pm_names[product], y = get(v))]
+      plot_ly(d, x = ~year, y = ~y, color = ~name, colors = unname(pm_cols[names(pm_names)][order(pm_names)]),
+              type = "scatter", mode = "lines+markers") |>
+        layout(yaxis = list(title = names(pm_metrics)[pm_metrics == input$pm_metric]), xaxis = list(title = ""), legend = list(orientation = "h", y = 1.15)) |>
+        config(displayModeBar = FALSE)
+    })
+    output$pm_monitor <- renderDT({
+      d <- pmk$monitor[order(window, product != "ushighpm25")][product %in% names(pm_names), .(Product = pm_names[product], Years = window, `Monitor days` = format(monitor_days, big.mark = ","),
+                           r = round(r, 2), `Monitor mean` = round(mean_monitor, 1), `Product mean` = round(mean_product, 1),
+                           `Days >35 caught` = sprintf("%.0f%%", 100 * share_monitor_gt35_flagged),
+                           `Days >15 caught` = sprintf("%.0f%%", 100 * share_monitor_gt15_flagged))]
+      datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 10), class = "compact")
+    })
+    output$pm_coefs <- renderPlot({
+      d <- copy(pmk$coefs)[product %in% names(pm_names)][, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
+                                                               name = factor(pm_names[product], levels = rev(pm_names)))]
+      d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
+      d[, label := factor(label, levels = unique(pmk$coefs$label))]
+      pad <- d[, .(x = max(hi) + 0.45 * (max(hi) - min(lo, 0)), name = name[1]), by = label]
+      ggplot(d, aes(x = estimate, y = name, colour = product)) +
+        geom_vline(xintercept = 0, colour = "#bbbbbb") +
+        geom_errorbar(aes(xmin = lo, xmax = hi), width = 0.25, orientation = "y", colour = "#555555") +
+        geom_point(size = 3) +
+        geom_text(aes(x = hi, label = qlab), hjust = -0.15, size = 3.1, colour = "#555555") +
+        geom_blank(data = pad, aes(x = x, y = name), inherit.aes = FALSE) +
+        facet_wrap(~ label, ncol = 3, scales = "free", labeller = label_wrap_gen(20)) +
+        scale_colour_manual(values = pm_cols, guide = "none") +
+        labs(x = NULL, y = NULL) +
+        theme_minimal(base_size = 13) + theme(strip.text = element_text(face = "bold", hjust = 0), panel.grid.minor = element_blank(),
+                                              panel.spacing.y = unit(1.6, "lines"), panel.spacing.x = unit(1.4, "lines"), plot.margin = margin(5, 20, 5, 5))
+    }, res = 96)
+    output$dl_page_pm <- page_download(c("PM2.5 data: national averages under each product", "PM2.5 data: agreement with EPA monitors",
+                                         "PM2.5 data: agreement between products", "PM2.5 data: key estimates under each product"))
   }
 
   # ---------------- State case studies ----------------
