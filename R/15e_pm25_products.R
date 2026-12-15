@@ -40,6 +40,9 @@ COMMON <- 2010:2020
 have <- names(PRODUCTS)[file.exists(file.path(PM_DIR, names(PRODUCTS), "district_year.fst"))]
 dy <- rbindlist(lapply(have, function(p) read_fst(file.path(PM_DIR, p, "district_year.fst"), as.data.table = TRUE)[, product := p]))
 dy <- dy[CONUS(join_id) & n_days_obs >= 300]
+# A product joins only once it covers every common year (GlobalHighPM2.5 fills in as its download finishes)
+part <- dy[, .(full = all(COMMON %in% year)), by = product][full == FALSE, product]
+if (length(part)) { cat("Waiting for the full years of:", paste(part, collapse = ", "), "\n"); dy <- dy[!product %in% part]; have <- setdiff(have, part) }
 cat("Products:", paste(have, collapse = ", "), "\n")
 print(dy[, .(years = paste(range(year), collapse = "-"), district_years = .N), by = product])
 
@@ -71,6 +74,14 @@ agree <- rbindlist(lapply(pairs, function(pp) {
 }))
 fwrite(agree, file.path(out_dir, "agreement_between_products_2010_2020.csv"))
 
+# District mean against the highest cell in the district, each product over its own years
+mean_vs_max <- dy[, .(n_district_years = .N,
+                      spearman_gt35 = cor(days_pm25_gt35, days_pm25_gt35_max, method = "spearman"),
+                      spearman_gt15 = cor(days_pm25_gt15, days_pm25_gt15_max, method = "spearman"),
+                      ratio_gt35_max_to_mean = mean(days_pm25_gt35_max) / mean(days_pm25_gt35),
+                      ratio_gt15_max_to_mean = mean(days_pm25_gt15_max) / mean(days_pm25_gt15)), by = product]
+fwrite(mean_vs_max, file.path(out_dir, "district_mean_vs_highest_cell.csv"))
+
 # Agreement with the Childs et al. smoke days (smoke is part of total PM2.5)
 sm <- as.data.table(read_fst(file.path(DERIVED_DIR, "district_year_smoke_metrics_casey2024.fst")))[, .(join_id = std_join_id(join_id), year, days_smoke_gt5, mean_smoke_pm)]
 smoke_link <- merge(dy, sm, by = c("join_id", "year"))[, .(spearman_gt35_vs_smoke_gt5 = cor(days_pm25_gt35, days_smoke_gt5, method = "spearman"),
@@ -100,18 +111,32 @@ mon <- rbindlist(lapply(2010:2022, function(y) {
   merge(a, as.data.table(st_drop_geometry(j))[!duplicated(site_id)], by = "site_id")
 }))
 mon <- mon[CONUS(join_id)]
+FIPS_REGION <- c(setNames(rep("Northeast", 9), c("09", "23", "25", "33", "44", "50", "34", "36", "42")),
+                 setNames(rep("Midwest", 12), c("17", "18", "26", "39", "55", "19", "20", "27", "29", "31", "38", "46")),
+                 setNames(rep("South", 17), c("10", "11", "12", "13", "24", "37", "45", "51", "54", "01", "21", "28", "47", "05", "22", "40", "48")),
+                 setNames(rep("West", 11), c("04", "08", "16", "30", "32", "35", "49", "56", "06", "41", "53")))
+mon[, region := FIPS_REGION[substr(join_id, 1, 2)]]
+mon_stats <- function(x) x[, .(monitor_days = .N, sites = uniqueN(site_id), r = cor(pm, pm25_mean), mean_monitor = mean(pm), mean_product = mean(pm25_mean),
+        bias = mean(pm25_mean - pm), bias_monitor_gt35 = mean((pm25_mean - pm)[pm > 35]),
+        monitor_gt35_days = sum(pm > 35), share_monitor_gt35_flagged = mean(pm25_mean[pm > 35] > 35),
+        share_monitor_gt35_flagged_max = mean(pm25_max[pm > 35] > 35),
+        share_product_gt35_confirmed = mean(pm[pm25_mean > 35] > 35),
+        share_product_gt35_confirmed_max = mean(pm[pm25_max > 35] > 35),
+        monitor_gt15_days = sum(pm > 15), share_monitor_gt15_flagged = mean(pm25_mean[pm > 15] > 15),
+        share_monitor_gt15_flagged_max = mean(pm25_max[pm > 15] > 15),
+        share_product_gt15_confirmed = mean(pm[pm25_mean > 15] > 15),
+        share_product_gt15_confirmed_max = mean(pm[pm25_max > 15] > 15))]
 mon_check <- rbindlist(lapply(have, function(p) {
   dd <- read_fst(file.path(PM_DIR, p, "district_daily.fst"), columns = c("join_id", "date", "pm25_mean", "pm25_max"), as.data.table = TRUE)
   x <- merge(mon, dd, by = c("join_id", "date"))[!is.na(pm25_mean)]
   rm(dd); gc()
-  x[, .(product = p, monitor_days = .N, sites = uniqueN(site_id), r = cor(pm, pm25_mean), mean_monitor = mean(pm), mean_product = mean(pm25_mean),
-        monitor_gt35_days = sum(pm > 35), share_monitor_gt35_flagged = mean(pm25_mean[pm > 35] > 35),
-        share_monitor_gt35_flagged_max = mean(pm25_max[pm > 35] > 35),
-        share_product_gt35_confirmed = mean(pm[pm25_mean > 35] > 35),
-        monitor_gt15_days = sum(pm > 15), share_monitor_gt15_flagged = mean(pm25_mean[pm > 15] > 15),
-        share_product_gt15_confirmed = mean(pm[pm25_mean > 15] > 15)), by = .(window = fifelse(year(date) <= 2020, "2010-2020", "2021-2022"))]
+  x[, window := fifelse(year(date) <= 2020, "2010-2020", "2021-2022")]
+  rbind(x[, mon_stats(.SD), by = window][, scope := "CONUS"],
+        x[window == "2010-2020" & !is.na(region), mon_stats(.SD), by = .(window, scope = region)],
+        x[window == "2010-2020", mon_stats(.SD), by = .(window, scope = as.character(year(date)))], use.names = TRUE)[, product := p]
 }))
-fwrite(mon_check[order(window, product)], file.path(out_dir, "aqs_monitor_check.csv"))
+setcolorder(mon_check, c("window", "scope", "product"))
+fwrite(mon_check[order(window, scope != "CONUS", scope, product)], file.path(out_dir, "aqs_monitor_check.csv"))
 
 # ---------------- 4) Trend and race models ----------------
 panel <- as.data.table(read_fst(file.path(DERIVED_DIR, "coexposure_outputs_liu", "final_analytic_panel",
@@ -158,18 +183,23 @@ wide <- dcast(models[term != "log_pop_density"], window + years + outcome_label 
 fwrite(wide, file.path(out_dir, "Table_SI_pm25_products_models.csv"))
 
 # ---------------- 5) Figure ----------------
-fy <- melt(yearly, id.vars = c("product", "year"), measure.vars = c("days_gt35", "days_gt15"))
+fy <- rbind(yearly[, .(product, year, cell = "District average", mean_pm25, days_gt15, days_gt35)],
+            yearly[, .(product, year, cell = "Highest cell", mean_pm25 = NA_real_, days_gt15 = days_gt15_max, days_gt35 = days_gt35_max)])
+fy <- melt(fy, id.vars = c("product", "year", "cell"), measure.vars = c("mean_pm25", "days_gt15", "days_gt35"), na.rm = TRUE)
 fy[, `:=`(name = factor(PRODUCTS[product], levels = PRODUCTS),
-          variable = fifelse(variable == "days_gt35", "Days above 35 ug/m3 (EPA 24-hour standard)", "Days above 15 ug/m3 (WHO 24-hour guideline)"))]
-g <- ggplot(fy, aes(year, value, colour = name)) + geom_line(linewidth = 0.8) + geom_point(size = 1.4) +
-  facet_wrap(~ variable, scales = "free_y", ncol = 2) + scale_x_continuous(breaks = seq(2010, 2022, 2)) +
-  scale_colour_manual(values = c("#1f5f8b", "#d95f02", "#1b9e77")) +
-  labs(x = NULL, y = "Days per district-year", colour = NULL) +
+          variable = factor(c(mean_pm25 = "Annual mean PM2.5 (ug/m3)", days_gt15 = "Days above 15 ug/m3 (WHO 24-hour guideline)",
+                              days_gt35 = "Days above 35 ug/m3 (EPA 24-hour standard)")[as.character(variable)],
+                            levels = c("Annual mean PM2.5 (ug/m3)", "Days above 15 ug/m3 (WHO 24-hour guideline)", "Days above 35 ug/m3 (EPA 24-hour standard)")))]
+g <- ggplot(fy, aes(year, value, colour = name, linetype = cell)) + geom_line(linewidth = 0.8) + geom_point(size = 1.2) +
+  facet_wrap(~ variable, scales = "free_y", ncol = 3) + scale_x_continuous(breaks = seq(2010, 2022, 2)) +
+  scale_colour_manual(values = setNames(c("#1f5f8b", "#d95f02", "#1b9e77"), PRODUCTS)) +
+  scale_linetype_manual(values = c("District average" = "solid", "Highest cell" = "dashed")) +
+  labs(x = NULL, y = NULL, colour = NULL, linetype = NULL) +
   theme_minimal(base_size = 12) + theme(legend.position = "bottom", panel.grid.minor = element_blank())
-ggsave(file.path(out_dir, "Figure_SI_pm25_products_by_year.png"), g, width = 10, height = 4.6, dpi = 300, bg = "white")
+ggsave(file.path(out_dir, "Figure_SI_pm25_products_by_year.png"), g, width = 12, height = 4.6, dpi = 300, bg = "white")
 
 # ---------------- 6) App data and README ----------------
-app_dy <- dcast(dy, join_id + year ~ product, value.var = c("days_pm25_gt35", "days_pm25_gt15", "pm25_annual_mean"))
+app_dy <- dcast(dy, join_id + year ~ product, value.var = c("days_pm25_gt35", "days_pm25_gt15", "days_pm25_gt35_max", "days_pm25_gt15_max", "pm25_annual_mean"))
 write_fst(app_dy, file.path(out_dir, "district_year_pm25_products.fst"))
 writeLines(c(
   "Daily total PM2.5 sensitivity (R/03f builds, R/15e models).",
@@ -181,6 +211,6 @@ writeLines(c(
   "Models: trend value ~ year | district, race value ~ race shares + log population density | state-year, SEs clustered by district, BH within product and window.",
   "Monitor check: EPA AQS daily PM2.5 (88101), each monitor-day against the district that contains the monitor."),
   file.path(out_dir, "README.txt"))
-print(overall); print(overall_common); print(agree); print(mon_check)
+print(overall); print(overall_common); print(agree); print(mean_vs_max); print(mon_check[scope == "CONUS"])
 print(models[term %in% c("year_centered", "race_hispanic", "race_black") & outcome %in% c("days_pm25_gt35", "days_pm25_gt15"),
              .(product, window, outcome, term, estimate = signif(estimate, 3), se = signif(se, 2), q = signif(q, 2))])

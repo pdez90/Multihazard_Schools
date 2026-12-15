@@ -350,13 +350,17 @@ if (file.exists(file.path(pm_dir, "models_long.csv"))) {
   pm_models <- fread(file.path(pm_dir, "models_long.csv"))
   keep_terms <- c(year_centered = "Yearly change", race_hispanic = "Hispanic share (0 to 100%)", race_black = "Black share (0 to 100%)")
   keep_out <- c(days_pm25_gt35 = "days above 35 ug/m3", days_pm25_gt15 = "days above 15 ug/m3")
-  pm_coefs <- pm_models[years == "2010-2020" & term %in% names(keep_terms) & outcome %in% names(keep_out)]
-  pm_coefs <- pm_coefs[, .(product, label = paste0(keep_terms[term], " and ", keep_out[outcome]), outcome, term, estimate, se, p, q, years)]
+  # One "measure" per product and district value (district average or highest cell), as on the ozone page
+  pm_coefs <- pm_models[years == "2010-2020" & term %in% names(keep_terms) & sub("_max$", "", outcome) %in% names(keep_out)]
+  pm_coefs[, `:=`(measure = paste0(product, fifelse(grepl("_max$", outcome), "max", "")), base = sub("_max$", "", outcome))]
+  pm_coefs <- pm_coefs[, .(product, measure, label = paste0(keep_terms[term], " and ", keep_out[base]), outcome, term, estimate, se, p, q, years)]
+  pm_mvm <- file.path(pm_dir, "district_mean_vs_highest_cell.csv")
   saveRDS(list(
     district_year = pm_dy,
     yearly = fread(file.path(pm_dir, "national_means_by_product_year.csv")),
     overall = fread(file.path(pm_dir, "national_means_by_product.csv")),
     agreement = fread(file.path(pm_dir, "agreement_between_products_2010_2020.csv")),
+    mean_vs_max = if (file.exists(pm_mvm)) fread(pm_mvm) else data.table(),
     monitor = fread(file.path(pm_dir, "aqs_monitor_check.csv")),
     coefs = pm_coefs
   ), file.path(app_dir, "pm25.rds"), compress = "xz")

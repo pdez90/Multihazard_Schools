@@ -75,7 +75,8 @@ result_tables <- list(
   "PM2.5 data: national averages under each product" = function() if (has_pm25) pmk$yearly else data.table(),
   "PM2.5 data: agreement with EPA monitors" = function() if (has_pm25) pmk$monitor else data.table(),
   "PM2.5 data: agreement between products" = function() if (has_pm25) pmk$agreement else data.table(),
-  "PM2.5 data: key estimates under each product" = function() if (has_pm25) pmk$coefs else data.table(),
+  "PM2.5 data: district average against highest cell" = function() if (has_pm25) pmk$mean_vs_max else data.table(),
+  "PM2.5 data: key estimates under each measure" = function() if (has_pm25) pmk$coefs else data.table(),
   "State case study: Colorado facility models" = function() states$CO$models,
   "State case study: Colorado HVAC models" = function() states$CO$hvac_models,
   "State case study: Colorado HVAC by exposure group" = function() states$CO$hvac_quartiles,
@@ -168,18 +169,31 @@ sm_pal_for <- function(cols, yr_sel, metric) {
 
 # PM2.5 page
 pm_names <- c(ushighpm25 = "USHighPM2.5 (main)", globalhighpm25 = "GlobalHighPM2.5", nacr = "NACR (CMAQ)")
-pm_cols <- c(ushighpm25 = "#1f5f8b", globalhighpm25 = "#d95f02", nacr = "#1b9e77")
+# A measure is a product with a district value: the area-weighted average or the highest cell, as on the ozone page
+pm_measures <- c(ushighpm25 = "USHighPM2.5, district average (main)", ushighpm25max = "USHighPM2.5, highest cell",
+                 globalhighpm25 = "GlobalHighPM2.5, district average", globalhighpm25max = "GlobalHighPM2.5, highest cell",
+                 nacr = "NACR, district average", nacrmax = "NACR, highest cell")
+pm_cols <- c(ushighpm25 = "#1f5f8b", ushighpm25max = "#7fb2d5", globalhighpm25 = "#d95f02", globalhighpm25max = "#f4a582",
+             nacr = "#1b9e77", nacrmax = "#8fd1bb")
 pm_metrics <- c("Days above 35 ug/m3 (EPA 24-hour standard)" = "days_pm25_gt35", "Days above 15 ug/m3 (WHO 24-hour guideline)" = "days_pm25_gt15")
-pm_summary_text <- "Total PM2.5 counts fine particles from every source, wildfire smoke included, so this page reports it beside the hazards rather than inside the hazard counts. It counts the days when a district's average PM2.5 rose above 35 ug/m3, the EPA 24-hour standard, and above 15 ug/m3, the WHO 24-hour guideline. Our main PM2.5 product is USHighPM2.5, which ends in 2020. Under it, the average district had 19.7 days a year above the WHO guideline and 0.7 days above the EPA standard from 2010 to 2020. Days above 15 ug/m3 fell by 2.7 a year as background pollution declined, while days above 35 ug/m3 rose slightly, driven by the smoke years of 2017, 2018 and 2020. Districts that serve more Black or Hispanic students had more days above the WHO guideline. USHighPM2.5 tracks EPA monitors closely (r = 0.88), while the NACR model reanalysis tracks them far less well (r = 0.41) and places many more days above both thresholds."
+pm_summary_text <- "Our PM2.5 results depend on which dataset we use, so this page sets the PM2.5 measures side by side, as we do for ozone and smoke. Our main measure comes from USHighPM2.5, which estimates daily total PM2.5 on a 1 km grid from 2010 to 2020 and correlates at 0.88 with EPA monitors. The NACR reanalysis, from a chemical transport model, correlates at 0.41 and places many more days above both thresholds. Under both products, days above the WHO guideline of 15 ug/m3 fell over the decade and then jumped in the smoke year of 2020. A district's average misses about half the days when a monitor inside it tops the EPA standard of 35 ug/m3, while its highest grid cell catches almost all of them. Every measure finds more days above the WHO guideline in districts that serve more Black or Hispanic students. GlobalHighPM2.5 joins this page once its download finishes."
+pm_col <- function(measure, metric) paste0(metric, ifelse(grepl("max$", measure), "_max", ""), "_", sub("max$", "", measure))
 if (has_pm25) {
   pm_names <- pm_names[names(pm_names) %in% pmk$yearly$product]
-  # district maps only for products whose district values are public (not NACR)
-  pm_map_names <- pm_names[names(pm_names) %in% sub("^days_pm25_gt35_", "", grep("^days_pm25_gt35_", names(pmk$district_year), value = TRUE))]
-  pm_value_cols <- grep("^days_pm25_gt(35|15)_", names(pmk$district_year), value = TRUE)
+  pm_measures <- pm_measures[sub("max$", "", names(pm_measures)) %in% names(pm_names)]
+  pm_value_cols <- grep("^days_pm25_gt(35|15)", names(pmk$district_year), value = TRUE)
+  # district maps only for measures whose district values are public (not NACR)
+  pm_map_measures <- pm_measures[pm_col(names(pm_measures), "days_pm25_gt35") %in% pm_value_cols]
+  pm_right_default <- if ("globalhighpm25" %in% names(pm_map_measures)) "globalhighpm25" else names(pm_map_measures)[min(2, length(pm_map_measures))]
   pm_avg <- pmk$district_year[, lapply(.SD, function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)), by = join_id, .SDcols = pm_value_cols]
   pm_avg[, year := 0L]
   pm_vals <- rbind(pmk$district_year[, c("join_id", "year", pm_value_cols), with = FALSE], pm_avg, use.names = TRUE)
   setkey(pm_vals, year)
+  pm_ag <- pmk$agreement[product_a == "ushighpm25" & product_b == "nacr"]
+  pm_agree_text <- if (nrow(pm_ag)) sprintf(" Across district-years in 2010-2020, the USHighPM2.5 and NACR district averages correlate at %.2f for the annual mean, and they rank district-years with Spearman correlations of %.2f for days above 15 ug/m3 and %.2f for days above 35 ug/m3.",
+                                            pm_ag$pearson_annual_mean, pm_ag$spearman_gt15, pm_ag$spearman_gt35) else ""
+  pm_mon <- pmk$monitor[window == "2010-2020" & scope == "CONUS"]
+  pm_r_text <- paste(pm_mon[, sprintf("%s %.2f", pm_names[product], r)], collapse = ", ")
 }
 
 race_from_term <- function(term) {
@@ -441,33 +455,44 @@ ui <- page_navbar(
   if (has_pm25) nav_panel(
     "PM2.5 data",
     summary_box(pm_summary_text),
-    card(card_header("The PM2.5 products"),
+    card(card_header("The PM2.5 measures"),
          tags$table(class = "table table-sm small mb-1",
-           tags$thead(tags$tr(tags$th("Product"), tags$th("What it estimates"), tags$th("Grid"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
+           tags$thead(tags$tr(tags$th("Measure"), tags$th("Grid"), tags$th("What it estimates"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
            tags$tbody(
-             tags$tr(tags$td("USHighPM2.5"), tags$td("Daily total PM2.5 from monitors, satellites, reanalysis and machine learning, with no gaps"), tags$td("1 km"), tags$td("2010-2020"), tags$td("Main PM2.5 product"),
+             tags$tr(tags$td("USHighPM2.5, district average"), tags$td("0.01 degree (about 1 km)"), tags$td("Daily total PM2.5 from monitors, satellites, reanalysis and machine learning, with no gaps"), tags$td("2010-2020"), tags$td("Main PM2.5 measure"),
                      tags$td(HTML('Wei, Wang, Li et al. (2023), <i>The Lancet Planetary Health</i> 7, e963-e975. Data: <a href="https://doi.org/10.5281/zenodo.7884640" target="_blank">doi:10.5281/zenodo.7884640</a>, CC BY 4.0'))),
-             if ("globalhighpm25" %in% names(pm_names)) tags$tr(tags$td("GlobalHighPM2.5"), tags$td("The same team's global daily product, cut to the US"), tags$td("1 km"), tags$td("2010-2022"), tags$td("Sensitivity"),
+             tags$tr(tags$td("USHighPM2.5, highest cell"), tags$td("Same grid, using the district's highest cell each day"), tags$td("As above"), tags$td("2010-2020"), tags$td("Sensitivity"),
+                     tags$td("Same data as above, CC BY 4.0")),
+             tags$tr(tags$td("GlobalHighPM2.5, district average and highest cell"), tags$td("0.01 degree (about 1 km)"), tags$td("The same team's global daily product, cut to the US"), tags$td("2010-2022"),
+                     tags$td(if ("globalhighpm25" %in% names(pm_names)) "Sensitivity" else "Sensitivity, shown here once its download finishes"),
                      tags$td(HTML('Wei, Li, Lyapustin et al. (2023), <i>Nature Communications</i> 14, 8349. Data: <a href="https://doi.org/10.5281/zenodo.21975240" target="_blank">doi:10.5281/zenodo.21975240</a>, CC BY 4.0'))),
-             tags$tr(tags$td("NACR 1.0"), tags$td("Daily total PM2.5 from the CMAQ chemical transport model with fire emissions"), tags$td("12 km"), tags$td("2010-2021"), tags$td("Sensitivity"),
-                     tags$td(HTML('Tong (2025), George Mason University Dataverse, <a href="https://doi.org/10.13021/ORC2020/PME0RX" target="_blank">doi:10.13021/ORC2020/PME0RX</a>. This page shows national NACR results only, with no district values.')))
+             tags$tr(tags$td("NACR 1.0, district average and highest cell"), tags$td("12 km"), tags$td("Daily total PM2.5 from the CMAQ chemical transport model with fire emissions"), tags$td("2010-2021"), tags$td("Model check, national results only"),
+                     tags$td(HTML('Tong (2025), George Mason University Dataverse, <a href="https://doi.org/10.13021/ORC2020/PME0RX" target="_blank">doi:10.13021/ORC2020/PME0RX</a>. The provider limits it to research use, so this page shows no NACR district values.'))),
+             tags$tr(tags$td("EPA monitors"), tags$td("Monitor sites"), tags$td("Measured daily PM2.5 (parameter 88101)"), tags$td("2010-2022"), tags$td("Reference"),
+                     tags$td(HTML('US EPA Air Quality System, <a href="https://aqs.epa.gov/aqsweb/airdata/download_files.html" target="_blank">pre-generated daily files</a>, public domain')))
            )),
-         note("A district takes the area-weighted mean of the grid cells inside its boundary for that year. A day counts when that mean is above 35 ug/m3, the EPA 24-hour standard, or above 15 ug/m3, the WHO 2021 24-hour guideline. Total PM2.5 includes wildfire smoke, so it does not enter the counts of days with two or more hazards.")),
-    card(card_header("High PM2.5 days per district"),
-         layout_columns(col_widths = c(4, 4, 4),
-           selectInput("pm_product", "Product", setNames(names(pm_map_names), pm_map_names), "ushighpm25"),
+         note("A district takes the area-weighted mean of the grid cells inside its boundary that year, or the highest of those cells. A day counts when that value is above 35 ug/m3, the EPA 24-hour standard, or above 15 ug/m3, the WHO 2021 24-hour guideline. Total PM2.5 includes wildfire smoke, so it does not enter the counts of days with two or more hazards.")),
+    card(card_header("High PM2.5 days per district under two measures"),
+         layout_columns(col_widths = c(3, 3, 3, 3),
+           selectInput("pm_left", "Left map", setNames(names(pm_map_measures), pm_map_measures), "ushighpm25"),
+           selectInput("pm_right", "Right map", setNames(names(pm_map_measures), pm_map_measures), pm_right_default),
            selectInput("pm_metric", "Measure", pm_metrics, "days_pm25_gt15"),
-           selectInput("pm_year", "Year", c("Average of the years the product covers" = "0", setNames(2010:2022, 2010:2022)), "0")),
-         leafletOutput("pm_map", height = "420px"),
-         note("Years a product does not cover show in gray. The map shows only products whose district values can be shared publicly, so NACR appears only in the national panels below.")),
+           selectInput("pm_year", "Year", c("Average of the years each measure covers" = "0", setNames(2010:2022, 2010:2022)), "0")),
+         layout_columns(col_widths = c(6, 6),
+           leafletOutput("pm_map_left", height = "380px"), leafletOutput("pm_map_right", height = "380px")),
+         note("Both maps share one color scale. USHighPM2.5 has no data after 2020, so those years show in gray. NACR district values are not shown, for the reason given in the table above.")),
     layout_columns(
       col_widths = c(6, 6),
-      card(card_header("Average high PM2.5 days per district, by year"), plotlyOutput("pm_trend", height = "340px"),
-           note("The measure follows the choice above the map. Averages cover every district in the contiguous US with data in that year.")),
-      card(card_header("Agreement with EPA monitors"), DTOutput("pm_monitor"),
-           note("Each EPA monitor day (parameter 88101) is compared with the product's mean for the district that contains the monitor. The caught columns give the share of monitor days above each threshold on which the district mean was also above it."))
+      card(card_header("How often each measure catches the days EPA monitors exceed each threshold, 2010-2020"),
+           plotlyOutput("pm_monitor", height = "340px"),
+           note(paste0("We matched each EPA Air Quality System monitor day with the district that contains the monitor. The bars show the share of monitor days above each threshold on which the measure was also above it. Across all monitor days, the district averages correlate with the monitors at ", pm_r_text, "."))),
+      card(card_header("District averages under the two measures chosen above"),
+           plotlyOutput("pm_scatter", height = "340px"),
+           note(paste0("Each point is one district's average over the years each measure covers, for the threshold chosen above the maps. Points above the line have more days under the right-hand map's measure.", pm_agree_text)))
     ),
-    card(card_header("Key estimates under each product, 2010-2020"), plotOutput("pm_coefs", height = "560px"),
+    card(card_header("Average high PM2.5 days per district, by year"), plotlyOutput("pm_trend", height = "340px"),
+         note("The threshold follows the choice above the maps. Averages cover every district in the contiguous US with data in that year.")),
+    card(card_header("Key estimates under each measure, 2010-2020"), plotOutput("pm_coefs", height = "900px"),
          note("Dots show estimates and lines show 95% confidence intervals. All models use 2010-2020, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
          downloadLink("dl_page_pm", "Download these results (CSV)"))
   ),
@@ -992,66 +1017,97 @@ server <- function(input, output, session) {
       br <- if (metric == "days_pm25_gt35") c(0, 0.5, 1, 2, 4, 8, 16, 400) else c(0, 1, 5, 10, 20, 40, 80, 400)
       colorBin("YlOrRd", domain = c(0, 400), bins = br, na.color = "#eeeeee", right = FALSE)
     }
-    pm_fill <- function(product, yr_sel, metric) {
-      vals <- pm_vals[J(as.integer(yr_sel)), c("join_id", paste0(metric, "_", product)), with = FALSE]
+    pm_fill <- function(measure, yr_sel, metric) {
+      vals <- pm_vals[J(as.integer(yr_sel)), c("join_id", pm_col(measure, metric)), with = FALSE]
       setnames(vals, 2, "v")
       cols <- pm_pal(metric)(vals[match(districts$join_id, join_id)]$v); cols[is.na(cols)] <- "#eeeeee"
       cols
     }
-    output$pm_map <- renderLeaflet({
+    pm_legend <- function(measure) HTML(paste0(pm_measures[[measure]], "<br>days per year"))
+    pm_map_base <- function(id, input_id, default) renderLeaflet({
+      p0 <- isolate(input[[input_id]]) %||% default
+      y0 <- isolate(input$pm_year) %||% "0"
       m0 <- isolate(input$pm_metric) %||% "days_pm25_gt15"
       leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
         addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
-        addLegend("bottomright", pal = pm_pal(m0), values = c(0, 1), opacity = 0.9, title = "days per year") |>
-        addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85,
-                    fillColor = pm_fill(isolate(input$pm_product) %||% "ushighpm25", isolate(input$pm_year) %||% "0", m0),
+        addLegend("bottomright", pal = pm_pal(m0), values = c(0, 1), opacity = 0.9, title = pm_legend(p0)) |>
+        addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = pm_fill(p0, y0, m0),
                     label = ~paste0(district_name, ", ", state)) |>
-        onRender("function(el, x) { var map = this;
-          Shiny.addCustomMessageHandler('restyle_pm_map', function(msg) {
+        onRender(sprintf("function(el, x) { var map = this;
+          Shiny.addCustomMessageHandler('restyle_%s', function(msg) {
             for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } });
-          Shiny.setInputValue('pm_map_ready', Date.now()); }")
+          Shiny.setInputValue('%s_ready', Date.now()); }", id, id))
     })
-    observeEvent(list(input$pm_map_ready, input$pm_product, input$pm_year, input$pm_metric), {
-      req(input$pm_map_ready, input$pm_product, input$pm_year, input$pm_metric)
-      session$sendCustomMessage("restyle_pm_map", list(ids = districts$join_id, colors = pm_fill(input$pm_product, input$pm_year, input$pm_metric)))
-      leafletProxy("pm_map") |> clearControls() |>
-        addLegend("bottomright", pal = pm_pal(input$pm_metric), values = c(0, 1), opacity = 0.9, title = "days per year")
-    }, ignoreInit = TRUE)
-    output$pm_trend <- renderPlotly({
-      v <- if (input$pm_metric == "days_pm25_gt35") "days_gt35" else "days_gt15"
-      d <- copy(pmk$yearly)[product %in% names(pm_names)][, `:=`(name = pm_names[product], y = get(v))]
-      plot_ly(d, x = ~year, y = ~y, color = ~name, colors = unname(pm_cols[names(pm_names)][order(pm_names)]),
-              type = "scatter", mode = "lines+markers") |>
-        layout(yaxis = list(title = names(pm_metrics)[pm_metrics == input$pm_metric]), xaxis = list(title = ""), legend = list(orientation = "h", y = 1.15)) |>
+    output$pm_map_left  <- pm_map_base("pm_map_left", "pm_left", "ushighpm25")
+    output$pm_map_right <- pm_map_base("pm_map_right", "pm_right", pm_right_default)
+    pm_restyle <- function(id, measure) {
+      session$sendCustomMessage(paste0("restyle_", id), list(ids = districts$join_id, colors = pm_fill(measure, input$pm_year, input$pm_metric)))
+      leafletProxy(id) |> clearControls() |>
+        addLegend("bottomright", pal = pm_pal(input$pm_metric), values = c(0, 1), opacity = 0.9, title = pm_legend(measure))
+    }
+    observeEvent(list(input$pm_map_left_ready, input$pm_left, input$pm_year, input$pm_metric),
+                 { req(input$pm_map_left_ready, input$pm_left, input$pm_year, input$pm_metric); pm_restyle("pm_map_left", input$pm_left) }, ignoreInit = TRUE)
+    observeEvent(list(input$pm_map_right_ready, input$pm_right, input$pm_year, input$pm_metric),
+                 { req(input$pm_map_right_ready, input$pm_right, input$pm_year, input$pm_metric); pm_restyle("pm_map_right", input$pm_right) }, ignoreInit = TRUE)
+
+    output$pm_monitor <- renderPlotly({
+      m <- pm_mon[product %in% names(pm_names)]
+      d <- rbind(m[, .(measure = product, threshold = "Days above 35 ug/m3", caught = share_monitor_gt35_flagged, confirmed = share_product_gt35_confirmed)],
+                 m[, .(measure = paste0(product, "max"), threshold = "Days above 35 ug/m3", caught = share_monitor_gt35_flagged_max, confirmed = share_product_gt35_confirmed_max)],
+                 m[, .(measure = product, threshold = "Days above 15 ug/m3", caught = share_monitor_gt15_flagged, confirmed = share_product_gt15_confirmed)],
+                 m[, .(measure = paste0(product, "max"), threshold = "Days above 15 ug/m3", caught = share_monitor_gt15_flagged_max, confirmed = share_product_gt15_confirmed_max)])
+      d <- d[measure %in% names(pm_measures)][, `:=`(name = factor(pm_measures[measure], levels = pm_measures),
+                                                     threshold = factor(threshold, levels = c("Days above 35 ug/m3", "Days above 15 ug/m3")))]
+      plot_ly(d, x = ~threshold, y = ~100 * caught, color = ~name, colors = unname(pm_cols[names(pm_measures)]), type = "bar",
+              text = ~sprintf("%s: %.0f%% of monitor days caught, %.0f%% of its own days confirmed by the monitor", name, 100 * caught, 100 * confirmed), hoverinfo = "text") |>
+        layout(barmode = "group", yaxis = list(title = "Monitor days caught (%)", range = c(0, 100)), xaxis = list(title = ""),
+               legend = list(orientation = "h", y = -0.12)) |> config(displayModeBar = FALSE)
+    })
+    output$pm_scatter <- renderPlotly({
+      req(input$pm_left, input$pm_right, input$pm_metric)
+      cx <- pm_col(input$pm_left, input$pm_metric); cy <- pm_col(input$pm_right, input$pm_metric)
+      d <- pm_vals[J(0L), c("join_id", cx, cy), with = FALSE]; setnames(d, c("join_id", "x", "y"))
+      d <- d[!is.na(x) & !is.na(y)]
+      d[, `:=`(district_name = districts$district_name[match(join_id, districts$join_id)], state = districts$state[match(join_id, districts$join_id)])]
+      mx <- max(d$x, d$y)
+      plot_ly(d, x = ~x, y = ~y, type = "scatter", mode = "markers", marker = list(size = 4, color = "#1f5f8b", opacity = 0.4),
+              text = ~sprintf("%s, %s<br>%.1f and %.1f days", district_name, state, x, y), hoverinfo = "text") |>
+        add_lines(x = c(0, mx), y = c(0, mx), line = list(color = "#999999", dash = "dash"), inherit = FALSE, hoverinfo = "none") |>
+        layout(showlegend = FALSE, xaxis = list(title = paste0(pm_measures[[input$pm_left]], ", days per year")),
+               yaxis = list(title = paste0(pm_measures[[input$pm_right]], ", days per year"))) |>
         config(displayModeBar = FALSE)
     })
-    output$pm_monitor <- renderDT({
-      d <- pmk$monitor[order(window, product != "ushighpm25")][product %in% names(pm_names), .(Product = pm_names[product], Years = window, `Monitor days` = format(monitor_days, big.mark = ","),
-                           r = round(r, 2), `Monitor mean` = round(mean_monitor, 1), `Product mean` = round(mean_product, 1),
-                           `Days >35 caught` = sprintf("%.0f%%", 100 * share_monitor_gt35_flagged),
-                           `Days >15 caught` = sprintf("%.0f%%", 100 * share_monitor_gt15_flagged))]
-      datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 10), class = "compact")
+    output$pm_trend <- renderPlotly({
+      v <- if (input$pm_metric == "days_pm25_gt35") "days_gt35" else "days_gt15"
+      y <- copy(pmk$yearly)[product %in% names(pm_names)]
+      d <- rbind(y[, .(measure = product, year, y = get(v))], y[, .(measure = paste0(product, "max"), year, y = get(paste0(v, "_max")))])
+      d <- d[measure %in% names(pm_measures)][, name := factor(pm_measures[measure], levels = pm_measures)]
+      plot_ly(d, x = ~year, y = ~y, color = ~name, colors = unname(pm_cols[names(pm_measures)]),
+              type = "scatter", mode = "lines+markers") |>
+        layout(yaxis = list(title = names(pm_metrics)[pm_metrics == input$pm_metric]), xaxis = list(title = ""), legend = list(orientation = "h", y = -0.12)) |>
+        config(displayModeBar = FALSE)
     })
     output$pm_coefs <- renderPlot({
-      d <- copy(pmk$coefs)[product %in% names(pm_names)][, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
-                                                               name = factor(pm_names[product], levels = rev(pm_names)))]
+      d <- copy(pmk$coefs)[measure %in% names(pm_measures)][, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
+                                                                  name = factor(sub(" \\(main\\)", "", sub("district average", "average", pm_measures[measure])), levels = rev(sub(" \\(main\\)", "", sub("district average", "average", pm_measures)))))]
       d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
       d[, label := factor(label, levels = unique(pmk$coefs$label))]
       pad <- d[, .(x = max(hi) + 0.45 * (max(hi) - min(lo, 0)), name = name[1]), by = label]
-      ggplot(d, aes(x = estimate, y = name, colour = product)) +
+      ggplot(d, aes(x = estimate, y = name, colour = measure)) +
         geom_vline(xintercept = 0, colour = "#bbbbbb") +
         geom_errorbar(aes(xmin = lo, xmax = hi), width = 0.25, orientation = "y", colour = "#555555") +
         geom_point(size = 3) +
         geom_text(aes(x = hi, label = qlab), hjust = -0.15, size = 3.1, colour = "#555555") +
         geom_blank(data = pad, aes(x = x, y = name), inherit.aes = FALSE) +
-        facet_wrap(~ label, ncol = 3, scales = "free", labeller = label_wrap_gen(20)) +
+        facet_wrap(~ label, ncol = 2, scales = "free", labeller = label_wrap_gen(32)) +
         scale_colour_manual(values = pm_cols, guide = "none") +
         labs(x = NULL, y = NULL) +
         theme_minimal(base_size = 13) + theme(strip.text = element_text(face = "bold", hjust = 0), panel.grid.minor = element_blank(),
                                               panel.spacing.y = unit(1.6, "lines"), panel.spacing.x = unit(1.4, "lines"), plot.margin = margin(5, 20, 5, 5))
     }, res = 96)
     output$dl_page_pm <- page_download(c("PM2.5 data: national averages under each product", "PM2.5 data: agreement with EPA monitors",
-                                         "PM2.5 data: agreement between products", "PM2.5 data: key estimates under each product"))
+                                         "PM2.5 data: agreement between products", "PM2.5 data: district average against highest cell",
+                                         "PM2.5 data: key estimates under each measure"))
   }
 
   # ---------------- State case studies ----------------
