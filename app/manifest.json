@@ -2817,13 +2817,13 @@
   },
   "files": {
     "README.md": {
-      "checksum": "987f6593bdd96808ca1a2a5f7515b7dc"
+      "checksum": "8364e6090cb4336e083c14c7fd4b1080"
     },
     "about.md": {
       "checksum": "553318d9fc7f0f6c85aef3793f65cd99"
     },
     "app.R": {
-      "checksum": "8d4915964ea5cc2de1f6e9bb125bbb95"
+      "checksum": "b164eef3ee67a8222bcfe22c1db3dc47"
     },
     "data/data_dictionary.csv": {
       "checksum": "5b1d1687766ec23af2765ae4683fed95"
@@ -2840,6 +2840,9 @@
     "data/finance.rds": {
       "checksum": "241a438a0df6e4ef631189dbb3cac60e"
     },
+    "data/outcomes.rds": {
+      "checksum": "c6621d4ec8e03416b6366c12edabae6c"
+    },
     "data/ozone.rds": {
       "checksum": "260d095b406bf5c4c8f6c2ad114b5d18"
     },
@@ -2854,6 +2857,9 @@
     },
     "data/trends.rds": {
       "checksum": "73b73e054033b09da2c96140bd8fd6c4"
+    },
+    "outcomes_page.R": {
+      "checksum": "3102c1f6dfe19103c41a85bdb349101b"
     }
   },
   "users": null

@@ -48,6 +48,8 @@ if (has_state_maps) {
   sm <- readRDS(dd("states_maps.rds"))
   for (s in names(states)) states[[s]] <- c(states[[s]], sm[[s]])
 }
+# Scores and absence page (outcomes_page.R, data from R/20_build_outcomes_app_data.R)
+source("outcomes_page.R", local = TRUE)
 
 result_tables <- list(
   "Trends: national averages by year" = function() trends$national,
@@ -82,6 +84,7 @@ result_tables <- list(
   "State case study: Colorado HVAC by exposure group" = function() states$CO$hvac_quartiles,
   "State case study: Colorado campuses without cooling, by group" = function() states$CO$hvac_systems
 )
+result_tables <- c(result_tables, oc_result_tables)
 
 hazard_labels <- c(
   heat = "Extreme heat days",
@@ -496,6 +499,7 @@ ui <- page_navbar(
          note("Dots show estimates and lines show 95% confidence intervals. All models use 2010-2020, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
          downloadLink("dl_page_pm", "Download these results (CSV)"))
   ),
+  oc_panel(),
   nav_panel(
     "Colorado case study",
     div(class = "px-3 py-2 mb-2 border rounded bg-light", style = "font-size: 1.02rem; line-height: 1.45;",
@@ -547,6 +551,10 @@ ui <- page_navbar(
         tags$li("Tropical storms: Knapp, K. R. et al. (2010), Bulletin of the American Meteorological Society 91, 363-376 (IBTrACS, NOAA NCEI, open access), with wind fields from the StormR R package."),
         tags$li("Boundaries, enrollment, poverty and finance: NCES EDGE, the Common Core of Data and Census SAIPE, through the Urban Institute Education Data Portal under the Open Data Commons Attribution License (ODC-By) 1.0."),
         tags$li("Funding gaps: Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org. We use these data for non-commercial research under the database's data use agreement. The district file leaves these columns out, so please download them from schoolfinancedata.org. Our results tables include our estimates only."),
+        tags$li("Test scores: Reardon, S. F., Fahle, E. M., Ho, A. D., Shear, B. R., Saliba, J., Min, J., Shim, J. & Kalogrides, D. (2026). Stanford Education Data Archive (Version SEDA 2025.2), doi:10.25740/np279jm6134. We use SEDA under its data use agreement and share our model estimates only, not SEDA's district scores."),
+        tags$li("Chronic absenteeism: US Department of Education, Office for Civil Rights, Civil Rights Data Collection (2013-14, 2015-16, 2017-18), through the Urban Institute Education Data Portal, and ED Data Express chronic absenteeism files (EDFacts FS195, 2020-21 to 2022-23)."),
+        tags$li("Colorado school outcomes: Colorado Department of Education, CMAS math and ELA school results (2015-2019, 2021-2023) and attendance rates by school (2019-20 to 2022-23)."),
+        tags$li("Mixture analysis: Keil, A. P. et al. (2020), Environmental Health Perspectives 128, 047004."),
         tags$li("State facility data: the Colorado Department of Education's Statewide Facility Assessment and its statewide HVAC systems inventory. We share our model results and group summaries here, not the facility records themselves.")
       )
     )
@@ -1109,6 +1117,9 @@ server <- function(input, output, session) {
                                          "PM2.5 data: agreement between products", "PM2.5 data: district average against highest cell",
                                          "PM2.5 data: key estimates under each measure"))
   }
+
+  # ---------------- Scores and absence ----------------
+  oc_server(input, output, session, page_download)
 
   # ---------------- State case studies ----------------
   state_metrics <- list(
