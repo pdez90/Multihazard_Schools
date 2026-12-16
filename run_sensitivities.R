@@ -63,6 +63,8 @@ run("15g", "R/15g_school_year_windows.R")           # hazard days over school-ye
 run("15k", "R/15k_finance_robustness.R")            # finance results across fixed effects and without 2012
 run("15l", "R/15l_sep_may_district_file.R")          # September-May counts per district-year, for the site
 run("15m", "R/15m_school_calendar_figure.R")         # school calendar figure (main text)
+run("15n", "R/15n_finance_between_within_inference.R")  # Mundlak finance, county + state-by-year FE, alternative standard errors, trend inference
+run("15o", "R/15o_coexposure_excess.R")                # absolute co-exposure excess, most exposed districts, 3+ share by year
 run("15h", "R/15h_disparity_widening.R")            # widening gaps with state-by-year FE, year-by-year gaps, attenuation within counties
 run("15i", "R/15i_smoke_vs_pm25.R")                 # smoke and total PM2.5 days over the same 2010-2020 district-years
 run("15j", "R/15j_ozone_agreement.R")               # agreement of the two ozone products across districts and over time
