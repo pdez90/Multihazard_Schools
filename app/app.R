@@ -179,7 +179,7 @@ pm_measures <- c(ushighpm25 = "USHighPM2.5, district average (main)", ushighpm25
 pm_cols <- c(ushighpm25 = "#1f5f8b", ushighpm25max = "#7fb2d5", globalhighpm25 = "#d95f02", globalhighpm25max = "#f4a582",
              nacr = "#1b9e77", nacrmax = "#8fd1bb")
 pm_metrics <- c("Days above 35 ug/m3 (EPA 24-hour standard)" = "days_pm25_gt35", "Days above 15 ug/m3 (WHO 24-hour guideline)" = "days_pm25_gt15")
-pm_summary_text <- "Our PM2.5 results depend on which dataset we use, so this page sets the PM2.5 measures side by side, as we do for ozone and smoke. Our main measure comes from USHighPM2.5, which estimates daily total PM2.5 on a 1 km grid from 2010 to 2020 and correlates at 0.88 with EPA monitors. The NACR reanalysis, from a chemical transport model, correlates at 0.41 and places many more days above both thresholds. Under both products, days above the WHO guideline of 15 ug/m3 fell over the decade and then jumped in the smoke year of 2020. A district's average misses about half the days when a monitor inside it tops the EPA standard of 35 ug/m3, while its highest grid cell catches almost all of them. Every measure finds more days above the WHO guideline in districts that serve more Black or Hispanic students. GlobalHighPM2.5 joins this page once its download finishes."
+pm_summary_text <- "Our PM2.5 results depend on which dataset we use, so this page sets the PM2.5 measures side by side, as we do for ozone and smoke. Our main measure comes from USHighPM2.5, which estimates daily total PM2.5 on a 1 km grid from 2010 to 2020 and correlates at 0.88 with EPA monitors. GlobalHighPM2.5, the same team's global product on the same grid, runs to 2022 and correlates at 0.77. It places more days above the WHO guideline of 15 ug/m3 than USHighPM2.5 in every year, and its highest cell sits much further above the district average. The NACR reanalysis, from a chemical transport model, correlates at 0.41 and places many more days above both thresholds. Under all three products, days above the WHO guideline fell over the decade and then jumped in the smoke year of 2020. A district's average misses about half the days when a monitor inside it tops the EPA standard of 35 ug/m3, while its highest grid cell catches almost all of them. Every measure finds more days above the WHO guideline in districts that serve more Black or Hispanic students."
 pm_col <- function(measure, metric) paste0(metric, ifelse(grepl("max$", measure), "_max", ""), "_", sub("max$", "", measure))
 if (has_pm25) {
   pm_names <- pm_names[names(pm_names) %in% pmk$yearly$product]
@@ -192,9 +192,11 @@ if (has_pm25) {
   pm_avg[, year := 0L]
   pm_vals <- rbind(pmk$district_year[, c("join_id", "year", pm_value_cols), with = FALSE], pm_avg, use.names = TRUE)
   setkey(pm_vals, year)
-  pm_ag <- pmk$agreement[product_a == "ushighpm25" & product_b == "nacr"]
-  pm_agree_text <- if (nrow(pm_ag)) sprintf(" Across district-years in 2010-2020, the USHighPM2.5 and NACR district averages correlate at %.2f for the annual mean, and they rank district-years with Spearman correlations of %.2f for days above 15 ug/m3 and %.2f for days above 35 ug/m3.",
-                                            pm_ag$pearson_annual_mean, pm_ag$spearman_gt15, pm_ag$spearman_gt35) else ""
+  pm_ag <- pmk$agreement[product_a == "ushighpm25"]
+  pm_ag_txt <- function(b, fmt) { r <- pm_ag[product_b == b]; if (nrow(r)) sprintf(fmt, r$spearman_gt15, r$spearman_gt35, r$pearson_annual_mean) else "" }
+  pm_agree_text <- paste0(
+    pm_ag_txt("globalhighpm25", " Across district-years in 2010-2020, USHighPM2.5 and GlobalHighPM2.5 rank districts with Spearman correlations of %.2f for days above 15 ug/m3 and %.2f for days above 35 ug/m3, and their annual means correlate at %.2f."),
+    pm_ag_txt("nacr", " USHighPM2.5 and NACR agree less, at %.2f and %.2f, with annual means that correlate at %.2f."))
   pm_mon <- pmk$monitor[window == "2010-2020" & scope == "CONUS"]
   pm_r_text <- paste(pm_mon[, sprintf("%s %.2f", pm_names[product], r)], collapse = ", ")
 }
@@ -467,7 +469,7 @@ ui <- page_navbar(
              tags$tr(tags$td("USHighPM2.5, highest cell"), tags$td("Same grid, using the district's highest cell each day"), tags$td("As above"), tags$td("2010-2020"), tags$td("Sensitivity"),
                      tags$td("Same data as above, CC BY 4.0")),
              tags$tr(tags$td("GlobalHighPM2.5, district average and highest cell"), tags$td("0.01 degree (about 1 km)"), tags$td("The same team's global daily product, cut to the US"), tags$td("2010-2022"),
-                     tags$td(if ("globalhighpm25" %in% names(pm_names)) "Sensitivity" else "Sensitivity, shown here once its download finishes"),
+                     tags$td("Sensitivity"),
                      tags$td(HTML('Wei, Li, Lyapustin et al. (2023), <i>Nature Communications</i> 14, 8349. Data: <a href="https://doi.org/10.5281/zenodo.21975240" target="_blank">doi:10.5281/zenodo.21975240</a>, CC BY 4.0'))),
              tags$tr(tags$td("NACR 1.0, district average and highest cell"), tags$td("12 km"), tags$td("Daily total PM2.5 from the CMAQ chemical transport model with fire emissions"), tags$td("2010-2021"), tags$td("Model check, national results only"),
                      tags$td(HTML('Tong (2025), George Mason University Dataverse, <a href="https://doi.org/10.13021/ORC2020/PME0RX" target="_blank">doi:10.13021/ORC2020/PME0RX</a>. The provider limits it to research use, so this page shows no NACR district values.'))),
@@ -1107,7 +1109,7 @@ server <- function(input, output, session) {
         geom_point(size = 3) +
         geom_text(aes(x = hi, label = qlab), hjust = -0.15, size = 3.1, colour = "#555555") +
         geom_blank(data = pad, aes(x = x, y = name), inherit.aes = FALSE) +
-        facet_wrap(~ label, ncol = 2, scales = "free", labeller = label_wrap_gen(32)) +
+        facet_wrap(~ label, ncol = 2, scales = "free", labeller = label_wrap_gen(26)) +
         scale_colour_manual(values = pm_cols, guide = "none") +
         labs(x = NULL, y = NULL) +
         theme_minimal(base_size = 13) + theme(strip.text = element_text(face = "bold", hjust = 0), panel.grid.minor = element_blank(),
