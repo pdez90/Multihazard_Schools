@@ -31,8 +31,8 @@ PM_DIR <- file.path(DERIVED_DIR, "pm25")
 out_dir <- file.path(OUTPUT_DIR, "revision", "pm25_products")
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
-PRODUCTS <- c(ushighpm25 = "USHighPM2.5 (Wei et al. 2023), main",
-              globalhighpm25 = "GlobalHighPM2.5 (Wei et al. 2023)",
+PRODUCTS <- c(ushighpm25 = "USHighPM2.5 (Wei et al. 2023c), main",
+              globalhighpm25 = "GlobalHighPM2.5 (Wei et al. 2023a, 2026)",
               nacr = "NACR 1.0 CMAQ reanalysis (Tong 2025)")
 COMMON <- 2010:2020
 
