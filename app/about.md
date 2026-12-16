@@ -1,6 +1,6 @@
 ## About the study
 
-This site accompanies our study of climate hazard exposure in US public school districts. We built a panel of every school district in the contiguous United States from 2010 to 2023 and counted, for each district and year, the days with extreme heat, wildfire smoke, eight-hour ozone at or above 70 ppb, tropical storm winds and wildfire burn zones. We then counted the days when two or more of these hazards struck at once. The site lets you explore those exposures, the racial and ethnic disparities in them, and how exposure relates to school funding and building condition. Hazard days count every calendar day of the year, not only days when students were in school.
+This site accompanies our study of climate hazard exposure in US public school districts. We built a panel of every school district in the contiguous United States from 2010 to 2023 and counted, for each district and year, the days with extreme heat, wildfire smoke, eight-hour ozone at or above 70 ppb, tropical storm winds and wildfire burn zones. We then counted the days when two or more of these hazards struck at once. The site lets you explore those exposures, the racial and ethnic disparities in them, and how exposure relates to school funding and building condition. Hazard days count every calendar day of the year, not only days when students were in school. The School calendar page and the September to May option on the district map count only the months when most schools are in session.
 
 ### Methods in brief
 

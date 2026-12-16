@@ -1,41 +1,49 @@
-# Build app/data/overlap.rds: how many hazard days fall in the months when school is in session
+# Build app/data/overlap.rds: overlapping hazards, the school calendar, and the disparity and finance checks
 #
-# Reads the district school-year hazard counts from the companion outcomes pipeline:
-#   ../hazards_outcomes/data/derived/district_schoolyear_hazards.csv
-# (built by hazards_outcomes/R/01_schoolyear_hazards.R). Set HO_DERIVED to read it from elsewhere.
-# A school year runs July to June. The "_insession" columns count only September to May.
-# Only national averages go into the app, no district values.
+# Reads the national result tables written by the revision scripts:
+#   output/revision/school_year_windows/  (R/15g) hazard days, trends, disparities and co-occurrence
+#                                          counted over the calendar year, August-June and September-May
+#   output/revision/seasonal_coexposure/  (R/15f) co-occurrence against random days in the same month
+#   output/revision/disparity_widening/   (R/15h) widening and within-county disparity models
+#   output/revision/finance_robustness/   finance models under stricter comparisons
+# and, when present, output/revision/school_year_windows/district_year_sep_may.csv for the
+# September-May option on the district map. Everything else is a national estimate.
 #
 # Run from the repository root:  Rscript R/21_build_overlap_app_data.R
 
 suppressPackageStartupMessages(library(data.table))
 
-HO_DERIVED <- Sys.getenv("HO_DERIVED", file.path("..", "hazards_outcomes", "data", "derived"))
+REV <- Sys.getenv("REVISION_DIR", file.path("output", "revision"))
 APP_DIR <- file.path("app", "data")
-f <- file.path(HO_DERIVED, "district_schoolyear_hazards.csv")
-if (!file.exists(f)) stop("Missing ", f, ". Run hazards_outcomes/R/01_schoolyear_hazards.R first.")
+rd <- function(...) {
+  p <- file.path(REV, ...)
+  if (!file.exists(p)) stop("Missing ", p, ". Run the revision scripts first.")
+  fread(p)
+}
 
-measures <- c(
-  heat = "Extreme heat", smoke = "Wildfire smoke", ozone = "Ozone at or above 70 ppb",
-  storm = "Tropical storm", burn = "Wildfire burn zone",
-  atleast_2 = "Any 2 or more hazards", atleast_3 = "Any 3 or more hazards",
-  heat_smoke = "Heat and smoke", heat_ozone = "Heat and ozone", smoke_ozone = "Smoke and ozone"
+out <- list(
+  window_means     = rd("school_year_windows", "window_means.csv"),
+  window_by_year   = rd("school_year_windows", "window_means_by_year.csv"),
+  window_trends    = rd("school_year_windows", "window_trends.csv"),
+  window_race      = rd("school_year_windows", "window_race.csv"),
+  window_ratio     = rd("school_year_windows", "window_coexposure_ratio.csv"),
+  seasonal         = rd("seasonal_coexposure", "seasonal_obs_vs_expected.csv"),
+  seasonal_pairs   = rd("seasonal_coexposure", "seasonal_obs_vs_expected_pairs.csv"),
+  seasonal_region  = rd("seasonal_coexposure", "seasonal_obs_vs_expected_region.csv"),
+  widening         = rd("disparity_widening", "widening_models.csv"),
+  geography        = rd("disparity_widening", "geographic_attenuation.csv"),
+  finance_checks   = rd("finance_robustness", "finance_robustness.csv")
 )
-cols <- c("leaid", "sy", "n_days", "n_days_insession", paste0("days_", names(measures)), paste0("days_", names(measures), "_insession"))
-d <- fread(f, select = cols)
-d <- d[n_days >= 365]   # complete school years only
+out$seasonal[, scope := as.character(scope)]
 
-out <- rbindlist(lapply(names(measures), function(m) {
-  a <- d[[paste0("days_", m)]]; b <- d[[paste0("days_", m, "_insession")]]
-  data.table(measure = m, label = measures[[m]],
-             days_school_year = mean(a, na.rm = TRUE), days_sep_may = mean(b, na.rm = TRUE))
-}))
-out[, share_sep_may := days_sep_may / days_school_year]
-attr(out, "n_district_years") <- nrow(d)
-attr(out, "school_years") <- range(d$sy)
-print(out)
-message(sprintf("%s district school years, %d to %d", format(nrow(d), big.mark = ","), min(d$sy), max(d$sy)))
+# District-year September-May counts for the map, when the revision script has written them
+dfile <- file.path(REV, "school_year_windows", "district_year_sep_may.csv")
+if (file.exists(dfile)) {
+  d <- fread(dfile, colClasses = list(character = "join_id"))
+  out$district_sep_may <- d
+  message("District September-May counts: ", nrow(d), " district-years")
+} else message("No district September-May file, so the map option stays off: ", dfile)
 
-saveRDS(list(school_year = out, n_district_years = nrow(d), school_years = range(d$sy)),
-        file.path(APP_DIR, "overlap.rds"))
+for (n in names(out)) message(sprintf("  %-16s %d rows", n, nrow(out[[n]])))
+saveRDS(out, file.path(APP_DIR, "overlap.rds"))
 message("Wrote ", file.path(APP_DIR, "overlap.rds"))

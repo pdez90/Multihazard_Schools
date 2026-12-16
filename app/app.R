@@ -57,7 +57,17 @@ result_tables <- list(
   "Trends: averages by type of place" = function() trends$urbanicity,
   "Trends: yearly change per hazard, by year window" = function() trends$windows,
   "Trends: how often hazards coincide compared with chance" = function() rbind(trends$obs_exp, trends$obs_exp_pairs, fill = TRUE),
-  "Overlapping hazards: hazard days from September to May" = function() if (file.exists(dd("overlap.rds"))) readRDS(dd("overlap.rds"))$school_year else data.table(),
+  "Overlapping hazards: observed and expected, across the year and within months" = function() readRDS(dd("overlap.rds"))$seasonal,
+  "Overlapping hazards: pairs, across the year and within months" = function() readRDS(dd("overlap.rds"))$seasonal_pairs,
+  "Overlapping hazards: regions, across the year and within months" = function() readRDS(dd("overlap.rds"))$seasonal_region,
+  "School calendar: average hazard days in each window" = function() readRDS(dd("overlap.rds"))$window_means,
+  "School calendar: average hazard days in each window, by year" = function() readRDS(dd("overlap.rds"))$window_by_year,
+  "School calendar: trends in each window" = function() readRDS(dd("overlap.rds"))$window_trends,
+  "School calendar: disparities in each window" = function() readRDS(dd("overlap.rds"))$window_race,
+  "School calendar: co-occurrence in each window" = function() readRDS(dd("overlap.rds"))$window_ratio,
+  "Disparities: widening under two specifications" = function() readRDS(dd("overlap.rds"))$widening,
+  "Disparities: main and within-county estimates" = function() readRDS(dd("overlap.rds"))$geography,
+  "Finance: stricter comparisons for days with 2+ and 3+ hazards" = function() readRDS(dd("overlap.rds"))$finance_checks,
   "Disparities: estimates for each model" = function() disp$race,
   "Disparities: robustness checks (county, poverty, size)" = function() disp$robust,
   "Disparities: estimates by region and type of place" = function() disp$strat,
@@ -141,10 +151,10 @@ search_choices <- setNames(district_meta$join_id, paste0(district_meta$district_
 
 # Map color scales, computed once per hazard and year and shared by every visitor
 map_pal_cache <- new.env()
-map_pal_for <- function(hazard, yr_sel) {
-  key <- paste(hazard, yr_sel)
+map_pal_for <- function(hazard, yr_sel, win = "calendar") {
+  key <- paste(hazard, yr_sel, win)
   if (is.null(map_pal_cache[[key]])) {
-    v <- map_values[J(as.integer(yr_sel)), get(hazard)]
+    v <- mv_for(win)[J(as.integer(yr_sel)), get(hazard)]
     pos <- v[is.finite(v) & v > 0]
     br <- unique(c(0, quantile(pos, c(0.2, 0.4, 0.6, 0.8, 0.95), na.rm = TRUE), max(v, na.rm = TRUE)))
     if (length(br) < 3) br <- c(0, 0.5, max(1, max(v, na.rm = TRUE)))
@@ -252,7 +262,7 @@ caveat_box <- function(...) div(class = "caveat-box", ...)
 smoke_note <- "Smoke days include any estimated wildfire contribution to outdoor PM₂.₅, even at low concentrations. They do not necessarily indicate unhealthy air quality."
 # Context from the seasonal and smoke analyses (output/revision/seasonal_coexposure/seasonal_obs_vs_expected.csv and
 # output/revision/smoke_vs_pm25/smoke_vs_pm25_2010_2020.csv, built by R/15f and R/15i)
-season_note <- "Much of this overlap reflects hazards sharing the same season. Compared with random days in the same month, days with two or more hazards occurred 1.2 times as often and days with three or more hazards 2.6 times as often."
+season_note <- "Much of this overlap reflects hazards sharing the same season."
 smoke_trend_note <- "Much of the rise in smoke came after 2020. From 2010 to 2020, smoke days rose by about 1 day a year. The smoke estimates for 2021 to 2023 come from a beta release (version 2.0) of the Childs et al. data."
 calendar_note <- "Hazard days count every calendar day of the year, including summers, weekends and holidays, not only days when students were in school."
 
@@ -285,8 +295,38 @@ ov_ratio3 <- trends$obs_exp[scope == paste("CONUS", TREND_WINDOW), ratio_3plus]
 ov_co_nocool <- if (!is.null(states$CO$hvac_systems)) states$CO$hvac_systems[grouping == "All campuses", pct_no_cooling][1] else NA_real_
 ov_fin <- fin$national[hazard_label == "At least 3 hazards"]
 ov_fin_val <- function(o) ov_fin[outcome == o, estimate][1]
-has_overlap <- file.exists(dd("overlap.rds"))
-if (has_overlap) ovl <- readRDS(dd("overlap.rds"))
+# Overlapping hazards, the school calendar, and the disparity and finance checks (R/21_build_overlap_app_data.R)
+ovl <- readRDS(dd("overlap.rds"))
+has_sep_may_map <- !is.null(ovl$district_sep_may)
+# September to May district counts for the map, in the same columns as map_values
+map_values_win <- list(calendar = map_values)
+if (has_sep_may_map) {
+  sm <- copy(ovl$district_sep_may)
+  sm[, join_id := as.character(join_id)]
+  sm <- sm[, .(join_id, year = as.integer(year), heat = days_heat, smoke = days_smoke, ozone = days_ozone,
+               burn = days_burn, storm = days_tc, at2 = days_2plus, at3 = days_3plus)]
+  sm[, composite := heat + smoke + ozone + burn + storm]
+  sm_avg <- sm[year %in% avg_years, lapply(.SD, mean, na.rm = TRUE), by = join_id, .SDcols = names(hazard_labels)]
+  sm_avg[, year := 0L]
+  map_values_win$sep_may <- rbind(sm[, c("join_id", "year", names(hazard_labels)), with = FALSE], sm_avg, use.names = TRUE)
+  setkey(map_values_win$sep_may, year)
+  rm(sm, sm_avg)
+}
+mv_for <- function(win) map_values_win[[if (!is.null(win) && win %in% names(map_values_win)) win else "calendar"]]
+cal_windows <- c(calendar = "Calendar year", aug_jun = "August to June", sep_may = "September to May")
+wm <- ovl$window_means
+win_kept <- function(col, w = "sep_may") wm[window == w][[col]] / wm[window == "calendar"][[col]]
+wr <- ovl$window_ratio
+ratio_m2 <- wr[window == "calendar", ratio_2plus_month]
+ratio_m3 <- wr[window == "calendar", ratio_3plus_month]
+ratio_sm_m2 <- wr[window == "sep_may", ratio_2plus_month]
+pair_month <- function(pr) ovl$seasonal_pairs[pair == pr, ratio_month]
+race_win <- function(outcome_, term_, w) ovl$window_race[outcome == outcome_ & term == term_ & window == w, estimate_per10]
+race_kept <- function(outcome_, term_) race_win(outcome_, term_, "sep_may") / race_win(outcome_, term_, "calendar")
+wid <- function(outcome_, race_, sp = "State-by-year FE + log density") ovl$widening[outcome == outcome_ & race == race_ & spec == sp, estimate_per10]
+wid_drop <- function(outcome_, race_) 1 - wid(outcome_, race_) / wid(outcome_, race_, "State FE (original)")
+geo <- function(outcome_, race_, m) ovl$geography[outcome == outcome_ & race == race_ & grepl(m, model), estimate_per10]
+fin_chk <- function(sp, o) ovl$finance_checks[spec == sp & outcome == o & hazard == "primary_days_atleast_3_hazards"]
 
 # ------------------------------------------------------------
 # UI
@@ -316,8 +356,8 @@ ui <- page_navbar(
             div(class = "stat-label", "Public school districts studied")),
         div(class = "stat-card", div(class = "stat-value", sprintf("%.1f", ov_smoke_slope)),
             div(class = "stat-label", "Additional days with detectable wildfire smoke each year, on average")),
-        div(class = "stat-card", div(class = "stat-value", sprintf("%.1f×", ov_ratio2)),
-            div(class = "stat-label", "As many days with two or more hazards as expected if hazards fell on random days of the year (1.2× within the same month)")),
+        div(class = "stat-card", div(class = "stat-value", sprintf("%.0f%%", 100 * (1 - win_kept("days_2plus")))),
+            div(class = "stat-label", "Of days with two or more hazards fell in June, July or August")),
         div(class = "stat-card", div(class = "stat-value", sprintf("%.1f%%", ov_co_nocool)),
             div(class = "stat-label", "Colorado school campuses without central cooling when assessed"))
       ),
@@ -346,16 +386,21 @@ ui <- page_navbar(
             actionLink("go_trends", "See how hazards changed over time")),
         div(class = "finding-card",
             h5("Hazards frequently overlapped."),
-            p(sprintf("Districts experienced days with two or more hazards %.1f times as often as expected if hazards fell on random days of the year, and 1.2 times as often compared with random days in the same month. Much of the overlap reflects hazards sharing the same summer season.", ov_ratio2)),
+            p(sprintf("Districts experienced days with two or more hazards %.1f times as often as expected if hazards fell on random days of the year, and %.1f times as often compared with random days in the same month. %.0f%% of these days fell in June, July or August.", ov_ratio2, ratio_m2, 100 * (1 - win_kept("days_2plus")))),
             actionLink("go_overlap", "See which hazards occur together")),
         div(class = "finding-card",
             h5("Exposure was unequal."),
             p("Districts serving larger shares of Hispanic and Black students experienced more days with multiple hazards. Much of this disparity reflected where districts are located."),
             actionLink("go_exposed", "See who is most exposed")),
         div(class = "finding-card",
+            h5("The school calendar changes which inequalities matter most."),
+            p(sprintf("Counting only September to May, the Hispanic heat disparity is about %.0f%% smaller, while the Black wildfire smoke disparity keeps about %.0f%% of its size.",
+                      100 * (1 - race_kept("Heat", "race_hispanic")), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
+            actionLink("go_calendar", "See the school calendar results")),
+        div(class = "finding-card",
             h5("More exposed districts relied more heavily on state funding."),
-            p(sprintf("Each additional day a year with three or more hazards was associated with $%.0f less in local property tax revenue and $%.0f more in state aid per pupil, in 2020 dollars. These districts also spent less on capital improvements.",
-                      abs(ov_fin_val("rev_local_prop_tax_pp")), ov_fin_val("rev_state_pp"))),
+            p(sprintf("Each additional day a year with three or more hazards was associated with $%.0f more in state aid and $%.0f less in local property tax revenue per pupil, in 2020 dollars. Higher state aid held in every comparison we tried. Lower property tax revenue held among districts within the same state but not among districts within the same county.",
+                      ov_fin_val("rev_state_pp"), abs(ov_fin_val("rev_local_prop_tax_pp")))),
             actionLink("go_funding", "See how school funding differs"))
       ),
       div(class = "mb-4")
@@ -365,12 +410,15 @@ ui <- page_navbar(
   nav_panel(
     "Explore your district", value = "explore",
     page_intro("Explore climate hazards in your school district",
-      p(sprintf("Search for a school district or select one on the map to see how often it experienced extreme heat, wildfire smoke, high ozone, wildfires and tropical storms between %d and %d. Select a year to explore individual events or view the annual average across the study period.", MAIN_START, MAIN_END))),
+      p(sprintf("Search for a school district or select one on the map to see how often it experienced extreme heat, wildfire smoke, high ozone, wildfires and tropical storms between %d and %d. Select a year to explore individual events or view the annual average across the study period.", MAIN_START, MAIN_END)),
+      if (has_sep_may_map) p("Choose September to May to count only the months when school is usually in session.")),
     layout_sidebar(
       sidebar = sidebar(
         width = 340,
         selectInput("map_hazard", "Hazard", hazard_choices),
         selectInput("map_year", "Year", c(setNames(0, paste(TREND_WINDOW, "average")), setNames(2023:2010, 2023:2010))),
+        if (has_sep_may_map) radioButtons("map_window", "Days counted",
+                                          c("Every day of the year" = "calendar", "September to May only" = "sep_may"), inline = TRUE),
         selectizeInput("map_search", "Find a district", choices = NULL,
                        options = list(placeholder = "Type a district name")),
         uiOutput("map_definition"),
@@ -428,9 +476,10 @@ ui <- page_navbar(
     "Overlapping hazards", value = "overlap",
     page_intro("Climate hazards occur together more often than expected",
       p("A school district experiencing extreme heat may also face high ozone or wildfire smoke on the same day. We examined how frequently these hazards coincided and compared those frequencies with what we would expect if each hazard occurred independently."),
-      p(sprintf("Districts experienced %.1f times as many days with two or more hazards and approximately %.0f times as many days with three or more hazards as expected if each hazard fell on random days of the year. %s", ov_ratio2, ov_ratio3, season_note)),
-      if (has_overlap) p(sprintf("Most of this overlap falls in summer. Only about %.0f%% of days with two or more hazards fell between September and May, when most schools are in session.",
-                                 100 * ovl$school_year[measure == "atleast_2", share_sep_may]))),
+      p(sprintf("Districts experienced %.1f times as many days with two or more hazards and approximately %.0f times as many days with three or more hazards as expected if each hazard fell on random days of the year. Most of this clustering reflects hazards sharing the same season. Compared with random days in the same month, the ratios fall to %.1f and %.1f, so some excess co-occurrence remains after accounting for seasonality.",
+                ov_ratio2, ov_ratio3, ratio_m2, ratio_m3)),
+      p(sprintf("School-year co-exposure is much less frequent in absolute terms but more strongly clustered relative to its expected frequency. Only %.0f%% of days with two or more hazards fell between September and May, yet within those months they occurred %.2f times as often as random days in the same month would predict, compared with %.2f times across the whole year.",
+                100 * win_kept("days_2plus"), ratio_sm_m2, ratio_m2))),
     section_head("Which hazards occur together most frequently?"),
     layout_columns(
       col_widths = c(7, 5),
@@ -439,8 +488,8 @@ ui <- page_navbar(
       div(class = "pt-2",
           p(sprintf("Heat and wildfire smoke coincide most often, on about %.1f days a year in the average district. Because smoke days are so common, most days with two or more hazards include smoke.",
                     trends$obs_exp_pairs[pair == "heat + smoke", observed_days])),
-          p(sprintf("Heat and high ozone coincide less often, on about %.1f days a year, but %.0f times as often as random days of the year would predict, or about 1.9 times once we account for the month. Hot, sunny days speed up ozone formation.",
-                    trends$obs_exp_pairs[pair == "heat + ozone", observed_days], trends$obs_exp_pairs[pair == "heat + ozone", ratio])),
+          p(sprintf("Heat and high ozone coincide less often, on about %.1f days a year, but %.0f times as often as random days of the year would predict, or about %.1f times once we account for the month.",
+                    trends$obs_exp_pairs[pair == "heat + ozone", observed_days], trends$obs_exp_pairs[pair == "heat + ozone", ratio], pair_month("heat + ozone"))),
           note("Tropical storms rarely coincide with the other hazards, so pairs that include them are left out of the chart when they occur on fewer than 0.01 days a year."))
     ),
     section_head("Where are overlapping hazards most common?"),
@@ -448,7 +497,8 @@ ui <- page_navbar(
       col_widths = c(6, 6),
       card(card_header("Average days a year with two or more hazards, by census region"),
            plotlyOutput("ol_region", height = "300px"),
-           note("Labels give how many times as often as random days of the year the region's districts experienced two or more hazards on the same day. Compared with random days in the same month, these ratios fall to about 1.1 to 1.4.")),
+           note(sprintf("Labels give how many times as often as random days of the year, and then as random days in the same month, the region's districts experienced two or more hazards on the same day. Within months the ratios range from %.1f to %.1f.",
+                        min(ovl$seasonal_region$ratio_2plus_month), max(ovl$seasonal_region$ratio_2plus_month)))),
       card(card_header("Average days a year with two or more hazards, by type of place"),
            plotlyOutput("ol_urban", height = "300px"),
            note(sprintf("Each bar averages the yearly means from %s.", MAIN_TEXT)))
@@ -457,27 +507,64 @@ ui <- page_navbar(
     section_head("How much more frequently do they coincide than expected?"),
     layout_columns(
       col_widths = c(6, 6),
-      card(card_header("Observed compared with expected if hazards fell on random days of the year"),
-           plotlyOutput("tr_obsexp", height = "380px"),
-           note(paste0("Each bar compares how often a combination happened from ", MAIN_TEXT, " with how often it would happen if each hazard fell on random days of the year. A value of 3 means three times as often. Compared with random days in the same month, the ratios are much smaller (1.2 for two or more hazards and 2.6 for three or more). Combinations that occur on fewer than 0.01 days a year are left out."))),
-      card(card_header("Days with two or more hazards compared with random days of the year, by year"),
-           plotlyOutput("ol_ratio_year", height = "380px"),
-           note("The ratio stays well above 1 in every year, so the overlap is not driven by one unusual summer."))
+      card(card_header("Observed compared with expected, across the year and within the same month"),
+           plotlyOutput("tr_obsexp", height = "420px"),
+           note(paste0("Dark bars compare how often a combination happened from ", MAIN_TEXT, " with how often it would happen if each hazard fell on random days of the year. Light bars compare it with random days in the same month, which removes the shared seasonal pattern. A value of 1 means no more often than expected. Combinations that occur on fewer than 0.01 days a year are left out."))),
+      card(card_header("Days with two or more hazards compared with expected, by year"),
+           plotlyOutput("ol_ratio_year", height = "420px"),
+           note("Both ratios stay above 1 in every year, so the excess is not driven by one unusual summer."))
     ),
     section_head("How often do they occur during the school year?"),
-    if (has_overlap) layout_columns(
+    layout_columns(
       col_widths = c(7, 5),
-      card(card_header("Share of each hazard's days that fell from September to May"),
-           plotlyOutput("ol_school", height = "400px")),
+      card(card_header("Hazard days from September to May, as a share of the calendar-year total"),
+           plotlyOutput("ol_school", height = "330px")),
       div(class = "pt-2",
-          p(sprintf("Extreme heat and overlapping hazards are concentrated in summer. Only %.0f%% of extreme heat days and %.0f%% of days with two or more hazards fell between September and May.",
-                    100 * ovl$school_year[measure == "heat", share_sep_may], 100 * ovl$school_year[measure == "atleast_2", share_sep_may])),
-          p(sprintf("Wildfire smoke and storms are spread more evenly. About %.0f%% of smoke days and %.0f%% of tropical storm days fell between September and May.",
-                    100 * ovl$school_year[measure == "smoke", share_sep_may], 100 * ovl$school_year[measure == "storm", share_sep_may])),
-          note(sprintf("School years run from July to June, %d-%02d to %d-%02d, and cover %s district school years. September to May approximates the months when schools are in session. It still includes weekends and holidays, and school calendars vary.",
-                       ovl$school_years[1] - 1, ovl$school_years[1] %% 100, ovl$school_years[2] - 1, ovl$school_years[2] %% 100, format(ovl$n_district_years, big.mark = ","))))
-    ) else note("The school-year results are not available."),
+          p(sprintf("Extreme heat and overlapping hazards are concentrated in summer. Only %.0f%% of extreme heat days and %.0f%% of days with two or more hazards fell between September and May. Wildfire smoke is spread more evenly, with %.0f%% of smoke days in those months.",
+                    100 * win_kept("days_heat"), 100 * win_kept("days_2plus"), 100 * win_kept("days_smoke"))),
+          actionLink("go_calendar2", "See how the school calendar changes exposure and disparities"))
+    ),
     downloadLink("dl_page_overlap", "Download these results (CSV)"),
+    div(class = "mb-4")
+  ),
+
+  nav_panel(
+    "School calendar", value = "calendar",
+    page_intro("The school calendar changes which environmental inequalities matter most for schools",
+      p("Most hazard days fall in summer, when many schools are closed. We counted each hazard over the whole calendar year and again over September to May, the months when most schools are in session. The two counts answer different questions. Calendar-year counts describe the hazards that school buildings and infrastructure must withstand throughout the year. September to May counts describe the hazards that occur when students are most likely to be in school."),
+      p(sprintf("Counting only September to May removes %.0f%% of extreme heat days, %.0f%% of days with two or more hazards, %.0f%% of high ozone days and %.0f%% of days with detectable wildfire smoke.",
+                100 * (1 - win_kept("days_heat")), 100 * (1 - win_kept("days_2plus")), 100 * (1 - win_kept("days_ozone")), 100 * (1 - win_kept("days_smoke")))),
+      p(sprintf("The disparities change too. The Hispanic heat disparity is about %.0f%% smaller from September to May, and the Hispanic multi-hazard disparity about %.0f%% smaller. The Black wildfire smoke disparity keeps about %.0f%% of its calendar-year size.",
+                100 * (1 - race_kept("Heat", "race_hispanic")), 100 * (1 - race_kept("At least 2 hazards", "race_hispanic")), 100 * race_kept("Smoke >0 ug/m3", "race_black")))),
+    note("September to May means January to May and September to December of each calendar year. It still includes weekends and holidays, and school calendars vary. The download includes a version restricted to weekdays."),
+    section_head("How much exposure falls during the school year?"),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("Average days a year in each window, average district"), DTOutput("cal_means")),
+      card(card_header("Share of calendar-year hazard days that remain in each window"), plotlyOutput("cal_kept", height = "330px"))
+    ),
+    section_head("Which disparities persist during the school year?"),
+    layout_sidebar(
+      fillable = FALSE,
+      sidebar = sidebar(
+        width = 260,
+        radioButtons("cal_race", "Group", c("Hispanic" = "race_hispanic", "Black" = "race_black", "Asian" = "race_asian", "American Indian / Alaska Native" = "race_aian")),
+        note("Each estimate gives the extra hazard days a year for each 10-percentage-point increase in a district's share of students in the group, compared with otherwise similar districts in the same state and year.")
+      ),
+      plotlyOutput("cal_race_plot", height = "420px")
+    ),
+    section_head("Do hazards cluster more during the school year?"),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("Days with two or more hazards compared with expected, by window"), plotlyOutput("cal_ratio", height = "300px")),
+      div(class = "pt-2",
+          p(sprintf("Across the whole year, days with two or more hazards occurred %.1f times as often as random days in the same month would predict. From September to May the ratio is %.2f. Overlap during the school year is rare, but when hazards do strike in those months they are more likely to arrive together.", ratio_m2, ratio_sm_m2)),
+          note("We do not test why the excess remains, so we do not attribute it to particular weather patterns."))
+    ),
+    section_head("How has school-year exposure changed?"),
+    card(card_header("Yearly change in hazard days, calendar year compared with September to May"), plotlyOutput("cal_trend", height = "360px"),
+         note("Each bar shows the average yearly change from 2010 to 2023, comparing each district with itself over time. Smoke days rose in both windows. The smoke estimates for 2021 to 2023 come from a beta release of the smoke data.")),
+    downloadLink("dl_page_calendar", "Download these results (CSV)"),
     div(class = "mb-4")
   ),
 
@@ -485,10 +572,17 @@ ui <- page_navbar(
     "Who is most exposed?", value = "exposed",
     page_intro("Climate hazards are unevenly distributed across school districts",
       p("Districts serving larger shares of Hispanic students experienced more extreme heat, high ozone and days with multiple hazards. Districts serving larger shares of Black students experienced more wildfire smoke, tropical storm winds and days within wildfire burn areas."),
-      p(sprintf("Many of these disparities widened between %d and %d, although the widening was much smaller when we compared districts in the same state and year. Most disparities were substantially smaller when we compared districts within the same county, suggesting that where districts are located, across counties, accounts for much of the national disparity. Adjusting for child poverty had little effect on the estimated disparity.", MAIN_START, MAIN_END))),
+      p(sprintf("For each 10-percentage-point increase in a district's share of Hispanic students, districts experienced %.2f more extreme heat days a year than otherwise similar districts in the same state and year. For each 10-point increase in the share of Black students, they experienced %.2f more days with detectable wildfire smoke.",
+                geo("Heat", "Hispanic", "Main"), geo("Smoke >0 ug/m3", "Black", "Main"))),
+      p(sprintf("Most disparities were much smaller among districts within the same county. The Hispanic heat disparity fell to %.3f days per 10 points and the Black smoke disparity to %.3f. Environmental inequality therefore operates at several geographic scales. A disparity that largely disappears within counties can still matter nationally, and its scale suggests which institutions might address it. Within-county comparisons also draw on less variation, so not all of the attenuation necessarily reflects geography. Adjusting for child poverty had little effect on the estimated disparity.",
+                geo("Heat", "Hispanic", "Within county"), geo("Smoke >0 ug/m3", "Black", "Within county"))),
+      p(sprintf("Some disparities widened slowly between %d and %d. Comparing districts within the same state and year, the Hispanic heat disparity grew by %.3f days a year per 10 points, the Hispanic multi-hazard disparity by %.3f and the Black smoke disparity by %.3f. These trends are %.0f%% to %.0f%% smaller than in models that compare districts within states only.",
+                MAIN_START, MAIN_END, wid("Heat", "Hispanic"), wid("At least 2 hazards", "Hispanic"), wid("Smoke >0 ug/m3", "Black"),
+                100 * min(wid_drop("Heat", "Hispanic"), wid_drop("At least 2 hazards", "Hispanic"), wid_drop("Smoke >0 ug/m3", "Black")),
+                100 * max(wid_drop("Heat", "Hispanic"), wid_drop("At least 2 hazards", "Hispanic"), wid_drop("Smoke >0 ug/m3", "Black"))))),
     div(class = "caveat-box",
         strong("How to read the estimates. "),
-        "Each estimate compares a district where every student belongs to a group with an otherwise similar district in the same state and year where none do. A value of 3 means about three more hazard days a year. For a difference of 10 percentage points in a group's share of enrollment, divide the estimate by 10."),
+        "Each estimate gives the extra hazard days a year for each 10-percentage-point increase in a district's share of students in a group, compared with otherwise similar districts in the same state and year. A value of 0.3 means about three more hazard days a year for a district whose share is 100 points higher."),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
@@ -509,13 +603,13 @@ ui <- page_navbar(
       layout_columns(
         col_widths = c(6, 6, 6, 6),
         card(card_header("How does exposure differ by student demographics?"), plotlyOutput("dp_coef"),
-             note("Extra hazard days a year in a district where all students belong to the group, compared with one where none do. Lines show 95% confidence intervals. An interval that crosses zero means we cannot rule out no difference.")),
+             note("Extra hazard days a year for each 10-percentage-point increase in the group's share of enrollment. Lines show 95% confidence intervals. An interval that crosses zero means we cannot rule out no difference.")),
         card(card_header("Are exposure disparities widening?"), plotlyOutput("dp_year"),
-             note(paste0("How fast the disparity between districts serving larger and smaller shares of each group grew or shrank each year from ", MAIN_TEXT, ". Positive values mean the disparity widened. Labels give the adjusted p-value for each estimate. These estimates compare districts within the same state. When we compare districts within the same state and year, the largest estimates shrink by 70% or more, although the Hispanic heat and multi-hazard disparities and the Black smoke disparity still widen."))),
+             note(paste0("How fast each disparity grew or shrank each year from ", MAIN_TEXT, ", in days per 10 percentage points. Positive values mean the disparity widened. Dark bars compare districts within the same state and year, accounting for population density (main). Light bars compare districts within the same state only, as in our earlier analysis, and give much larger estimates. Lines show 95% confidence intervals."))),
         card(card_header("How much of the disparity reflects geography?"), plotlyOutput("dp_geo", height = "360px"),
              note("The same estimate under three comparisons: districts in the same state (main), districts in the same county, and the main comparison adjusted for child poverty. When the within-county estimate is much smaller, most of the disparity reflects where districts are located.")),
         card(card_header("Where is each disparity largest?"), plotlyOutput("dp_strat", height = "360px"),
-             note("Each cell repeats the analysis within one region or one type of place. Red cells mean more exposure for districts serving that group, and blue cells mean less. Stars mark p-values below 0.05 (*), 0.01 (**) and 0.001 (***)."),
+             note("Each cell repeats the analysis within one region or one type of place, in days per 10 percentage points. Red cells mean more exposure for districts serving that group, and blue cells mean less. Stars mark p-values below 0.05 (*), 0.01 (**) and 0.001 (***)."),
              downloadLink("dl_page_disp", "Download these results (CSV)"))
       )
     )
@@ -525,8 +619,11 @@ ui <- page_navbar(
     "School funding", value = "funding",
     page_intro("Districts facing multiple hazards rely more heavily on state funding",
       p("School districts differ in their ability to raise local revenue and invest in buildings and infrastructure. We examined whether these financial differences corresponded to differences in environmental exposure."),
-      p(sprintf("Each additional day with three or more hazards was associated with $%.0f less in local property tax revenue and $%.0f more in state aid per pupil, in 2020 dollars. Despite receiving more state aid, these districts spent less on capital improvements and borrowed less.",
-                abs(ov_fin_val("rev_local_prop_tax_pp")), ov_fin_val("rev_state_pp"))),
+      p(sprintf("Each additional day with three or more hazards was associated with $%.0f more in state aid and $%.0f less in local property tax revenue per pupil, in 2020 dollars, comparing districts within the same state. These districts also spent less on capital improvements and borrowed less.",
+                ov_fin_val("rev_state_pp"), abs(ov_fin_val("rev_local_prop_tax_pp")))),
+      p(sprintf("Higher state aid held in every stricter comparison we tried, including districts within the same county ($%.0f) and leaving out 2012, the year with the most days with three or more hazards ($%.0f). Lower property tax revenue held among districts within the same state but not among districts within the same county, where the gap shrank to $%.0f (adjusted p = %.2f). Lower capital spending and borrowing followed the same pattern.",
+                fin_chk("county_year", "rev_state_pp")$estimate, fin_chk("main_no2012", "rev_state_pp")$estimate,
+                abs(fin_chk("county_year", "rev_local_prop_tax_pp")$estimate), fin_chk("county_year", "rev_local_prop_tax_pp")$q)),
       p("Funding disparities were particularly pronounced in hotter districts serving larger shares of Hispanic students. These districts received less revenue and faced larger gaps between actual spending and estimated educational funding needs.")),
     caveat_box(strong("Interpreting these results. "), "These comparisons describe differences across school districts. They cannot establish whether environmental hazards caused differences in school funding."),
     navset_card_tab(
@@ -543,6 +640,17 @@ ui <- page_navbar(
           plotlyOutput("fn_coef", height = "420px"),
           DTOutput("fn_table"),
           downloadLink("dl_page_fin", "Download these results (CSV)")
+        )
+      ),
+      nav_panel(
+        "Do these associations hold under stricter comparisons?",
+        layout_sidebar(
+          sidebar = sidebar(
+            radioButtons("fc_hazard", "Hazard", c("Days with 3+ hazards" = "primary_days_atleast_3_hazards", "Days with 2+ hazards" = "primary_days_atleast_2_hazards")),
+            note("Each estimate shows how a finance measure per pupil differs with one more hazard day a year, in 2020 dollars, under five comparisons. The main model compares districts within the same state, with year effects. State-by-year effects also absorb statewide changes in each year. County and year effects compare nearby districts in the same county. The last two leave out 2012, which holds 44% of all days with three or more hazards in 2010-2020."),
+            bh_note
+          ),
+          plotlyOutput("fc_plot", height = "900px")
         )
       ),
       nav_panel(
@@ -596,7 +704,7 @@ ui <- page_navbar(
   oc_panel(),
 
   nav_menu(
-    "Comparing exposure estimates",
+    "Exposure data and methods",
     nav_panel(
       "Ozone", value = "cmp_ozone",
       page_intro("Does the choice of ozone dataset change our conclusions?",
@@ -858,6 +966,8 @@ server <- function(input, output, session) {
   observeEvent(input$go_overlap, nav_select("main_nav", "overlap"))
   observeEvent(input$go_exposed, nav_select("main_nav", "exposed"))
   observeEvent(input$go_funding, nav_select("main_nav", "funding"))
+  observeEvent(input$go_calendar, nav_select("main_nav", "calendar"))
+  observeEvent(input$go_calendar2, nav_select("main_nav", "calendar"))
   observeEvent(input$ol_open_map, {
     updateSelectInput(session, "map_hazard", selected = "at2")
     updateSelectInput(session, "map_year", selected = "0")
@@ -869,7 +979,7 @@ server <- function(input, output, session) {
       addProviderTiles(providers$Esri.WorldGrayCanvas) |>
       setView(-96, 38.5, 4) |>
       addLegend("bottomright", pal = f0$pal, values = f0$v, opacity = 0.9,
-                title = HTML(paste0("Days a year with<br>2+ hazards, ", TREND_WINDOW)), labFormat = labelFormat(digits = 1)) |>
+                title = HTML(paste0("Days a year with<br>2+ hazards, ", TREND_WINDOW)), labFormat = labelFormat(digits = 1, between = " to ")) |>
       addPolygons(layerId = ~join_id, weight = 0.2, color = "#666666", fillOpacity = 0.8,
                   fillColor = f0$cols, label = ~paste0(district_name, ", ", state),
                   highlightOptions = highlightOptions(weight = 1.5, color = "#000000", bringToFront = FALSE))
@@ -889,16 +999,17 @@ server <- function(input, output, session) {
   # through a small JavaScript handler, so the browser never reloads the geometry.
   # The first view is colored in renderLeaflet itself, so the map never shows gray
   # polygons while the server is still busy. Later changes go through the restyle handler.
-  map_fill <- function(hazard, yr_sel) {
-    vals <- map_values[J(as.integer(yr_sel)), c("join_id", hazard), with = FALSE]
+  map_fill <- function(hazard, yr_sel, win = "calendar") {
+    vals <- mv_for(win)[J(as.integer(yr_sel)), c("join_id", hazard), with = FALSE]
     setnames(vals, 2, "v")
     vals <- vals[match(districts$join_id, join_id)]
-    pal <- map_pal_for(hazard, yr_sel)
+    pal <- map_pal_for(hazard, yr_sel, win)
     cols <- pal(vals$v); cols[is.na(cols)] <- "#eeeeee"
     list(cols = cols, pal = pal, v = vals$v)
   }
-  map_legend_title <- function(hazard, year) {
+  map_legend_title <- function(hazard, year, win = "calendar") {
     yr <- if (year == "0") paste(TREND_WINDOW, "average") else year
+    if (identical(win, "sep_may")) yr <- paste0(yr, ", September to May")
     HTML(paste0(hazard_labels[[hazard]], "<br>", yr))
   }
   output$map <- renderLeaflet({
@@ -909,7 +1020,7 @@ server <- function(input, output, session) {
       addProviderTiles(providers$Esri.WorldGrayCanvas) |>
       setView(-96, 38.5, 4) |>
       addLegend("bottomright", pal = f0$pal, values = f0$v, opacity = 0.9,
-                title = map_legend_title(h0, y0), labFormat = labelFormat(digits = 1)) |>
+                title = map_legend_title(h0, y0), labFormat = labelFormat(digits = 1, between = " to ")) |>
       addPolygons(layerId = ~join_id, weight = 0.2, color = "#666666", fillOpacity = 0.8,
                   fillColor = f0$cols, label = ~paste0(district_name, ", ", state),
                   highlightOptions = highlightOptions(weight = 1.5, color = "#000000", bringToFront = FALSE)) |>
@@ -932,13 +1043,13 @@ server <- function(input, output, session) {
         }")
   })
 
-  observeEvent(list(input$map_ready, input$map_hazard, input$map_year), {
+  observeEvent(list(input$map_ready, input$map_hazard, input$map_year, input$map_window), {
     req(input$map_ready, input$map_hazard, input$map_year)
-    f <- map_fill(input$map_hazard, input$map_year)
+    f <- map_fill(input$map_hazard, input$map_year, input$map_window %||% "calendar")
     session$sendCustomMessage("restyle", list(ids = districts$join_id, colors = f$cols))
     leafletProxy("map") |> clearControls() |>
       addLegend("bottomright", pal = f$pal, values = f$v, opacity = 0.9,
-                title = map_legend_title(input$map_hazard, input$map_year), labFormat = labelFormat(digits = 1))
+                title = map_legend_title(input$map_hazard, input$map_year, input$map_window %||% "calendar"), labFormat = labelFormat(digits = 1, between = " to "))
   }, ignoreInit = TRUE)
 
   observeEvent(input$map_shape_click, selected(input$map_shape_click$id))
@@ -953,14 +1064,14 @@ server <- function(input, output, session) {
     if (is.null(id)) return(NULL)
     m <- district_meta[join_id == id]
     yr <- as.integer(input$map_year)
-    v <- map_values[J(yr)][join_id == id]
+    v <- mv_for(input$map_window)[J(yr)][join_id == id]
     rows <- lapply(names(hazard_labels), function(h) tags$tr(tags$td(hazard_labels[[h]]), tags$td(style = "text-align:right", if (nrow(v)) format(round(v[[h]], 1), nsmall = 1) else "")))
     card(
       card_header(paste0(m$district_name, ", ", m$state)),
       p(class = "small mb-1", paste0(m$urbanicity, " district in the ", m$region,
                                       if (is.finite(m$enrollment)) paste0(", ", format(round(m$enrollment), big.mark = ","), " students") else "")),
       tags$table(class = "table table-sm small mb-0",
-                 tags$thead(tags$tr(tags$th("Hazard"), tags$th(style = "text-align:right", if (yr == 0) "Average" else yr))),
+                 tags$thead(tags$tr(tags$th("Hazard"), tags$th(style = "text-align:right", paste0(if (yr == 0) "Average" else yr, if (identical(input$map_window, "sep_may")) ", Sep to May" else "")))),
                  tags$tbody(rows))
     )
   })
@@ -986,21 +1097,20 @@ server <- function(input, output, session) {
   output$tr_reg <- renderPlotly(line_plot(trends$region[hazard == input$tr_hazard][order(group, year)], "mean_days", "group"))
   output$tr_urb <- renderPlotly(line_plot(trends$urbanicity[hazard == input$tr_hazard][order(group, year)], "mean_days", "group"))
   output$tr_obsexp <- renderPlotly({
-    o <- trends$obs_exp
-    pr <- trends$obs_exp_pairs
-    d <- rbind(data.table(measure = c("Any 2+ hazards", "Any 3+ hazards"),
-                          observed = c(o$obs_2plus[1], o$obs_3plus[1]), expected = c(o$exp_2plus[1], o$exp_3plus[1])),
-               data.table(measure = pr$pair, observed = pr$observed_days, expected = pr$expected_days))
-    d <- d[expected > 0 & observed > 0.01]
-    d[, measure := fifelse(grepl("\\+", measure), pair_names(measure), measure)]
-    d[, measure := sub("^Any 2\\+ hazards$", "Any 2 or more hazards", sub("^Any 3\\+ hazards$", "Any 3 or more hazards", measure))]
-    d[, ratio := observed / expected]
-    d <- d[order(ratio)]
+    o <- ovl$seasonal[scope == paste("CONUS", TREND_WINDOW)]
+    pr <- ovl$seasonal_pairs
+    d <- rbind(data.table(measure = c("Any 2 or more hazards", "Any 3 or more hazards"), observed = c(o$obs_2plus, o$obs_3plus),
+                          annual = c(o$ratio_2plus_annual, o$ratio_3plus_annual), month = c(o$ratio_2plus_month, o$ratio_3plus_month)),
+               data.table(measure = pair_names(pr$pair), observed = pr$observed_days, annual = pr$ratio_annual, month = pr$ratio_month))
+    d <- d[observed > 0.01 & annual > 0]
+    d <- d[order(annual)]
     d[, measure := factor(measure, levels = measure)]
-    plot_ly(d, y = ~measure, x = ~ratio, type = "bar", orientation = "h", marker = list(color = "#1f5f8b"),
-            hovertext = ~sprintf("%s: %.1f times as often as random days (%.2f observed vs %.2f expected days)", measure, ratio, observed, expected),
-            hoverinfo = "text") |>
-      layout(xaxis = list(title = "Times as often as on random days of the year", type = "log"), yaxis = list(title = ""),
+    plot_ly(d, y = ~measure, x = ~annual, type = "bar", orientation = "h", name = "Random days of the year", marker = list(color = "#1f5f8b"),
+            hovertext = ~sprintf("%s: %.2f times as often as random days of the year", measure, annual), hoverinfo = "text") |>
+      add_trace(x = ~month, name = "Random days in the same month", marker = list(color = "#9bb8cf"),
+                hovertext = ~sprintf("%s: %.2f times as often as random days in the same month", measure, month)) |>
+      layout(barmode = "group", xaxis = list(title = "Times as often as expected", type = "log"), yaxis = list(title = ""),
+             legend = list(orientation = "h", y = -0.15, traceorder = "normal"),
              shapes = list(list(type = "line", x0 = 1, x1 = 1, y0 = -0.5, y1 = nrow(d) - 0.5, line = list(dash = "dash", color = "#888888"))),
              margin = list(l = 110, r = 40))
   })
@@ -1024,12 +1134,13 @@ server <- function(input, output, session) {
              yaxis = list(title = ""), margin = list(l = 10, r = 20))
   })
   output$ol_region <- renderPlotly({
-    d <- trends$obs_exp[scope %in% c("Midwest", "Northeast", "South", "West")][order(obs_2plus)]
+    d <- trends$obs_exp[scope %in% c("Midwest", "Northeast", "South", "West")]
+    d <- merge(d, ovl$seasonal_region[, .(scope = region, ratio_month = ratio_2plus_month)], by = "scope")[order(obs_2plus)]
     d[, scope := factor(scope, levels = scope)]
     plot_ly(d, y = ~scope, x = ~obs_2plus, type = "bar", orientation = "h", marker = list(color = "#1f5f8b"),
-            text = ~sprintf("%.1f days (%.1f×)", obs_2plus, ratio_2plus), textposition = "outside", cliponaxis = FALSE,
+            text = ~sprintf("%.1f days (%.1f×, %.1f× within month)", obs_2plus, ratio_2plus, ratio_month), textposition = "outside", cliponaxis = FALSE,
             hoverinfo = "text", hovertext = ~sprintf("%s: %.2f days a year, %.1f times as often as on random days of the year", scope, obs_2plus, ratio_2plus)) |>
-      layout(xaxis = list(title = "Days a year with two or more hazards", range = c(0, max(d$obs_2plus) * 1.45)),
+      layout(xaxis = list(title = "Days a year with two or more hazards", range = c(0, max(d$obs_2plus) * 1.7)),
              yaxis = list(title = ""), margin = list(l = 10, r = 20))
   })
   output$ol_urban <- renderPlotly({
@@ -1042,27 +1153,77 @@ server <- function(input, output, session) {
              yaxis = list(title = ""), margin = list(l = 10, r = 20))
   })
   output$ol_ratio_year <- renderPlotly({
-    d <- trends$obs_exp[scope == "CONUS" & !is.na(year)][order(year)]
-    plot_ly(d, x = ~year, y = ~ratio_2plus, type = "scatter", mode = "lines+markers", line = list(color = "#1f5f8b"),
-            marker = list(color = "#1f5f8b"), hoverinfo = "text",
-            hovertext = ~sprintf("%d: %.1f times as often as random days (%.2f observed vs %.2f expected days)", year, ratio_2plus, obs_2plus, exp_2plus)) |>
-      layout(xaxis = list(title = ""), yaxis = list(title = "Times as often as on random days", rangemode = "tozero"),
+    d <- ovl$seasonal[scope == "CONUS" & !is.na(year)][order(year)]
+    plot_ly(d, x = ~year, y = ~ratio_2plus_annual, type = "scatter", mode = "lines+markers", name = "Random days of the year",
+            line = list(color = "#1f5f8b"), marker = list(color = "#1f5f8b"), hoverinfo = "text",
+            hovertext = ~sprintf("%d: %.2f times as often as random days of the year", year, ratio_2plus_annual)) |>
+      add_trace(y = ~ratio_2plus_month, name = "Random days in the same month", line = list(color = "#9bb8cf"), marker = list(color = "#9bb8cf"),
+                hovertext = ~sprintf("%d: %.2f times as often as random days in the same month", year, ratio_2plus_month)) |>
+      layout(xaxis = list(title = ""), yaxis = list(title = "Times as often as expected", rangemode = "tozero"),
+             legend = list(orientation = "h", y = -0.12),
              shapes = list(list(type = "line", x0 = min(d$year), x1 = max(d$year), y0 = 1, y1 = 1, line = list(dash = "dash", color = "#888888"))))
   })
+  cal_cols <- c(days_heat = "Extreme heat", days_ozone = "High ozone", days_smoke = "Wildfire smoke", days_tc = "Tropical storm",
+                days_burn = "Wildfire burn", days_2plus = "2 or more hazards", days_3plus = "3 or more hazards")
+  cal_outcomes <- c("Heat" = "Extreme heat", "Ozone >=70 ppb" = "High ozone", "Smoke >0 ug/m3" = "Wildfire smoke", "Tropical storm" = "Tropical storm",
+                    "Wildfire burn" = "Wildfire burn", "At least 2 hazards" = "2 or more hazards", "At least 3 hazards" = "3 or more hazards")
+  win_cols <- c(calendar = "#1f5f8b", aug_jun = "#7fb2d5", sep_may = "#d95f02")
+  kept_long <- function() {
+    d <- melt(wm[window %in% names(cal_windows), c("window", names(cal_cols)), with = FALSE], id.vars = "window", variable.name = "col", value.name = "days")
+    d[, kept := 100 * days / days[window == "calendar"], by = col]
+    d[, `:=`(hazard = factor(cal_cols[as.character(col)], levels = rev(cal_cols)), win = factor(cal_windows[window], levels = cal_windows))]
+    d
+  }
   output$ol_school <- renderPlotly({
-    req(has_overlap)
-    d <- copy(ovl$school_year)
-    d[, `:=`(pct_in = 100 * share_sep_may, pct_out = 100 * (1 - share_sep_may), summer = days_school_year - days_sep_may)]
-    d <- d[rev(seq_len(.N))]
-    d[, label := sprintf("%s (%s days a year)", label, format(signif(days_school_year, 2)))]
-    d[, label := factor(label, levels = label)]
-    plot_ly(d, y = ~label, x = ~pct_in, type = "bar", orientation = "h", name = "September to May",
-            marker = list(color = "#1f5f8b"), text = ~sprintf("%.0f%%", pct_in), textposition = "inside", insidetextanchor = "start",
-            hoverinfo = "text", hovertext = ~sprintf("%.2f days from September to May (%.0f%%)", days_sep_may, pct_in)) |>
-      add_trace(x = ~pct_out, name = "June to August", marker = list(color = "#f4a582"), text = "", textposition = "none",
-                hovertext = ~sprintf("%.2f days from June to August (%.0f%%)", summer, pct_out)) |>
-      layout(barmode = "stack", xaxis = list(title = "Share of the school year's hazard days (%)", range = c(0, 100)),
-             yaxis = list(title = ""), legend = list(orientation = "h", y = -0.18), margin = list(l = 10, r = 10))
+    d <- kept_long()[window == "sep_may"]
+    plot_ly(d, y = ~hazard, x = ~kept, type = "bar", orientation = "h", marker = list(color = "#d95f02"),
+            text = ~sprintf("%.0f%%", kept), textposition = "outside", cliponaxis = FALSE, hoverinfo = "text",
+            hovertext = ~sprintf("%s: %.2f days from September to May (%.0f%% of the calendar-year total)", hazard, days, kept)) |>
+      layout(xaxis = list(title = "September to May days as a share of calendar-year days (%)", range = c(0, 100)), yaxis = list(title = ""),
+             margin = list(l = 10, r = 30))
+  })
+  output$cal_means <- renderDT({
+    d <- dcast(kept_long(), hazard ~ win, value.var = "days")
+    d <- d[order(-as.integer(hazard))]
+    d[, `Reduction, September to May` := sprintf("%.0f%%", 100 * (1 - `September to May` / `Calendar year`))]
+    for (w in cal_windows) set(d, j = w, value = signif(d[[w]], 3))
+    setnames(d, "hazard", "Hazard")
+    datatable(d, rownames = FALSE, options = list(dom = "t", pageLength = 10))
+  })
+  output$cal_kept <- renderPlotly({
+    d <- kept_long()[window != "calendar"]
+    plot_ly(d, y = ~hazard, x = ~kept, color = ~win, colors = unname(win_cols[c("aug_jun", "sep_may")]), type = "bar", orientation = "h",
+            hoverinfo = "text", hovertext = ~sprintf("%s, %s: %.0f%% of calendar-year days", hazard, win, kept)) |>
+      layout(barmode = "group", xaxis = list(title = "Share of calendar-year days (%)", range = c(0, 100)), yaxis = list(title = ""),
+             legend = list(orientation = "h", y = -0.28, traceorder = "reversed"))
+  })
+  output$cal_race_plot <- renderPlotly({
+    d <- ovl$window_race[term == input$cal_race & window %in% names(cal_windows) & outcome %in% names(cal_outcomes)]
+    validate(need(nrow(d) > 0, "No estimates for this group."))
+    d[, `:=`(hazard = factor(cal_outcomes[outcome], levels = rev(cal_outcomes)), win = factor(cal_windows[window], levels = rev(cal_windows)))]
+    plot_ly(d, x = ~estimate_per10, y = ~hazard, color = ~win, colors = unname(rev(win_cols)), type = "scatter", mode = "markers",
+            marker = list(size = 9), error_x = list(type = "data", array = 1.96 * d$se_per10),
+            hoverinfo = "text", hovertext = ~sprintf("%s, %s: %.3f days a year per 10 points (adjusted p %.2g)", hazard, win, estimate_per10, q_bh)) |>
+      layout(xaxis = list(title = "Extra hazard days a year per 10-percentage-point increase in enrollment share", zeroline = TRUE),
+             yaxis = list(title = ""), legend = list(orientation = "h", y = -0.2, traceorder = "reversed"), margin = list(l = 10))
+  })
+  output$cal_ratio <- renderPlotly({
+    d <- wr[window %in% names(cal_windows)]
+    d[, win := factor(cal_windows[window], levels = cal_windows)]
+    plot_ly(d, x = ~win, y = ~ratio_2plus_month, type = "bar", marker = list(color = unname(win_cols[d$window])),
+            text = ~sprintf("%.2f×", ratio_2plus_month), textposition = "outside", cliponaxis = FALSE, hoverinfo = "text",
+            hovertext = ~sprintf("%s: %.2f times as often as random days in the same month (%.2f observed days a year)", win, ratio_2plus_month, obs_2plus)) |>
+      layout(yaxis = list(title = "Observed ÷ expected (same month)", range = c(0, max(d$ratio_2plus_month) * 1.25)), xaxis = list(title = ""),
+             shapes = list(list(type = "line", x0 = -0.5, x1 = 2.5, y0 = 1, y1 = 1, line = list(dash = "dash", color = "#888888"))))
+  })
+  output$cal_trend <- renderPlotly({
+    d <- ovl$window_trends[window %in% c("calendar", "sep_may") & outcome %in% names(cal_outcomes)]
+    d[, `:=`(hazard = factor(cal_outcomes[outcome], levels = rev(cal_outcomes)), win = factor(cal_windows[window], levels = rev(cal_windows[c("calendar", "sep_may")])))]
+    plot_ly(d, y = ~hazard, x = ~estimate, color = ~win, colors = unname(rev(win_cols[c("calendar", "sep_may")])), type = "bar", orientation = "h",
+            error_x = list(type = "data", array = 1.96 * d$se, color = "#444444"),
+            hoverinfo = "text", hovertext = ~sprintf("%s, %s: %+.2f days a year", hazard, win, estimate)) |>
+      layout(barmode = "group", xaxis = list(title = "Change in days per year"), yaxis = list(title = ""),
+             legend = list(orientation = "h", y = -0.2, traceorder = "reversed"), margin = list(l = 10))
   })
 
   win <- copy(trends$windows)[, years := sub(" .*", "", window)]
@@ -1099,6 +1260,7 @@ server <- function(input, output, session) {
                          poverty = "+ child poverty share", unified = "unified districts only", area = "+ log district area")
       d <- disp$robust[spec == spec_sel & outcome == h, .(term, estimate, se, q = p)]
     }
+    d[, `:=`(estimate = estimate / 10, se = se / 10)]   # per 10 percentage points
     d[, race := race_from_term(term)][!is.na(race)]
   })
   output$dp_coef <- renderPlotly({
@@ -1107,14 +1269,14 @@ server <- function(input, output, session) {
     d[, group := race_labels[race]]
     plot_ly(d, x = ~estimate, y = ~group, type = "scatter", mode = "markers",
             error_x = list(type = "data", array = 1.96 * d$se), marker = list(size = 10)) |>
-      layout(xaxis = list(title = list(text = "Extra hazard days per year", standoff = 10), zeroline = TRUE, automargin = TRUE),
+      layout(xaxis = list(title = list(text = "Extra hazard days a year per 10 percentage points", standoff = 10), zeroline = TRUE, automargin = TRUE),
              yaxis = list(title = "", automargin = TRUE), margin = list(b = 60, l = 10, r = 20))
   })
   output$dp_geo <- renderPlotly({
     h <- model_hazard[[input$dp_hazard]]
     specs <- c("Main: state-year FE + log(pop density)" = "Same state (main)", "county FE + state-year FE" = "Same county",
                "+ child poverty share" = "Main, adjusted for child poverty")
-    d <- disp$robust[spec %in% names(specs) & outcome == h, .(term, spec, estimate, se)]
+    d <- disp$robust[spec %in% names(specs) & outcome == h, .(term, spec, estimate = estimate / 10, se = se / 10)]
     d[, race := race_from_term(term)]
     d <- d[!is.na(race)]
     validate(need(nrow(d) > 0, "No estimates for this hazard."))
@@ -1123,36 +1285,31 @@ server <- function(input, output, session) {
     plot_ly(d, x = ~estimate, y = ~group, color = ~comparison, colors = c("#9bb8cf", "#d95f02", "#1f5f8b"),
             type = "scatter", mode = "markers", marker = list(size = 9),
             error_x = list(type = "data", array = 1.96 * d$se),
-            hovertext = ~sprintf("%s, %s: %.2f days a year", group, comparison, estimate), hoverinfo = "text") |>
-      layout(xaxis = list(title = "Extra hazard days per year", zeroline = TRUE), yaxis = list(title = ""),
+            hovertext = ~sprintf("%s, %s: %.3f days a year per 10 points", group, comparison, estimate), hoverinfo = "text") |>
+      layout(xaxis = list(title = "Extra hazard days a year per 10 percentage points", zeroline = TRUE), yaxis = list(title = ""),
              legend = list(orientation = "h", y = -0.25, traceorder = "reversed"), margin = list(l = 10, r = 20))
   })
   output$dp_year <- renderPlotly({
     h <- model_hazard[[input$dp_hazard]]
-    d <- disp$race[model_name == "race_by_year" & outcome == h & grepl("year", term) & grepl("race_", term),
-                   .(term, estimate, se = std_error, q = q_bh)]
-    d[, group := race_labels[race_from_term(term)]]
+    specs <- c("State-by-year FE + log density" = "Same state and year (main)", "State FE (original)" = "Same state only")
+    d <- ovl$widening[outcome == h & spec %in% names(specs)]
     validate(need(nrow(d) > 0, "No estimates for this hazard."))
-    d[, qlab := fifelse(q < 0.001, "q < 0.001", sprintf("q = %.3f", q))]
-    span <- max(abs(d$estimate) + 1.96 * d$se)
-    pad <- 0.12 * span
-    d[, ylab := fifelse(estimate >= 0, estimate + 1.96 * se + pad, estimate - 1.96 * se - pad)]
-    rng <- c(min(0, min(d$ylab)) - pad, max(0, max(d$ylab)) + pad)
-    plot_ly(d, x = ~group, y = ~estimate, type = "bar", marker = list(color = "#1f5f8b"),
-            error_y = list(type = "data", array = 1.96 * d$se, color = "#444444"),
-            hovertext = ~sprintf("%s: %.3f per year (%s, adjusted for multiple tests)", group, estimate, qlab), hoverinfo = "text") |>
-      add_annotations(x = d$group, y = d$ylab, text = d$qlab, showarrow = FALSE, font = list(size = 11, color = "#333333")) |>
-      layout(yaxis = list(title = "Change in the gap per year (days)", range = rng), xaxis = list(title = ""),
-             showlegend = FALSE)
+    d[, group := c(Hispanic = "Hispanic", Black = "Black", Asian = "Asian", AIAN = "American Indian / Alaska Native")[race]]
+    d[, comparison := factor(specs[spec], levels = specs)]
+    plot_ly(d, x = ~group, y = ~estimate_per10, color = ~comparison, colors = c("#1f5f8b", "#c6d6e3"), type = "bar",
+            error_y = list(type = "data", array = 1.96 * d$se_per10, color = "#444444"),
+            hovertext = ~sprintf("%s, %s: %.4f days a year per 10 points (adjusted p %.2g)", group, comparison, estimate_per10, q_bh), hoverinfo = "text") |>
+      layout(barmode = "group", yaxis = list(title = "Change in the disparity per year (days per 10 points)"), xaxis = list(title = ""),
+             legend = list(orientation = "h", y = -0.2))
   })
   output$dp_strat <- renderPlotly({
     h <- model_hazard[[input$dp_hazard]]
-    d <- disp$strat[outcome == h & grepl("^race_", term)]
+    d <- copy(disp$strat[outcome == h & grepl("^race_", term)])[, `:=`(estimate = estimate / 10, std_error = std_error / 10)]
     d[, group := race_labels[race_from_term(term)]]
     d <- d[!is.na(group)]
     validate(need(nrow(d) > 0, "No stratified estimates for this hazard."))
     stars <- function(p) fcase(p < 0.001, "***", p < 0.01, "**", p < 0.05, "*", default = "")
-    d[, lab := sprintf("%.2f%s", estimate, stars(p_value))]
+    d[, lab := sprintf("%.3f%s", estimate, stars(p_value))]
     d[, hov := sprintf("%s, %s: %.3f (standard error %.3f), adjusted p = %.3g", group, group_value, estimate, std_error, q_bh)]
     cap <- quantile(abs(d$estimate), 0.9, na.rm = TRUE)
     d[, z := pmax(pmin(estimate, cap), -cap)]
@@ -1178,6 +1335,24 @@ server <- function(input, output, session) {
     else fin$strat[hazard_label == h & strata_value == input$fn_scope]
   })
   output$fn_coef <- renderPlotly(coef_dot(copy(fin_sel()), "2020 dollars per pupil per hazard day"))
+  output$fc_plot <- renderPlotly({
+    d <- copy(ovl$finance_checks[hazard == input$fc_hazard])
+    lv <- c("State and year FE (main)", "State-by-year FE", "County and year FE", "State and year FE, without 2012", "County and year FE, without 2012")
+    nice <- c("State and year (main)", "State-by-year", "County and year", "State and year, without 2012", "County and year, without 2012")
+    d[, comparison := factor(nice[match(spec_label, lv)], levels = rev(nice))]
+    d[, sig := sig_label(q)]
+    d[, txt := sprintf("%s, %s: %+.1f dollars per pupil (adjusted p %.2g)", outcome_label, comparison, estimate, q)]
+    g <- ggplot(d, aes(x = estimate, y = comparison, colour = sig, text = txt)) +
+      geom_vline(xintercept = 0, colour = "#bbbbbb") +
+      geom_errorbarh(aes(xmin = estimate - 1.96 * se, xmax = estimate + 1.96 * se), height = 0, colour = "#999999") +
+      geom_point(size = 2.6) +
+      facet_wrap(~outcome_label, ncol = 1, scales = "free_x") +
+      scale_colour_manual(values = c("Does not hold after correction" = "#999999", "Holds after correcting for multiple tests" = "#1f5f8b"), name = NULL) +
+      labs(x = "2020 dollars per pupil per hazard day", y = NULL) +
+      theme_minimal(base_size = 12)
+    ggplotly(g, tooltip = "text") |> layout(legend = list(orientation = "h", y = 1.08))
+  })
+  fc_outcomes <- c("rev_state_pp", "rev_local_prop_tax_pp", "outlay_capital_total_pp", "debt_longterm_issued_pp", "rev_total_pp")
   output$fn_table <- renderDT({
     d <- fin_sel()[, .(Outcome = outcome_label, Estimate = round(estimate, 2), SE = round(se, 2),
                        `p-value` = signif(p, 2), `Adjusted p (BH)` = signif(q_bh, 2), `District-years` = n_obs)]
@@ -1235,7 +1410,10 @@ server <- function(input, output, session) {
     filename = function() paste0(gsub("[^a-z0-9]+", "_", tolower(tables[1])), ".csv"),
     content = function(file) fwrite(rbindlist(lapply(tables, function(t) copy(result_tables[[t]]())[, table := t]), fill = TRUE), file)
   )
-  output$dl_page_overlap <- page_download(c("Trends: how often hazards coincide compared with chance", "Overlapping hazards: hazard days from September to May"))
+  output$dl_page_overlap <- page_download(c("Trends: how often hazards coincide compared with chance", "Overlapping hazards: observed and expected, across the year and within months",
+                                            "Overlapping hazards: pairs, across the year and within months", "Overlapping hazards: regions, across the year and within months"))
+  output$dl_page_calendar <- page_download(c("School calendar: average hazard days in each window", "School calendar: average hazard days in each window, by year",
+                                             "School calendar: trends in each window", "School calendar: disparities in each window", "School calendar: co-occurrence in each window"))
   output$dl_page_trends  <- page_download(c("Trends: national averages by year", "Trends: yearly change per hazard, by year window"))
   output$dl_page_disp    <- page_download(c("Disparities: estimates for each model", "Disparities: robustness checks (county, poverty, size)"))
   output$dl_page_fin     <- page_download(c("Finance: hazards and revenue, all districts", "Finance: race interactions"))
@@ -1255,7 +1433,7 @@ server <- function(input, output, session) {
     pal0 <- oz_pal_for(c(isolate(input$oz_left) %||% "liu", isolate(input$oz_right) %||% "wang"), y0)
     leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
       addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
-      addLegend("bottomright", pal = pal0, values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[p0]], "<br>ozone days")), labFormat = labelFormat(digits = 1)) |>
+      addLegend("bottomright", pal = pal0, values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[p0]], "<br>ozone days")), labFormat = labelFormat(digits = 1, between = " to ")) |>
       addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = oz_fill(p0, y0, pal0),
                   label = ~paste0(district_name, ", ", state)) |>
       onRender(sprintf("function(el, x) { var map = this;
@@ -1269,7 +1447,7 @@ server <- function(input, output, session) {
     pal <- oz_pal_for(c(input$oz_left, input$oz_right), input$oz_year)
     session$sendCustomMessage(paste0("restyle_", id), list(ids = districts$join_id, colors = oz_fill(product, input$oz_year, pal)))
     leafletProxy(id) |> clearControls() |>
-      addLegend("bottomright", pal = pal, values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[product]], "<br>ozone days")), labFormat = labelFormat(digits = 1))
+      addLegend("bottomright", pal = pal, values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[product]], "<br>ozone days")), labFormat = labelFormat(digits = 1, between = " to "))
   }
   observeEvent(list(input$oz_map_left_ready, input$oz_left, input$oz_year, input$oz_right), { req(input$oz_map_left_ready, input$oz_left, input$oz_year); oz_restyle("oz_map_left", input$oz_left) }, ignoreInit = TRUE)
   observeEvent(list(input$oz_map_right_ready, input$oz_right, input$oz_year, input$oz_left), { req(input$oz_map_right_ready, input$oz_right, input$oz_year); oz_restyle("oz_map_right", input$oz_right) }, ignoreInit = TRUE)
@@ -1338,7 +1516,7 @@ server <- function(input, output, session) {
       pal0 <- sm_pal_for(sm_col(c(isolate(input$sm_left) %||% "childs", isolate(input$sm_right) %||% "hu_gfed"), m0), y0, m0)
       leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
         addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
-        addLegend("bottomright", pal = pal0, values = c(0, 1), opacity = 0.9, title = sm_legend(p0, m0), labFormat = labelFormat(digits = 1)) |>
+        addLegend("bottomright", pal = pal0, values = c(0, 1), opacity = 0.9, title = sm_legend(p0, m0), labFormat = labelFormat(digits = 1, between = " to ")) |>
         addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = sm_fill(p0, y0, m0, pal0),
                     label = ~paste0(district_name, ", ", state)) |>
         onRender(sprintf("function(el, x) { var map = this;
@@ -1352,7 +1530,7 @@ server <- function(input, output, session) {
       pal <- sm_pal_for(sm_col(c(input$sm_left, input$sm_right), input$sm_metric), input$sm_year, input$sm_metric)
       session$sendCustomMessage(paste0("restyle_", id), list(ids = districts$join_id, colors = sm_fill(product, input$sm_year, input$sm_metric, pal)))
       leafletProxy(id) |> clearControls() |>
-        addLegend("bottomright", pal = pal, values = c(0, 1), opacity = 0.9, title = sm_legend(product, input$sm_metric), labFormat = labelFormat(digits = 1))
+        addLegend("bottomright", pal = pal, values = c(0, 1), opacity = 0.9, title = sm_legend(product, input$sm_metric), labFormat = labelFormat(digits = 1, between = " to "))
     }
     observeEvent(list(input$sm_map_left_ready, input$sm_left, input$sm_right, input$sm_year, input$sm_metric),
                  { req(input$sm_map_left_ready, input$sm_left, input$sm_year, input$sm_metric); sm_restyle("sm_map_left", input$sm_left) }, ignoreInit = TRUE)
@@ -1581,7 +1759,7 @@ server <- function(input, output, session) {
       leaflet(g) |> addProviderTiles(providers$Esri.WorldGrayCanvas) |>
         addPolygons(fillColor = pal(v), fillOpacity = 0.85, weight = 0.5, color = "#555555",
                     label = paste0(g$district_name, ": ", round(v, 2))) |>
-        addLegend("bottomright", pal = pal, values = v, title = lab, labFormat = labelFormat(digits = 2))
+        addLegend("bottomright", pal = pal, values = v, title = lab, labFormat = labelFormat(digits = 2, between = " to "))
     })
   }
   output$CO_map <- make_state_map("CO")

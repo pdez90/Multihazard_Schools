@@ -2978,13 +2978,13 @@
   },
   "files": {
     "README.md": {
-      "checksum": "ef40e6299ec80749a865212644ad617d"
+      "checksum": "57c1f4cd4ec92f569cea4d2a8cef12fa"
     },
     "about.md": {
-      "checksum": "35fc7b42f54147d9f4143b4799ec5187"
+      "checksum": "348fe1a170f76e2c6867eea8ba192997"
     },
     "app.R": {
-      "checksum": "17cf4ef9ab3ee81abc22d703c69fb123"
+      "checksum": "b0e674abe73624a03be16c4b1a6422d4"
     },
     "data/data_dictionary.csv": {
       "checksum": "5b1d1687766ec23af2765ae4683fed95"
@@ -3005,7 +3005,7 @@
       "checksum": "d11987b1a58fce6863a588ee316fb78d"
     },
     "data/overlap.rds": {
-      "checksum": "e26d4febc7789b1ae6a0e96652491157"
+      "checksum": "d84255cce0b0835ae1c8b856097708fe"
     },
     "data/ozone.rds": {
       "checksum": "260d095b406bf5c4c8f6c2ad114b5d18"
