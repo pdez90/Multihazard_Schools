@@ -57,6 +57,14 @@ if (Sys.getenv("SKIP_DOWNLOADS") != "1") {
 for (p in c("nacr", "ushighpm25", "globalhighpm25")) run(paste0("03f_", p), "R/03f_pm25_products.R", env = paste0("PM25_PRODUCT=", p))
 run("15e", "R/15e_pm25_products.R")
 
+# ---------------- Second-round reviewer analyses ----------------
+run("15f", "R/15f_coexposure_seasonal.R")           # co-occurrence beyond chance, with seasonality removed
+run("15g", "R/15g_school_year_windows.R")           # hazard days over school-year months
+run("15h", "R/15h_disparity_widening.R")            # widening gaps with state-by-year FE, year-by-year gaps, attenuation within counties
+run("15i", "R/15i_smoke_vs_pm25.R")                 # smoke and total PM2.5 days over the same 2010-2020 district-years
+run("15j", "R/15j_ozone_agreement.R")               # agreement of the two ozone products across districts and over time
+run("13j", "R/13j_colorado_cooling_heat_trends.R")  # Colorado heat trends by campus cooling (local outputs only)
+
 # ---------------- Comparison tables and the app ----------------
 run("18", "R/18_trend_windows.R")
 run("19", "R/19_heat_baseline_check.R")
