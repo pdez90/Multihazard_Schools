@@ -57,6 +57,7 @@ result_tables <- list(
   "Trends: averages by type of place" = function() trends$urbanicity,
   "Trends: yearly change per hazard, by year window" = function() trends$windows,
   "Trends: how often hazards coincide compared with chance" = function() rbind(trends$obs_exp, trends$obs_exp_pairs, fill = TRUE),
+  "Overlapping hazards: hazard days from September to May" = function() if (file.exists(dd("overlap.rds"))) readRDS(dd("overlap.rds"))$school_year else data.table(),
   "Disparities: estimates for each model" = function() disp$race,
   "Disparities: robustness checks (county, poverty, size)" = function() disp$robust,
   "Disparities: estimates by region and type of place" = function() disp$strat,
@@ -74,11 +75,11 @@ result_tables <- list(
   "Smoke data: agreement with Childs et al." = function() if (has_smoke) smk$agreement else data.table(),
   "Smoke data: key estimates under each product" = function() if (has_smoke) smk$coefs else data.table(),
   "Smoke data: Childs et al. by centroid cell, area-weighted mean and highest cell" = function() if (has_smoke) smk$allocation else data.table(),
-  "PM2.5 data: national averages under each product" = function() if (has_pm25) pmk$yearly else data.table(),
-  "PM2.5 data: agreement with EPA monitors" = function() if (has_pm25) pmk$monitor else data.table(),
-  "PM2.5 data: agreement between products" = function() if (has_pm25) pmk$agreement else data.table(),
-  "PM2.5 data: district average against highest cell" = function() if (has_pm25) pmk$mean_vs_max else data.table(),
-  "PM2.5 data: key estimates under each measure" = function() if (has_pm25) pmk$coefs else data.table(),
+  "PM₂.₅ data: national averages under each product" = function() if (has_pm25) pmk$yearly else data.table(),
+  "PM₂.₅ data: agreement with EPA monitors" = function() if (has_pm25) pmk$monitor else data.table(),
+  "PM₂.₅ data: agreement between products" = function() if (has_pm25) pmk$agreement else data.table(),
+  "PM₂.₅ data: district average against highest cell" = function() if (has_pm25) pmk$mean_vs_max else data.table(),
+  "PM₂.₅ data: key estimates under each measure" = function() if (has_pm25) pmk$coefs else data.table(),
   "State case study: Colorado facility models" = function() states$CO$models,
   "State case study: Colorado HVAC models" = function() states$CO$hvac_models,
   "State case study: Colorado HVAC by exposure group" = function() states$CO$hvac_quartiles,
@@ -88,8 +89,8 @@ result_tables <- c(result_tables, oc_result_tables)
 
 hazard_labels <- c(
   heat = "Extreme heat days",
-  smoke = "Wildfire smoke days",
-  ozone = "Ozone days (MDA8 >= 70 ppb)",
+  smoke = "Days with detectable wildfire smoke",
+  ozone = "High ozone days (8-hour ozone ≥ 70 ppb)",
   burn = "Wildfire burn days",
   storm = "Tropical storm days",
   at2 = "Days with 2+ hazards",
@@ -97,6 +98,26 @@ hazard_labels <- c(
   composite = "Composite hazard-days (sum of the five)"
 )
 hazard_choices <- setNames(names(hazard_labels), hazard_labels)
+
+# What counts as a hazard day, shown beside the map for the selected hazard
+hazard_defs <- list(
+  heat = c("What counts as an extreme heat day?",
+           "A day when the district's average maximum temperature reached at least 90°F and was among the hottest 5% of days during the May to September 2010-2014 reference period. This definition accounts for differences in local climate."),
+  smoke = c("What counts as a day with detectable wildfire smoke?",
+            "A day when the estimated wildfire contribution to outdoor PM₂.₅ at the district's location was above zero. Even very low concentrations count, so a smoke day does not necessarily mean unhealthy air quality."),
+  ozone = c("What counts as a high ozone day?",
+            "A day when the district's average maximum daily eight-hour ozone concentration reached at least 70 ppb, the level of the current national air quality standard."),
+  burn = c("What counts as a wildfire burn day?",
+           "A day when part of the district lay inside the burn zone of an active wildfire."),
+  storm = c("What counts as a tropical storm day?",
+            "A day when a tropical storm or hurricane passed within 300 km and its modelled winds reached tropical storm strength (18 m/s, about 40 mph) somewhere in the district."),
+  at2 = c("What counts as a day with two or more hazards?",
+          "A day when at least two of the five hazards occurred in the district on the same day. Most of these days pair wildfire smoke with extreme heat or high ozone."),
+  at3 = c("What counts as a day with three or more hazards?",
+          "A day when at least three of the five hazards occurred in the district on the same day. These days are rare, and districts in the West experience them most often."),
+  composite = c("What are composite hazard days?",
+                "The sum of a district's days for each of the five hazards, so a day with two hazards counts twice.")
+)
 
 # Labels used in the result tables
 model_hazard <- c(heat = "Heat", ozone = "Ozone >=70 ppb", smoke = "Smoke >0 ug/m3",
@@ -151,8 +172,7 @@ oz_scatter_data <- merge(oz$district_year[year %in% 2013:2022, .(liu = mean(liu)
 sm_names <- c(childs = "Childs et al. (main)", hu_gfed = "Hu et al., GFED", hu_qfed = "Hu et al., QFED",
               wilkins = "Wilkins and Connolly, CMAQ")
 sm_cols <- c(childs = "#1f5f8b", hu_gfed = "#d95f02", hu_qfed = "#e6ab02", wilkins = "#1b9e77", hms = "#7570b3")
-sm_summary_text <- "Our smoke results rest on Childs et al. (2022), so this page checks them against four other smoke products. Childs et al. estimate wildfire smoke from monitors and satellite images, while the models behind Y. Hu et al. (2025) and Wilkins and Connolly (2024) count PM2.5 from every fire in their emission inventories, including prescribed and agricultural burns. Against station smoke estimates for January to November 2020, Childs et al. caught 92% of the days above 5 ug/m3, partly because it trained on those monitors, and the model products caught 65% to 77%. In the East, where smoke was lighter that year, the model products caught only 5% to 32% of those days. The products agree on where smoke is heaviest, and their district averages correlate with Childs et al. at 0.55 to 0.69. They disagree on the trend. Among the PM2.5 products, Childs et al. show the fastest rise, from 6 days above 5 ug/m3 in the average district in 2010 to 55 in 2023, while the two Y. Hu et al. products rise less or fall slightly. Every PM2.5 product that covers several years finds more smoke in districts that serve more Black students, and every product, plumes included, finds more days with two or more hazards in districts that serve more Hispanic or Black students. How we assign smoke to a district matters little. The centroid cell, the area-weighted mean and the highest cell rank districts almost identically and give the same trend and disparities."
-sm_metrics <- c("Smoke days above 5 ug/m3" = "days_smoke_gt5", "Annual mean smoke PM2.5 (ug/m3)" = "mean_smoke_pm")
+sm_metrics <- c("Smoke days above 5 µg/m³" = "days_smoke_gt5", "Annual mean smoke PM₂.₅ (µg/m³)" = "mean_smoke_pm")
 if (has_smoke) {
   sm_value_cols <- grep("^(days_smoke_gt5|mean_smoke_pm)_", names(smk$district_year), value = TRUE)
   sm_avg <- smk$district_year[, lapply(.SD, function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)), by = join_id, .SDcols = sm_value_cols]
@@ -178,8 +198,7 @@ pm_measures <- c(ushighpm25 = "USHighPM2.5, district average (main)", ushighpm25
                  nacr = "NACR, district average", nacrmax = "NACR, highest cell")
 pm_cols <- c(ushighpm25 = "#1f5f8b", ushighpm25max = "#7fb2d5", globalhighpm25 = "#d95f02", globalhighpm25max = "#f4a582",
              nacr = "#1b9e77", nacrmax = "#8fd1bb")
-pm_metrics <- c("Days above 35 ug/m3 (EPA 24-hour standard)" = "days_pm25_gt35", "Days above 15 ug/m3 (WHO 24-hour guideline)" = "days_pm25_gt15")
-pm_summary_text <- "Our PM2.5 results depend on which dataset we use, so this page sets the PM2.5 measures side by side, as we do for ozone and smoke. Our main measure comes from USHighPM2.5, which estimates daily total PM2.5 on a 1 km grid from 2010 to 2020 and correlates at 0.88 with EPA monitors. GlobalHighPM2.5, the same team's global product on the same grid, runs to 2022 and correlates at 0.77. It places more days above the WHO guideline of 15 ug/m3 than USHighPM2.5 in every year, and its highest cell sits much further above the district average. The NACR reanalysis, from a chemical transport model, correlates at 0.41 and places many more days above both thresholds. Under all three products, days above the WHO guideline fell over the decade and then jumped in the smoke year of 2020. A district's average misses about half the days when a monitor inside it tops the EPA standard of 35 ug/m3, while its highest grid cell catches almost all of them. Every measure finds more days above the WHO guideline in districts that serve more Black or Hispanic students."
+pm_metrics <- c("Days above 35 µg/m³ (EPA 24-hour standard)" = "days_pm25_gt35", "Days above 15 µg/m³ (WHO 24-hour guideline)" = "days_pm25_gt15")
 pm_col <- function(measure, metric) paste0(metric, ifelse(grepl("max$", measure), "_max", ""), "_", sub("max$", "", measure))
 if (has_pm25) {
   pm_names <- pm_names[names(pm_names) %in% pmk$yearly$product]
@@ -195,7 +214,7 @@ if (has_pm25) {
   pm_ag <- pmk$agreement[product_a == "ushighpm25"]
   pm_ag_txt <- function(b, fmt) { r <- pm_ag[product_b == b]; if (nrow(r)) sprintf(fmt, r$spearman_gt15, r$spearman_gt35, r$pearson_annual_mean) else "" }
   pm_agree_text <- paste0(
-    pm_ag_txt("globalhighpm25", " Across district-years in 2010-2020, USHighPM2.5 and GlobalHighPM2.5 rank districts with Spearman correlations of %.2f for days above 15 ug/m3 and %.2f for days above 35 ug/m3, and their annual means correlate at %.2f."),
+    pm_ag_txt("globalhighpm25", " Across district-years in 2010-2020, USHighPM2.5 and GlobalHighPM2.5 rank districts with Spearman correlations of %.2f for days above 15 µg/m³ and %.2f for days above 35 µg/m³, and their annual means correlate at %.2f."),
     pm_ag_txt("nacr", " USHighPM2.5 and NACR agree less, at %.2f and %.2f, with annual means that correlate at %.2f."))
   pm_mon <- pmk$monitor[window == "2010-2020" & scope == "CONUS"]
   pm_r_text <- paste(pm_mon[, sprintf("%s %.2f", pm_names[product], r)], collapse = ", ")
@@ -214,69 +233,262 @@ theme_site <- bs_theme(
   base_font = font_google("Source Sans 3"), heading_font = font_google("Source Sans 3")
 )
 
+# Display units for labels that come from the results tables
+nice_units <- function(x) gsub("ug/m3", "µg/m³", gsub("(?<![A-Za-z])PM2\\.5", "PM₂.₅", x, perl = TRUE))
 note <- function(...) div(class = "text-muted small mb-2", ...)
 summary_box <- function(...) div(class = "px-3 py-2 mb-2 border rounded bg-light", style = "font-size: 1.02rem; line-height: 1.45;", p(class = "mb-0", ...))
 bh_note <- note("Because we run many tests at once, we adjust each p-value with the Benjamini-Hochberg method. A result with an adjusted p-value below 0.05 holds up after that correction.")
+
+# Page layout helpers: a finding-led headline with a short introduction, question-led section
+# headings, and a visible caveat box.
+page_intro <- function(title, ..., label = NULL) {
+  div(class = "page-intro",
+      if (!is.null(label)) span(class = "badge text-bg-warning mb-2", label),
+      h2(class = "page-title", title),
+      div(class = "page-lede", ...))
+}
+section_head <- function(title, ...) div(class = "section-head", h4(title), if (length(list(...))) p(class = "text-muted mb-2", ...))
+caveat_box <- function(...) div(class = "caveat-box", ...)
+smoke_note <- "Smoke days include any estimated wildfire contribution to outdoor PM₂.₅, even at low concentrations. They do not necessarily indicate unhealthy air quality."
+# Context from the seasonal and smoke analyses (output/revision/seasonal_coexposure/seasonal_obs_vs_expected.csv and
+# output/revision/smoke_vs_pm25/smoke_vs_pm25_2010_2020.csv, built by R/15f and R/15i)
+season_note <- "Much of this overlap reflects hazards sharing the same season. Compared with random days in the same month, days with two or more hazards occurred 1.2 times as often and days with three or more hazards 2.6 times as often."
+smoke_trend_note <- "Much of the rise in smoke came after 2020. From 2010 to 2020, smoke days rose by about 1 day a year. The smoke estimates for 2021 to 2023 come from a beta release (version 2.0) of the Childs et al. data."
+calendar_note <- "Hazard days count every calendar day of the year, including summers, weekends and holidays, not only days when students were in school."
+
+site_css <- "
+.page-intro { max-width: 62rem; margin: 0.25rem 0 1rem 0; }
+.page-title { font-size: 1.6rem; font-weight: 600; margin-bottom: 0.5rem; color: #1b3a52; }
+.page-lede p { font-size: 1.05rem; line-height: 1.5; margin-bottom: 0.5rem; }
+.section-head { margin: 1.5rem 0 0.5rem 0; border-bottom: 2px solid #dbe5ee; }
+.section-head h4 { font-size: 1.25rem; font-weight: 600; color: #1f5f8b; margin-bottom: 0.3rem; }
+.caveat-box { border-left: 4px solid #d95f02; background: #fdf3ec; padding: 0.6rem 0.9rem; margin: 0.5rem 0 1rem 0; font-size: 0.98rem; max-width: 62rem; }
+.hero-subtitle { font-size: 1.15rem; color: #555; font-style: italic; margin-bottom: 1.2rem; }
+.hero-question { font-size: 1.75rem; font-weight: 600; color: #1b3a52; line-height: 1.25; margin-bottom: 0.75rem; }
+.stat-card { border: 1px solid #dbe5ee; border-radius: 0.5rem; padding: 1rem 1.1rem; background: #f6f9fc; height: 100%; }
+.stat-value { font-size: 2.3rem; font-weight: 700; color: #1f5f8b; line-height: 1.1; }
+.stat-label { font-size: 0.98rem; color: #333; margin-top: 0.3rem; }
+.finding-card { border-left: 4px solid #1f5f8b; padding: 0.4rem 0.9rem; height: 100%; }
+.finding-card h5 { font-size: 1.08rem; font-weight: 600; margin-bottom: 0.3rem; }
+.finding-card p { margin-bottom: 0.3rem; }
+.navbar-brand { font-weight: 600; font-size: 1.05rem; white-space: normal; max-width: 15rem; line-height: 1.2; }
+.navbar .nav-link { font-size: 0.92rem; padding-left: 0.45rem !important; padding-right: 0.45rem !important; }
+"
+
+# Headline numbers, read from the app data so the text follows the results
+ov_n_districts <- uniqueN(dy$join_id)
+ov_smoke_slope <- trends$windows[grepl("^Wildfire smoke", hazard) & startsWith(window, TREND_WINDOW), slope_days_per_year][1]
+ov_smoke_start <- trends$national[hazard == "smoke" & year == MAIN_START, mean_days]
+ov_smoke_end   <- trends$national[hazard == "smoke" & year == MAIN_END, mean_days]
+ov_ratio2 <- trends$obs_exp[scope == paste("CONUS", TREND_WINDOW), ratio_2plus]
+ov_ratio3 <- trends$obs_exp[scope == paste("CONUS", TREND_WINDOW), ratio_3plus]
+ov_co_nocool <- if (!is.null(states$CO$hvac_systems)) states$CO$hvac_systems[grouping == "All campuses", pct_no_cooling][1] else NA_real_
+ov_fin <- fin$national[hazard_label == "At least 3 hazards"]
+ov_fin_val <- function(o) ov_fin[outcome == o, estimate][1]
+has_overlap <- file.exists(dd("overlap.rds"))
+if (has_overlap) ovl <- readRDS(dd("overlap.rds"))
 
 # ------------------------------------------------------------
 # UI
 # ------------------------------------------------------------
 ui <- page_navbar(
-  title = "Climate hazards and US school districts",
+  id = "main_nav",
+  title = "Climate Hazards and Inequality in U.S. School Districts",
+  window_title = "Climate Hazards and Inequality in U.S. School Districts",
   theme = theme_site,
-  header = useBusyIndicators(spinners = TRUE, pulse = TRUE),
-  fillable = "Hazard map",
+  header = tagList(useBusyIndicators(spinners = TRUE, pulse = TRUE), tags$head(tags$style(HTML(site_css)))),
+  fillable = "explore",
 
   nav_panel(
-    "Hazard map",
-    summary_box("Wildfire smoke reaches almost every school district in the country. The average district saw 21 smoke days in 2010 and 153 in 2023, and smoke days from 2010 to 2023 were most frequent across the Plains and the Midwest, from Oklahoma and Kansas up through Iowa and Minnesota. Extreme heat runs highest in Arizona, Nevada, Florida and California, tropical storms stay close to the Gulf and Atlantic coasts, and ozone above the federal standard is highest in California, with smaller pockets along the Northeast corridor and around Chicago. Choose a hazard and a year, then click any district to follow its own record over time."),
+    "Overview", value = "overview",
+    div(class = "container-fluid", style = "max-width: 1250px;",
+      p(class = "hero-subtitle mt-2", "Explore how environmental hazards overlap, which school districts face the greatest exposure, and what resources they have to respond."),
+      div(class = "page-intro",
+        div(class = "hero-question", "Which school districts face the greatest climate hazards, and how well equipped are they to respond?"),
+        div(class = "page-lede",
+          p("Extreme heat, wildfire smoke, high ozone, wildfires and tropical storms can disrupt learning and threaten student health. These hazards often occur together, and school districts differ considerably in the resources available to protect students."),
+          p(sprintf("We tracked five environmental hazards across %s public school districts in the contiguous United States from %d to %d. Explore how exposure changed over time, which communities experienced the greatest burdens, and how these patterns relate to school funding and building conditions.",
+                    format(ov_n_districts, big.mark = ","), MAIN_START, MAIN_END)))
+      ),
+      layout_column_wrap(
+        width = 1/4, fill = FALSE, class = "mb-2",
+        div(class = "stat-card", div(class = "stat-value", format(ov_n_districts, big.mark = ",")),
+            div(class = "stat-label", "Public school districts studied")),
+        div(class = "stat-card", div(class = "stat-value", sprintf("%.1f", ov_smoke_slope)),
+            div(class = "stat-label", "Additional days with detectable wildfire smoke each year, on average")),
+        div(class = "stat-card", div(class = "stat-value", sprintf("%.1f×", ov_ratio2)),
+            div(class = "stat-label", "As many days with two or more hazards as expected if hazards fell on random days of the year (1.2× within the same month)")),
+        div(class = "stat-card", div(class = "stat-value", sprintf("%.1f%%", ov_co_nocool)),
+            div(class = "stat-label", "Colorado school campuses without central cooling when assessed"))
+      ),
+      note(smoke_trend_note, " ", calendar_note),
+      card(
+        card_header("Find your school district"),
+        layout_columns(
+          col_widths = c(4, 8),
+          div(
+            selectizeInput("ov_search", NULL, choices = NULL, width = "100%",
+                           options = list(placeholder = "Type a school district name")),
+            p(class = "small", "Choose a district to see its full record of extreme heat, wildfire smoke, high ozone, wildfires and tropical storms on the Explore your district page."),
+            p(class = "small text-muted", sprintf("The map shows the average number of days a year with two or more hazards, %s. Click any district to open its record.", MAIN_TEXT)),
+            actionButton("ov_open_map", "Open the full map", class = "btn-primary btn-sm")
+          ),
+          leafletOutput("ov_map", height = "430px")
+        )
+      ),
+      h3(class = "mt-4 mb-3", style = "font-size: 1.4rem; font-weight: 600;", "Key findings"),
+      layout_column_wrap(
+        width = 1/2, fill = FALSE,
+        div(class = "finding-card",
+            h5("Wildfire smoke became much more frequent."),
+            p(sprintf("The average district experienced %.0f days with detectable wildfire smoke in %d and %.0f in %d.", ov_smoke_start, MAIN_START, ov_smoke_end, MAIN_END)),
+            p(class = "small text-muted", smoke_note),
+            actionLink("go_trends", "See how hazards changed over time")),
+        div(class = "finding-card",
+            h5("Hazards frequently overlapped."),
+            p(sprintf("Districts experienced days with two or more hazards %.1f times as often as expected if hazards fell on random days of the year, and 1.2 times as often compared with random days in the same month. Much of the overlap reflects hazards sharing the same summer season.", ov_ratio2)),
+            actionLink("go_overlap", "See which hazards occur together")),
+        div(class = "finding-card",
+            h5("Exposure was unequal."),
+            p("Districts serving larger shares of Hispanic and Black students experienced more days with multiple hazards. Much of this disparity reflected where districts are located."),
+            actionLink("go_exposed", "See who is most exposed")),
+        div(class = "finding-card",
+            h5("More exposed districts relied more heavily on state funding."),
+            p(sprintf("Each additional day a year with three or more hazards was associated with $%.0f less in local property tax revenue and $%.0f more in state aid per pupil, in 2020 dollars. These districts also spent less on capital improvements.",
+                      abs(ov_fin_val("rev_local_prop_tax_pp")), ov_fin_val("rev_state_pp"))),
+            actionLink("go_funding", "See how school funding differs"))
+      ),
+      div(class = "mb-4")
+    )
+  ),
+
+  nav_panel(
+    "Explore your district", value = "explore",
+    page_intro("Explore climate hazards in your school district",
+      p(sprintf("Search for a school district or select one on the map to see how often it experienced extreme heat, wildfire smoke, high ozone, wildfires and tropical storms between %d and %d. Select a year to explore individual events or view the annual average across the study period.", MAIN_START, MAIN_END))),
     layout_sidebar(
       sidebar = sidebar(
-        width = 330,
+        width = 340,
         selectInput("map_hazard", "Hazard", hazard_choices),
         selectInput("map_year", "Year", c(setNames(0, paste(TREND_WINDOW, "average")), setNames(2023:2010, 2023:2010))),
         selectizeInput("map_search", "Find a district", choices = NULL,
                        options = list(placeholder = "Type a district name")),
-        note("Click a district on the map, or search for one, to see its hazard history."),
-        note("Heat days: days when the district's daily maximum temperature (PRISM, 800 m, averaged over the district) reached both 90°F and the district's own 95th percentile for May to September 2010-2014."),
+        uiOutput("map_definition"),
         uiOutput("district_card"),
-        plotlyOutput("district_ts", height = "260px")
+        plotlyOutput("district_ts", height = "260px"),
+        accordion(
+          open = FALSE,
+          accordion_panel(
+            "How we measured each hazard",
+            p(class = "small", "Extreme heat uses daily maximum temperature from PRISM at 800 m resolution, averaged over the district's boundary and weighted by the share of each grid cell inside it. Each district's threshold is the 95th percentile of its own May to September daily maximum temperatures from 2010 to 2014, with a floor of 90°F. Because that reference period includes the very hot summers of 2011 and 2012, later years show fewer heat days than a cooler baseline would give."),
+            p(class = "small", "High ozone uses the daily estimates of Liu et al. (2026) on a grid of about 1 km, averaged over the district. Wildfire smoke uses the 10 km estimates of Childs et al. (2022) at the cell containing the district's centroid. Tropical storm days use IBTrACS storm tracks with wind fields modelled by the StormR package. Wildfire burn days use the burn zones mapped by Wilner et al. (2025)."),
+            p(class = "small", "We use each year's NCES school district boundaries, except for burn zones, which we match to each district's most recent boundary. ", calendar_note)
+          )
+        )
       ),
       card(full_screen = TRUE, leafletOutput("map", height = "100%"))
     )
   ),
 
   nav_panel(
-    "Trends",
-    summary_box("Wildfire smoke days rose strongly from 2010 to 2023, by almost seven days a year in the average district, and they rose in every window we tested. Extreme heat swings with hot summers instead of climbing steadily. 2011 and 2012 were the hottest years in our record, so heat days dip slightly over the full period, by about a tenth of a day a year, even though they climb from 2013 to 2022. Days with two or more hazards rose slowly, by about one day every five to six years, although that rise depends on 2023 and the trend through 2022 is close to flat. Ozone days above the federal standard fell. The hazards also tend to arrive together. Districts saw about 2.7 times as many days with two or more hazards, and about 18 times as many with three or more, as they would if each hazard kept its own schedule."),
+    "Changes over time", value = "trends",
+    page_intro("Wildfire smoke increased sharply, while other hazards varied considerably from year to year",
+      p(sprintf("From %d to %d, the average school district experienced nearly seven additional days with detectable wildfire smoke each year. This increase persisted across every study period we examined, although %s", MAIN_START, MAIN_END, "much of it came after 2020. From 2010 to 2020, smoke days rose by about 1 day a year, and the smoke estimates for 2021 to 2023 come from a beta release of the smoke data.")),
+      p("Trends in extreme heat were more sensitive to the years included. The study began with two exceptionally hot summers in 2011 and 2012, contributing to a slight decline over the full period. Extreme heat increased when we restricted the analysis to 2013-2022."),
+      p("Days with multiple hazards also increased slightly, although this trend largely reflects the exceptional conditions in 2023.")),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
         selectInput("tr_hazard", "Hazard", hazard_choices),
         radioButtons("tr_metric", "Measure", c("Average days per district" = "mean_days", "Share of districts with at least one day (%)" = "pct_any")),
-        note("Averages cover every district in the contiguous US with hazard data in that year. Heat days: days when the district's daily maximum temperature (PRISM, 800 m, averaged over the district) reached both 90°F and the district's own 95th percentile for May to September 2010-2014. Because the 2010-2014 baseline includes the hot summers of 2011 and 2012, later years show fewer heat days than a cooler baseline would give.")
+        uiOutput("tr_definition"),
+        note("Averages cover every district in the contiguous US with hazard data in that year. Because the 2010-2014 heat baseline includes the hot summers of 2011 and 2012, later years show fewer heat days than a cooler baseline would give."),
+        note(calendar_note)
       ),
       layout_columns(
-        col_widths = c(6, 6, 6, 6),
-        card(card_header("Across the country"), plotlyOutput("tr_nat")),
+        col_widths = c(6, 6),
+        card(card_header("How has the average district's exposure changed?"), plotlyOutput("tr_nat")),
+        card(card_header("Does the trend depend on the years included?"),
+             plotlyOutput("tr_win", height = "380px"),
+             note(sprintf("Each bar shows the average yearly change in a district's hazard days, with a 95%% confidence interval, comparing each district with itself over time. Smoke rises in every study period we examined. Heat days rise from %s but dip slightly from %s, because the longer period starts with the hot years 2011 and 2012. Without 2023, the rise in days with two or more hazards is close to flat.", COMPARE_WINDOW, TREND_WINDOW)))
+      ),
+      layout_columns(
+        col_widths = c(6, 6),
         card(card_header("By census region"), plotlyOutput("tr_reg")),
         card(card_header("By type of place"), plotlyOutput("tr_urb"),
-             note("City, suburb, town and rural follow the National Center for Education Statistics locale codes.")),
-        card(card_header("Hazards tend to strike on the same days"),
-             plotlyOutput("tr_obsexp", height = "380px"),
-             note(paste0("Each bar compares how often a combination happened from ", MAIN_TEXT, " with how often it would happen if each hazard arrived independently. A value of 3 means three times as often as chance would predict. Combinations that occur on fewer than 0.01 days a year are left out.")))
+             note("City, suburb, town and rural follow the National Center for Education Statistics locale codes."))
       ),
-      card(card_header("How much each hazard changed per year depends on the years you start and end with"),
-           note("Each bar shows the average yearly change in a district's hazard days, with a 95% confidence interval. The model compares each district with itself over time, so differences between places do not drive the result. Smoke rises whichever years we use. Heat days rise from 2013 to 2022 but dip slightly from 2010 to 2023, because the longer window includes the hot years 2011 and 2012 near its start, and multi-hazard days rise more slowly over the longer window. The rise in days with two or more hazards depends on 2023. Without 2023 it is close to flat."),
-           plotlyOutput("tr_win", height = "380px"),
+      card(card_header("Yearly change in hazard days under each study period"),
            DTOutput("tr_fe"),
            downloadLink("dl_page_trends", "Download these results (CSV)"))
     )
   ),
 
   nav_panel(
-    "Disparities",
-    summary_box("Districts that serve more Hispanic students face more extreme heat, more ozone and more days with several hazards at once, and their heat and multi-hazard gaps grew from 2010 to 2023. Districts that serve more Black students see more smoke, tropical storm and wildfire burn days, and their smoke gap widened fastest of all. Most of these gaps reflect where districts sit on the map. When we compare districts within the same county, the Hispanic heat gap shrinks from 2.7 to about 0.5 days a year, and child poverty explains none of it."),
+    "Overlapping hazards", value = "overlap",
+    page_intro("Climate hazards occur together more often than expected",
+      p("A school district experiencing extreme heat may also face high ozone or wildfire smoke on the same day. We examined how frequently these hazards coincided and compared those frequencies with what we would expect if each hazard occurred independently."),
+      p(sprintf("Districts experienced %.1f times as many days with two or more hazards and approximately %.0f times as many days with three or more hazards as expected if each hazard fell on random days of the year. %s", ov_ratio2, ov_ratio3, season_note)),
+      if (has_overlap) p(sprintf("Most of this overlap falls in summer. Only about %.0f%% of days with two or more hazards fell between September and May, when most schools are in session.",
+                                 100 * ovl$school_year[measure == "atleast_2", share_sep_may]))),
+    section_head("Which hazards occur together most frequently?"),
+    layout_columns(
+      col_widths = c(7, 5),
+      card(card_header("Days a year when each pair of hazards occurred together, average district"),
+           plotlyOutput("ol_pairs", height = "330px")),
+      div(class = "pt-2",
+          p(sprintf("Heat and wildfire smoke coincide most often, on about %.1f days a year in the average district. Because smoke days are so common, most days with two or more hazards include smoke.",
+                    trends$obs_exp_pairs[pair == "heat + smoke", observed_days])),
+          p(sprintf("Heat and high ozone coincide less often, on about %.1f days a year, but %.0f times as often as random days of the year would predict, or about 1.9 times once we account for the month. Hot, sunny days speed up ozone formation.",
+                    trends$obs_exp_pairs[pair == "heat + ozone", observed_days], trends$obs_exp_pairs[pair == "heat + ozone", ratio])),
+          note("Tropical storms rarely coincide with the other hazards, so pairs that include them are left out of the chart when they occur on fewer than 0.01 days a year."))
+    ),
+    section_head("Where are overlapping hazards most common?"),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("Average days a year with two or more hazards, by census region"),
+           plotlyOutput("ol_region", height = "300px"),
+           note("Labels give how many times as often as random days of the year the region's districts experienced two or more hazards on the same day. Compared with random days in the same month, these ratios fall to about 1.1 to 1.4.")),
+      card(card_header("Average days a year with two or more hazards, by type of place"),
+           plotlyOutput("ol_urban", height = "300px"),
+           note(sprintf("Each bar averages the yearly means from %s.", MAIN_TEXT)))
+    ),
+    div(class = "mb-2", actionButton("ol_open_map", "Map days with two or more hazards in every district", class = "btn-outline-primary btn-sm")),
+    section_head("How much more frequently do they coincide than expected?"),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("Observed compared with expected if hazards fell on random days of the year"),
+           plotlyOutput("tr_obsexp", height = "380px"),
+           note(paste0("Each bar compares how often a combination happened from ", MAIN_TEXT, " with how often it would happen if each hazard fell on random days of the year. A value of 3 means three times as often. Compared with random days in the same month, the ratios are much smaller (1.2 for two or more hazards and 2.6 for three or more). Combinations that occur on fewer than 0.01 days a year are left out."))),
+      card(card_header("Days with two or more hazards compared with random days of the year, by year"),
+           plotlyOutput("ol_ratio_year", height = "380px"),
+           note("The ratio stays well above 1 in every year, so the overlap is not driven by one unusual summer."))
+    ),
+    section_head("How often do they occur during the school year?"),
+    if (has_overlap) layout_columns(
+      col_widths = c(7, 5),
+      card(card_header("Share of each hazard's days that fell from September to May"),
+           plotlyOutput("ol_school", height = "400px")),
+      div(class = "pt-2",
+          p(sprintf("Extreme heat and overlapping hazards are concentrated in summer. Only %.0f%% of extreme heat days and %.0f%% of days with two or more hazards fell between September and May.",
+                    100 * ovl$school_year[measure == "heat", share_sep_may], 100 * ovl$school_year[measure == "atleast_2", share_sep_may])),
+          p(sprintf("Wildfire smoke and storms are spread more evenly. About %.0f%% of smoke days and %.0f%% of tropical storm days fell between September and May.",
+                    100 * ovl$school_year[measure == "smoke", share_sep_may], 100 * ovl$school_year[measure == "storm", share_sep_may])),
+          note(sprintf("School years run from July to June, %d-%02d to %d-%02d, and cover %s district school years. September to May approximates the months when schools are in session. It still includes weekends and holidays, and school calendars vary.",
+                       ovl$school_years[1] - 1, ovl$school_years[1] %% 100, ovl$school_years[2] - 1, ovl$school_years[2] %% 100, format(ovl$n_district_years, big.mark = ","))))
+    ) else note("The school-year results are not available."),
+    downloadLink("dl_page_overlap", "Download these results (CSV)"),
+    div(class = "mb-4")
+  ),
+
+  nav_panel(
+    "Who is most exposed?", value = "exposed",
+    page_intro("Climate hazards are unevenly distributed across school districts",
+      p("Districts serving larger shares of Hispanic students experienced more extreme heat, high ozone and days with multiple hazards. Districts serving larger shares of Black students experienced more wildfire smoke, tropical storm winds and days within wildfire burn areas."),
+      p(sprintf("Many of these disparities widened between %d and %d, although the widening was much smaller when we compared districts in the same state and year. Most disparities were substantially smaller when we compared districts within the same county, suggesting that where districts are located, across counties, accounts for much of the national disparity. Adjusting for child poverty had little effect on the estimated disparity.", MAIN_START, MAIN_END))),
+    div(class = "caveat-box",
+        strong("How to read the estimates. "),
+        "Each estimate compares a district where every student belongs to a group with an otherwise similar district in the same state and year where none do. A value of 3 means about three more hazard days a year. For a difference of 10 percentage points in a group's share of enrollment, divide the estimate by 10."),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
@@ -291,19 +503,18 @@ ui <- page_navbar(
           "Main, unified districts only" = "unified",
           "Main, also accounting for district size" = "area"
         ), selected = "main"),
-        card(
-          card_header("How to read these results"),
-          p("Each estimate compares a district where all students belong to a group with one where none do, among districts in the same state and year. A value of 3 means about three more hazard days a year. The comparison of each district with itself instead follows each district over time."),
-          p("Comparing districts within the same county shows how much of a gap remains between neighbouring districts. When the estimate shrinks there, most of the gap comes from where districts are located.")
-        )
+        note("The comparison of each district with itself follows each district over time instead of comparing districts with each other."),
+        note("Comparing districts within the same county shows how much of a disparity remains between neighbouring districts. When the estimate shrinks there, most of the disparity comes from where districts are located.")
       ),
       layout_columns(
-        col_widths = c(6, 6, 12),
-        card(card_header("Extra hazard days a year for districts serving each group"), plotlyOutput("dp_coef"),
-             note("Lines show 95% confidence intervals. An interval that crosses zero means we cannot rule out no difference.")),
-        card(card_header("How fast each gap changed"), plotlyOutput("dp_year"),
-             note(paste0("How fast the gap between districts with more and fewer students of each group grew or shrank each year from ", MAIN_TEXT, ". Positive values mean the gap widened. Labels give the adjusted p-value for each estimate."))),
-        card(card_header("Where each gap is largest"), plotlyOutput("dp_strat", height = "360px"),
+        col_widths = c(6, 6, 6, 6),
+        card(card_header("How does exposure differ by student demographics?"), plotlyOutput("dp_coef"),
+             note("Extra hazard days a year in a district where all students belong to the group, compared with one where none do. Lines show 95% confidence intervals. An interval that crosses zero means we cannot rule out no difference.")),
+        card(card_header("Are exposure disparities widening?"), plotlyOutput("dp_year"),
+             note(paste0("How fast the disparity between districts serving larger and smaller shares of each group grew or shrank each year from ", MAIN_TEXT, ". Positive values mean the disparity widened. Labels give the adjusted p-value for each estimate. These estimates compare districts within the same state. When we compare districts within the same state and year, the largest estimates shrink by 70% or more, although the Hispanic heat and multi-hazard disparities and the Black smoke disparity still widen."))),
+        card(card_header("How much of the disparity reflects geography?"), plotlyOutput("dp_geo", height = "360px"),
+             note("The same estimate under three comparisons: districts in the same state (main), districts in the same county, and the main comparison adjusted for child poverty. When the within-county estimate is much smaller, most of the disparity reflects where districts are located.")),
+        card(card_header("Where is each disparity largest?"), plotlyOutput("dp_strat", height = "360px"),
              note("Each cell repeats the analysis within one region or one type of place. Red cells mean more exposure for districts serving that group, and blue cells mean less. Stars mark p-values below 0.05 (*), 0.01 (**) and 0.001 (***)."),
              downloadLink("dl_page_disp", "Download these results (CSV)"))
       )
@@ -311,11 +522,16 @@ ui <- page_navbar(
   ),
 
   nav_panel(
-    "School finance",
-    summary_box("Districts exposed to more ozone and smoke raise less money locally and lean more on state aid. Each extra day with three or more hazards goes with about $169 less property tax revenue and $205 more state aid per pupil, in 2020 dollars, yet these districts still spend less on buildings and borrow less. Districts in hurricane-prone places raise more from local taxes, and hotter districts receive somewhat more state aid. The sharpest pattern ties heat, race and money together, because hotter districts that serve more Hispanic students have less revenue and fall further below the spending that adequate outcomes require. These are associations between places, not proof that hazards cause these differences."),
+    "School funding", value = "funding",
+    page_intro("Districts facing multiple hazards rely more heavily on state funding",
+      p("School districts differ in their ability to raise local revenue and invest in buildings and infrastructure. We examined whether these financial differences corresponded to differences in environmental exposure."),
+      p(sprintf("Each additional day with three or more hazards was associated with $%.0f less in local property tax revenue and $%.0f more in state aid per pupil, in 2020 dollars. Despite receiving more state aid, these districts spent less on capital improvements and borrowed less.",
+                abs(ov_fin_val("rev_local_prop_tax_pp")), ov_fin_val("rev_state_pp"))),
+      p("Funding disparities were particularly pronounced in hotter districts serving larger shares of Hispanic students. These districts received less revenue and faced larger gaps between actual spending and estimated educational funding needs.")),
+    caveat_box(strong("Interpreting these results. "), "These comparisons describe differences across school districts. They cannot establish whether environmental hazards caused differences in school funding."),
     navset_card_tab(
       nav_panel(
-        "Hazards and revenue",
+        "Where does school funding come from?",
         layout_sidebar(
           sidebar = sidebar(
             selectInput("fn_hazard", "Hazard", model_hazard_choices),
@@ -330,20 +546,20 @@ ui <- page_navbar(
         )
       ),
       nav_panel(
-        "Race and finance",
+        "How does funding vary by student demographics?",
         layout_sidebar(
           sidebar = sidebar(selectInput("fr_hazard", "Hazard", model_hazard_choices),
-                            note("Each value shows how the link between a hazard and a finance measure changes as a district's share of students from a group rises from none to all. A negative value means the hazard goes with less money in districts that serve more students from that group."),
+                            note("Each value shows how the association between a hazard and a finance measure changes as a district's share of students from a group rises from none to all. A negative value means the hazard was associated with less money in districts serving a larger share of students from that group."),
                             bh_note),
           DTOutput("fr_table")
         )
       ),
       nav_panel(
-        "Funding adequacy",
+        "Is funding sufficient to meet educational needs?",
         layout_sidebar(
           sidebar = sidebar(
             selectInput("fa_hazard", "Hazard", model_hazard_choices),
-            note("The funding gap from the District Cost Database is actual spending per pupil minus the estimated cost of reaching national-average test scores, in 2020 dollars. Negative values mean a shortfall. The models cover 2010 to 2023. We use the District Cost Database for non-commercial research. Source: Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org."),
+            note("The funding gap from the District Cost Database is actual spending per pupil minus the estimated cost of reaching established educational performance targets (national-average test scores), in 2020 dollars. Negative values mean a shortfall. The models cover 2010 to 2023. We use the District Cost Database for non-commercial research. Source: Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org."),
             bh_note
           ),
           plotlyOutput("fa_coef", height = "320px"),
@@ -352,7 +568,7 @@ ui <- page_navbar(
         )
       ),
       nav_panel(
-        "District explorer",
+        "Compare districts by exposure",
         layout_sidebar(
           sidebar = sidebar(
             selectInput("fx_hazard", "Group districts by exposure to", hazard_choices),
@@ -369,151 +585,184 @@ ui <- page_navbar(
   ),
 
   nav_panel(
-    "Ozone data",
-    summary_box("Our ozone results depend on which dataset we use, so this page sets three measures side by side. Our main measure comes from Liu et al. (2026), which estimates daily ozone on a grid of about 1 km and catches 72% of the days when EPA monitors recorded ozone above the federal standard. The Wang et al. (2025) product catches 44% of those days and covers only 2013 to 2022. The two products rank districts in much the same order, and their district averages correlate at 0.90, yet Wang shows ozone days creeping up while Liu shows them falling. Counting each district's worst grid cell instead of its average more than doubles its ozone days. Every measure finds more ozone in districts that serve more Hispanic students, and every measure ties ozone to less local revenue and more state aid."),
-    card(card_header("The three ozone measures"),
-         tags$table(class = "table table-sm small mb-1",
-           tags$thead(tags$tr(tags$th("Measure"), tags$th("Grid"), tags$th("Ozone day"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
-           tags$tbody(
-             tags$tr(tags$td("Liu et al., district average"), tags$td("0.01 degree (about 1 km)"), tags$td("Daily maximum 8-hour average (MDA8) at or above 70 ppb"), tags$td("2010-2023"), tags$td("Main analysis"),
-                     tags$td(HTML('Liu, Chu, Deziel & Chen (2026), <i>Environmental Science & Technology</i> 60, 14292-14306. Data: <a href="https://doi.org/10.60600/YU/M1WT9R" target="_blank">doi:10.60600/YU/M1WT9R</a>, CC BY 4.0'))),
-             tags$tr(tags$td("Liu et al., highest cell"), tags$td("Same grid, using the district's highest cell each day"), tags$td("MDA8 at or above 70 ppb"), tags$td("2010-2023"), tags$td("Sensitivity"),
-                     tags$td("Same data as above, CC BY 4.0")),
-             tags$tr(tags$td("Wang et al., district average"), tags$td("0.1 degree (about 10 km)"), tags$td(HTML("MDA8 at or above 137.2 &micro;g/m&sup3;, which equals 70 ppb at 25 C")), tags$td("2013-2022"), tags$td("Sensitivity"),
-                     tags$td(HTML('Wang et al. (2025), <i>Scientific Data</i> 12, 1710. Data: <a href="https://doi.org/10.5281/zenodo.16683952" target="_blank">doi:10.5281/zenodo.16683952</a>, CC BY 4.0')))
-           )),
-         note("We read the Wang et al. files with their longitudes in east-west order, as the files store them.")),
-    layout_columns(
-      col_widths = c(12),
-      card(card_header("Ozone days per district under two measures"),
-           layout_columns(col_widths = c(4, 4, 4),
-             selectInput("oz_left", "Left map", c("Liu et al., district average" = "liu", "Liu et al., highest cell" = "liumax", "Wang et al., district average" = "wang"), "liu"),
-             selectInput("oz_right", "Right map", c("Liu et al., district average" = "liu", "Liu et al., highest cell" = "liumax", "Wang et al., district average" = "wang"), "wang"),
-             selectInput("oz_year", "Year", c("Average of the years each measure covers" = "0", setNames(2010:2023, 2010:2023)), "0")),
-           layout_columns(col_widths = c(6, 6),
-             leafletOutput("oz_map_left", height = "380px"), leafletOutput("oz_map_right", height = "380px")),
-           note("Both maps share one color scale. Wang et al. has no data before 2013 or after 2022, so those years show in gray."))
-    ),
-    layout_columns(
-      col_widths = c(6, 6),
-      card(card_header("How often each product catches the days EPA monitors reach 70 ppb"),
-           plotlyOutput("oz_monitor", height = "340px"),
-           note("We matched each EPA Air Quality System monitor to the grid cell that contains it for 2013, 2017 and 2022. The bars show the share of monitor days at or above 70 ppb on which the product also reached 70 ppb. Across all monitor days, Liu et al. correlates with monitors at 0.98 and Wang et al. at 0.90.")),
-      card(card_header("District averages, Liu et al. against Wang et al., 2013-2022"),
-           plotlyOutput("oz_scatter", height = "340px"),
-           note("Each point is one district. Points above the line have more ozone days under Liu et al."))
-    ),
-    card(card_header("Average ozone days per district, by year"), plotlyOutput("oz_trend", height = "340px"),
-         note("Averages cover every district in the contiguous US with data in that year.")),
-    layout_columns(
-      col_widths = 12,
-      card(card_header("Key estimates under each measure"), plotOutput("oz_coefs", height = "780px"),
-           note("Dots show estimates and lines show 95% confidence intervals. Race and trend models use 2013-2022, the years all three measures share. Finance models use each measure's own years through 2020. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
-           downloadLink("dl_page_oz", "Download these results (CSV)"))
-    )
-  ),
-
-  if (has_smoke) nav_panel(
-    "Smoke data",
-    summary_box(sm_summary_text),
-    card(card_header("The smoke products"),
-         tags$table(class = "table table-sm small mb-1",
-           tags$thead(tags$tr(tags$th("Product"), tags$th("What it estimates"), tags$th("Grid"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
-           tags$tbody(
-             tags$tr(tags$td("Childs et al."), tags$td("Wildfire smoke PM2.5 from monitors, satellite smoke plumes and machine learning"), tags$td("10 km"), tags$td("2010-2023"), tags$td("Main analysis"),
-                     tags$td(HTML('Childs et al. (2022), <i>Environmental Science & Technology</i> 56, 13607-13621, <a href="https://doi.org/10.1021/acs.est.2c02934" target="_blank">doi:10.1021/acs.est.2c02934</a>'))),
-             tags$tr(tags$td("Hu et al., GFED and QFED"), tags$td("PM2.5 from all fires in the emission inventory, including prescribed and agricultural burns, from GEOS-Chem corrected with machine learning. The two versions use different fire emission inventories."), tags$td("0.25 degree (about 25 km)"), tags$td("2010-2023"), tags$td("Sensitivity"),
-                     tags$td(HTML('Y. Hu et al. (2025), <i>Earth System Science Data</i> 17, 3741-3756. Data: <a href="https://doi.org/10.5281/zenodo.15493914" target="_blank">doi:10.5281/zenodo.15493914</a> and <a href="https://doi.org/10.5281/zenodo.15496596" target="_blank">doi:10.5281/zenodo.15496596</a>, CC BY 4.0'))),
-             tags$tr(tags$td("Wilkins and Connolly, CMAQ"), tags$td("PM2.5 from wildfires and prescribed burns, from the EPA CMAQ model"), tags$td("12 km"), tags$td("2010-2018"), tags$td("Sensitivity"),
-                     tags$td(HTML('Wilkins and Connolly (2024), Dryad, <a href="https://doi.org/10.5061/dryad.sxksn03b3" target="_blank">doi:10.5061/dryad.sxksn03b3</a>, CC0'))),
-             tags$tr(tags$td("Qiu et al., GEOS-Chem and CMAQ"), tags$td("Smoke PM2.5 from two chemical transport models"), tags$td("10 km (Childs grid)"), tags$td("2020"), tags$td("Check against stations"),
-                     tags$td(HTML('Qiu et al. (2024), <i>Environmental Science & Technology</i> 58, 22880-22893, <a href="https://doi.org/10.1021/acs.est.4c05922" target="_blank">doi:10.1021/acs.est.4c05922</a>. Data linked from <a href="https://github.com/mhqiu/smokePM_mortality_evaluate" target="_blank">GitHub</a>, MIT license'))),
-             tags$tr(tags$td("NOAA HMS plumes"), tags$td("Smoke plumes that analysts draw from satellite images, rated light, medium or heavy. They show smoke anywhere in the air column, not only at the ground."), tags$td("Polygons"), tags$td("2010-2023"), tags$td("Sensitivity"),
-                     tags$td(HTML('NOAA Hazard Mapping System, <a href="https://www.ospo.noaa.gov/products/land/hms.html" target="_blank">ospo.noaa.gov</a>, public domain')))
-           )),
-         note("Every product uses the same rule as the main analysis: a district takes the value at its centroid, using that year's boundary. Models that run on PM2.5 from all fires put a little smoke almost everywhere almost every day, so this page compares days above 5 ug/m3 and the annual mean rather than days above 0.")),
-    card(card_header("Smoke per district under two products"),
-         layout_columns(col_widths = c(3, 3, 3, 3),
-           selectInput("sm_left", "Left map", setNames(names(sm_names), sm_names), "childs"),
-           selectInput("sm_right", "Right map", setNames(names(sm_names), sm_names), "hu_gfed"),
-           selectInput("sm_metric", "Measure", sm_metrics, "days_smoke_gt5"),
-           selectInput("sm_year", "Year", c("Average of the years each product covers" = "0", setNames(2010:2023, 2010:2023)), "0")),
-         layout_columns(col_widths = c(6, 6),
-           leafletOutput("sm_map_left", height = "380px"), leafletOutput("sm_map_right", height = "380px")),
-         note("Both maps share one color scale. Wilkins and Connolly has no data after 2018, so those years show in gray.")),
-    layout_columns(
-      col_widths = c(6, 6),
-      card(card_header("How often each product catches the station days above 5 ug/m3, January to November 2020"),
-           plotlyOutput("sm_station", height = "340px"),
-           note("Qiu et al. (2024) estimated smoke PM2.5 at EPA monitors for January to November 2020, as the monitor's PM2.5 on a smoke day minus its usual level. The bars show the share of station days above 5 ug/m3 on which the product, at the station's 10 km cell, was also above 5 ug/m3. Childs et al. trained on these monitors, so its agreement is partly in-sample.")),
-      card(card_header("District averages, Childs et al. against Hu et al. (GFED), 2010-2023"),
-           plotlyOutput("sm_scatter", height = "340px"),
-           note("Each point is one district's average annual mean smoke PM2.5. Points above the line have more smoke under Childs et al."))
-    ),
-    card(card_header("Average smoke per district, by year"),
-         plotlyOutput("sm_trend", height = "340px"),
-         note("The measure follows the choice above the maps. Averages cover every district in the contiguous US with data in that year.")),
-    card(card_header("Key estimates under each product, 2010-2018"), plotOutput("sm_coefs", height = "1150px"),
-         note("Dots show estimates and lines show 95% confidence intervals. All models use 2010-2018, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. Days with 2+ hazards swap the main smoke measure for the product's days above 5 ug/m3 (for HMS, a medium or heavy plume) and keep heat, ozone, storms and burn zones as they are. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
-         downloadLink("dl_page_sm", "Download these results (CSV)"))
-  ),
-  if (has_pm25) nav_panel(
-    "PM2.5 data",
-    summary_box(pm_summary_text),
-    card(card_header("The PM2.5 measures"),
-         tags$table(class = "table table-sm small mb-1",
-           tags$thead(tags$tr(tags$th("Measure"), tags$th("Grid"), tags$th("What it estimates"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
-           tags$tbody(
-             tags$tr(tags$td("USHighPM2.5, district average"), tags$td("0.01 degree (about 1 km)"), tags$td("Daily total PM2.5 from monitors, satellites, reanalysis and machine learning, with no gaps"), tags$td("2010-2020"), tags$td("Main PM2.5 measure"),
-                     tags$td(HTML('Wei, Wang, Li et al. (2023), <i>The Lancet Planetary Health</i> 7, e963-e975. Data: <a href="https://doi.org/10.5281/zenodo.7884640" target="_blank">doi:10.5281/zenodo.7884640</a>, CC BY 4.0'))),
-             tags$tr(tags$td("USHighPM2.5, highest cell"), tags$td("Same grid, using the district's highest cell each day"), tags$td("As above"), tags$td("2010-2020"), tags$td("Sensitivity"),
-                     tags$td("Same data as above, CC BY 4.0")),
-             tags$tr(tags$td("GlobalHighPM2.5, district average and highest cell"), tags$td("0.01 degree (about 1 km)"), tags$td("The same team's global daily product, cut to the US"), tags$td("2010-2022"),
-                     tags$td("Sensitivity"),
-                     tags$td(HTML('Wei, Li, Lyapustin et al. (2023), <i>Nature Communications</i> 14, 8349. Data: <a href="https://doi.org/10.5281/zenodo.21975240" target="_blank">doi:10.5281/zenodo.21975240</a>, CC BY 4.0'))),
-             tags$tr(tags$td("NACR 1.0, district average and highest cell"), tags$td("12 km"), tags$td("Daily total PM2.5 from the CMAQ chemical transport model with fire emissions"), tags$td("2010-2021"), tags$td("Model check, national results only"),
-                     tags$td(HTML('Tong (2025), George Mason University Dataverse, <a href="https://doi.org/10.13021/ORC2020/PME0RX" target="_blank">doi:10.13021/ORC2020/PME0RX</a>. The provider limits it to research use, so this page shows no NACR district values.'))),
-             tags$tr(tags$td("EPA monitors"), tags$td("Monitor sites"), tags$td("Measured daily PM2.5 (parameter 88101)"), tags$td("2010-2022"), tags$td("Reference"),
-                     tags$td(HTML('US EPA Air Quality System, <a href="https://aqs.epa.gov/aqsweb/airdata/download_files.html" target="_blank">pre-generated daily files</a>, public domain')))
-           )),
-         note("A district takes the area-weighted mean of the grid cells inside its boundary that year, or the highest of those cells. A day counts when that value is above 35 ug/m3, the EPA 24-hour standard, or above 15 ug/m3, the WHO 2021 24-hour guideline. Total PM2.5 includes wildfire smoke, so it does not enter the counts of days with two or more hazards.")),
-    card(card_header("High PM2.5 days per district under two measures"),
-         layout_columns(col_widths = c(3, 3, 3, 3),
-           selectInput("pm_left", "Left map", setNames(names(pm_map_measures), pm_map_measures), "ushighpm25"),
-           selectInput("pm_right", "Right map", setNames(names(pm_map_measures), pm_map_measures), pm_right_default),
-           selectInput("pm_metric", "Measure", pm_metrics, "days_pm25_gt15"),
-           selectInput("pm_year", "Year", c("Average of the years each measure covers" = "0", setNames(2010:2022, 2010:2022)), "0")),
-         layout_columns(col_widths = c(6, 6),
-           leafletOutput("pm_map_left", height = "380px"), leafletOutput("pm_map_right", height = "380px")),
-         note("Both maps share one color scale. USHighPM2.5 has no data after 2020, so those years show in gray. NACR district values are not shown, for the reason given in the table above.")),
-    layout_columns(
-      col_widths = c(6, 6),
-      card(card_header("How often each measure catches the days EPA monitors exceed each threshold, 2010-2020"),
-           plotlyOutput("pm_monitor", height = "340px"),
-           note(paste0("We matched each EPA Air Quality System monitor day with the district that contains the monitor. The bars show the share of monitor days above each threshold on which the measure was also above it. Across all monitor days, the district averages correlate with the monitors at ", pm_r_text, "."))),
-      card(card_header("District averages under the two measures chosen above"),
-           plotlyOutput("pm_scatter", height = "340px"),
-           note(paste0("Each point is one district's average over the years each measure covers, for the threshold chosen above the maps. Points above the line have more days under the right-hand map's measure.", pm_agree_text)))
-    ),
-    card(card_header("Average high PM2.5 days per district, by year"), plotlyOutput("pm_trend", height = "340px"),
-         note("The threshold follows the choice above the maps. Averages cover every district in the contiguous US with data in that year.")),
-    card(card_header("Key estimates under each measure, 2010-2020"), plotOutput("pm_coefs", height = "900px"),
-         note("Dots show estimates and lines show 95% confidence intervals. All models use 2010-2020, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
-         downloadLink("dl_page_pm", "Download these results (CSV)"))
-  ),
-  oc_panel(),
-  nav_panel(
-    "Colorado case study",
-    div(class = "px-3 py-2 mb-2 border rounded bg-light", style = "font-size: 1.02rem; line-height: 1.45;",
-        p(class = "mb-2", "Colorado’s school facility records allow us to examine whether districts with the greatest hazard exposure also have older buildings, poorer facility conditions or greater HVAC repair needs. After accounting for multiple comparisons, we found little evidence of such associations, although greater smoke exposure showed a modest association with lower facility adequacy before that correction. HVAC repair needs were substantial across the state, amounting to about 70% of HVAC replacement costs in the median district."),
-        p(class = "mb-2", "The state’s inventory of individual HVAC systems reveals more pronounced geographic disparities in access to cooling. About 18% of Colorado school campuses lacked central cooling, such as a chiller or large rooftop unit, relying instead on small split systems or having no recorded cooling at all. These campuses were most common in two settings. In cooler, high-elevation rural areas and mountain towns, 31% of rural campuses and 29% of town campuses lacked central cooling. Many of the remaining campuses without central cooling were in Denver, where 40% lacked it at the time of assessment."),
-        p(class = "mb-0", "Heat exposure explained little of this geographic pattern. Campuses exposed to greater heat were somewhat more likely to have central cooling, but this association shrank by more than half after adjusting for elevation. Most Denver assessments date to around 2020, and the district has since installed air conditioning in many schools through its 2020 and 2024 bond programs. The inventory therefore likely overstates the current cooling gap in Denver.")),
+    "School buildings in Colorado", value = "colorado",
+    page_intro("Where do Colorado schools lack central cooling?",
+      p("About one in six Colorado school campuses (17.5%) lacked central cooling when assessed by the state. These campuses were concentrated in cooler mountain communities and in Denver."),
+      p("Campuses in hotter areas were generally more likely to have central cooling, although much of this relationship reflected differences in elevation."),
+      p("Across Colorado, we found little evidence that districts facing greater environmental hazards also had older buildings, poorer facilities or greater HVAC repair needs. Repair needs were substantial across the state, reaching approximately 70% of HVAC replacement costs in the median district.")),
     uiOutput("co_ui")
   ),
 
+  oc_panel(),
+
+  nav_menu(
+    "Comparing exposure estimates",
+    nav_panel(
+      "Ozone", value = "cmp_ozone",
+      page_intro("Does the choice of ozone dataset change our conclusions?",
+        p("Different ozone datasets generally agree on which school districts experience the highest concentrations. They disagree, however, on whether the number of high-ozone days has increased or decreased over time."),
+        p("Estimates also depend on how exposure is measured within a district. Using the highest-exposure grid cell instead of the district average more than doubles the estimated number of high-ozone days."),
+        p("The disparity affecting districts serving larger shares of Hispanic students appears consistently across datasets.")),
+      section_head("Which datasets did we compare?"),
+      card(tags$table(class = "table table-sm small mb-1",
+             tags$thead(tags$tr(tags$th("Measure"), tags$th("Grid"), tags$th("High ozone day"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
+             tags$tbody(
+               tags$tr(tags$td("Liu et al., district average"), tags$td("0.01 degree (about 1 km)"), tags$td("Daily maximum 8-hour average (MDA8) at or above 70 ppb"), tags$td("2010-2023"), tags$td("Main analysis"),
+                       tags$td(HTML('Liu, Chu, Deziel & Chen (2026), <i>Environmental Science & Technology</i> 60, 14292-14306. Data: <a href="https://doi.org/10.60600/YU/M1WT9R" target="_blank">doi:10.60600/YU/M1WT9R</a>, CC BY 4.0'))),
+               tags$tr(tags$td("Liu et al., highest-exposure cell"), tags$td("Same grid, using the district's highest cell each day"), tags$td("MDA8 at or above 70 ppb"), tags$td("2010-2023"), tags$td("Sensitivity"),
+                       tags$td("Same data as above, CC BY 4.0")),
+               tags$tr(tags$td("Wang et al., district average"), tags$td("0.1 degree (about 10 km)"), tags$td(HTML("MDA8 at or above 137.2 &micro;g/m&sup3;, which equals 70 ppb at 25 C")), tags$td("2013-2022"), tags$td("Sensitivity"),
+                       tags$td(HTML('Wang et al. (2025), <i>Scientific Data</i> 12, 1710. Data: <a href="https://doi.org/10.5281/zenodo.16683952" target="_blank">doi:10.5281/zenodo.16683952</a>, CC BY 4.0')))
+             )),
+           note("We read the Wang et al. files with their longitudes in east-west order, as the files store them.")),
+      section_head("How well do they agree with monitoring stations?"),
+      layout_columns(
+        col_widths = c(7, 5),
+        card(card_header("Share of days at or above 70 ppb at EPA monitors that each product also identified"),
+             plotlyOutput("oz_monitor", height = "320px")),
+        div(class = "pt-2",
+            p("Liu et al. identified 72% of the days when EPA monitors recorded eight-hour ozone at or above 70 ppb. Wang et al. identified 44% of those days. Across all monitor days, Liu et al. correlates with monitors at 0.98 and Wang et al. at 0.90."),
+            note("We matched each EPA Air Quality System monitor to the grid cell that contains it for 2013, 2017 and 2022."))
+      ),
+      section_head("Do they identify the same places and trends?"),
+      card(card_header("High ozone days per district under two measures"),
+           layout_columns(col_widths = c(4, 4, 4),
+             selectInput("oz_left", "Left map", c("Liu et al., district average" = "liu", "Liu et al., highest-exposure cell" = "liumax", "Wang et al., district average" = "wang"), "liu"),
+             selectInput("oz_right", "Right map", c("Liu et al., district average" = "liu", "Liu et al., highest-exposure cell" = "liumax", "Wang et al., district average" = "wang"), "wang"),
+             selectInput("oz_year", "Year", c("Average of the years each measure covers" = "0", setNames(2010:2023, 2010:2023)), "0")),
+           layout_columns(col_widths = c(6, 6),
+             leafletOutput("oz_map_left", height = "380px"), leafletOutput("oz_map_right", height = "380px")),
+           note("Both maps share one color scale. Wang et al. has no data before 2013 or after 2022, so those years show in gray.")),
+      layout_columns(
+        col_widths = c(6, 6),
+        card(card_header("District averages, Liu et al. against Wang et al., 2013-2022"),
+             plotlyOutput("oz_scatter", height = "340px"),
+             note("Each point is one district. Points above the line have more high ozone days under Liu et al. The two products' district averages correlate at 0.90.")),
+        card(card_header("Average high ozone days per district, by year"), plotlyOutput("oz_trend", height = "340px"),
+             note("Wang et al. shows high ozone days creeping up while Liu et al. shows them falling. Averages cover every district in the contiguous US with data in that year."))
+      ),
+      section_head("Do our conclusions change?"),
+      card(plotOutput("oz_coefs", height = "780px"),
+           note("Every measure finds more high ozone days in districts serving larger shares of Hispanic students, and every measure links ozone to less local revenue and more state aid. Dots show estimates and lines show 95% confidence intervals. Race and trend models use 2013-2022, the years all three measures share. Finance models use each measure's own years through 2020. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
+           downloadLink("dl_page_oz", "Download these results (CSV)"))
+    ),
+
+    if (has_smoke) nav_panel(
+      "Wildfire smoke", value = "cmp_smoke",
+      page_intro("How consistently do different datasets identify wildfire smoke?",
+        p("Smoke datasets broadly agree on where wildfire smoke is heaviest, but they disagree on how quickly it increased. Childs et al. (2022), our main dataset, shows the fastest rise. The average district had 6 days with smoke above 5 µg/m³ in 2010 and 55 in 2023, while the two Y. Hu et al. products rise less or fall slightly."),
+        p("Our conclusions about who is exposed hold across datasets. Every product that covers several years finds more smoke in districts serving a larger share of Black students, and every product finds more days with two or more hazards in districts serving larger shares of Hispanic or Black students.")),
+      section_head("Which datasets did we compare?"),
+      card(tags$table(class = "table table-sm small mb-1",
+             tags$thead(tags$tr(tags$th("Product"), tags$th("What it estimates"), tags$th("Grid"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
+             tags$tbody(
+               tags$tr(tags$td("Childs et al."), tags$td("Wildfire smoke PM₂.₅ from monitors, satellite smoke plumes and machine learning"), tags$td("10 km"), tags$td("2010-2023"), tags$td("Main analysis"),
+                       tags$td(HTML('Childs et al. (2022), <i>Environmental Science & Technology</i> 56, 13607-13621, <a href="https://doi.org/10.1021/acs.est.2c02934" target="_blank">doi:10.1021/acs.est.2c02934</a>'))),
+               tags$tr(tags$td("Hu et al., GFED and QFED"), tags$td("PM₂.₅ from all fires in the emission inventory, including prescribed and agricultural burns, from GEOS-Chem corrected with machine learning. The two versions use different fire emission inventories."), tags$td("0.25 degree (about 25 km)"), tags$td("2010-2023"), tags$td("Sensitivity"),
+                       tags$td(HTML('Y. Hu et al. (2025), <i>Earth System Science Data</i> 17, 3741-3756. Data: <a href="https://doi.org/10.5281/zenodo.15493914" target="_blank">doi:10.5281/zenodo.15493914</a> and <a href="https://doi.org/10.5281/zenodo.15496596" target="_blank">doi:10.5281/zenodo.15496596</a>, CC BY 4.0'))),
+               tags$tr(tags$td("Wilkins and Connolly, CMAQ"), tags$td("PM₂.₅ from wildfires and prescribed burns, from the EPA CMAQ model"), tags$td("12 km"), tags$td("2010-2018"), tags$td("Sensitivity"),
+                       tags$td(HTML('Wilkins and Connolly (2024), Dryad, <a href="https://doi.org/10.5061/dryad.sxksn03b3" target="_blank">doi:10.5061/dryad.sxksn03b3</a>, CC0'))),
+               tags$tr(tags$td("Qiu et al., GEOS-Chem and CMAQ"), tags$td("Smoke PM₂.₅ from two chemical transport models"), tags$td("10 km (Childs grid)"), tags$td("2020"), tags$td("Check against stations"),
+                       tags$td(HTML('Qiu et al. (2024), <i>Environmental Science & Technology</i> 58, 22880-22893, <a href="https://doi.org/10.1021/acs.est.4c05922" target="_blank">doi:10.1021/acs.est.4c05922</a>. Data linked from <a href="https://github.com/mhqiu/smokePM_mortality_evaluate" target="_blank">GitHub</a>, MIT license'))),
+               tags$tr(tags$td("NOAA HMS plumes"), tags$td("Smoke plumes that analysts draw from satellite images, rated light, medium or heavy. They show smoke anywhere in the air column, not only at the ground."), tags$td("Polygons"), tags$td("2010-2023"), tags$td("Sensitivity"),
+                       tags$td(HTML('NOAA Hazard Mapping System, <a href="https://www.ospo.noaa.gov/products/land/hms.html" target="_blank">ospo.noaa.gov</a>, public domain')))
+             )),
+           note("Childs et al. estimate wildfire smoke from monitors and satellite images, while the models behind Y. Hu et al. and Wilkins and Connolly count PM₂.₅ from every fire in their emission inventories. Those models put a little smoke almost everywhere almost every day, so this page compares days above 5 µg/m³ and the annual mean rather than days above zero. Every product uses the same rule as the main analysis: a district takes the value at its centroid, using that year's boundary.")),
+      section_head("How well do they agree with monitoring stations?"),
+      layout_columns(
+        col_widths = c(7, 5),
+        card(card_header("Share of station days above 5 µg/m³ that each product also identified, January to November 2020"),
+             plotlyOutput("sm_station", height = "320px")),
+        div(class = "pt-2",
+            p("Against station smoke estimates for January to November 2020, Childs et al. identified 92% of the days above 5 µg/m³, partly because it was trained on those monitors. The model products identified 65% to 77%. In the East, where smoke was lighter that year, the model products identified only 5% to 32% of those days."),
+            note("Qiu et al. (2024) estimated smoke PM₂.₅ at EPA monitors as the monitor's PM₂.₅ on a smoke day minus its usual level. Each bar shows the share of station days above 5 µg/m³ on which the product, at the station's 10 km cell, was also above 5 µg/m³."))
+      ),
+      section_head("Do they identify the same places and trends?"),
+      card(card_header("Smoke per district under two products"),
+           layout_columns(col_widths = c(3, 3, 3, 3),
+             selectInput("sm_left", "Left map", setNames(names(sm_names), sm_names), "childs"),
+             selectInput("sm_right", "Right map", setNames(names(sm_names), sm_names), "hu_gfed"),
+             selectInput("sm_metric", "Measure", sm_metrics, "days_smoke_gt5"),
+             selectInput("sm_year", "Year", c("Average of the years each product covers" = "0", setNames(2010:2023, 2010:2023)), "0")),
+           layout_columns(col_widths = c(6, 6),
+             leafletOutput("sm_map_left", height = "380px"), leafletOutput("sm_map_right", height = "380px")),
+           note("Both maps share one color scale. Wilkins and Connolly has no data after 2018, so those years show in gray.")),
+      layout_columns(
+        col_widths = c(6, 6),
+        card(card_header("District averages, Childs et al. against Hu et al. (GFED), 2010-2023"),
+             plotlyOutput("sm_scatter", height = "340px"),
+             note("Each point is one district's average annual mean smoke PM₂.₅. Points above the line have more smoke under Childs et al. The other products' district averages correlate with Childs et al. at 0.55 to 0.69.")),
+        card(card_header("Average smoke per district, by year"),
+             plotlyOutput("sm_trend", height = "340px"),
+             note("The measure follows the choice above the maps. Averages cover every district in the contiguous US with data in that year."))
+      ),
+      section_head("Do our conclusions change?"),
+      card(plotOutput("sm_coefs", height = "1150px"),
+           note("Dots show estimates and lines show 95% confidence intervals. All models use 2010-2018, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. Days with 2+ hazards swap the main smoke measure for the product's days above 5 µg/m³ (for HMS, a medium or heavy plume) and keep heat, ozone, storms and burn zones as they are. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
+           note("How we assign smoke to a district matters little. The centroid cell, the area-weighted mean and the highest-exposure cell rank districts almost identically and give the same trend and disparities."),
+           downloadLink("dl_page_sm", "Download these results (CSV)"))
+    ),
+
+    if (has_pm25) nav_panel(
+      "Fine particulate matter", value = "cmp_pm25",
+      page_intro("How much do estimates of fine particle pollution differ?",
+        p("Estimates of fine particle pollution (PM₂.₅) differ considerably, especially in how many days they place above health-based thresholds. NACR, a chemical transport model, places many more days above both thresholds than the two machine-learning products, USHighPM2.5 and GlobalHighPM2.5."),
+        p("How exposure is measured within a district also matters. A district's average misses about half the days when a monitor inside it exceeds the EPA standard of 35 µg/m³, while its highest-exposure grid cell identifies almost all of them."),
+        p("The datasets agree on the broad patterns. Under all three, days above the WHO guideline of 15 µg/m³ fell over the decade and then jumped in the smoke year of 2020, and every measure finds more such days in districts serving larger shares of Black or Hispanic students.")),
+      section_head("Which datasets did we compare?"),
+      card(tags$table(class = "table table-sm small mb-1",
+             tags$thead(tags$tr(tags$th("Measure"), tags$th("Grid"), tags$th("What it estimates"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
+             tags$tbody(
+               tags$tr(tags$td("USHighPM2.5, district average"), tags$td("0.01 degree (about 1 km)"), tags$td("Daily total PM₂.₅ from monitors, satellites, reanalysis and machine learning, with no gaps"), tags$td("2010-2020"), tags$td("Main PM₂.₅ measure"),
+                       tags$td(HTML('Wei, Wang, Li et al. (2023), <i>The Lancet Planetary Health</i> 7, e963-e975. Data: <a href="https://doi.org/10.5281/zenodo.7884640" target="_blank">doi:10.5281/zenodo.7884640</a>, CC BY 4.0'))),
+               tags$tr(tags$td("USHighPM2.5, highest-exposure cell"), tags$td("Same grid, using the district's highest cell each day"), tags$td("As above"), tags$td("2010-2020"), tags$td("Sensitivity"),
+                       tags$td("Same data as above, CC BY 4.0")),
+               tags$tr(tags$td("GlobalHighPM2.5, district average and highest-exposure cell"), tags$td("0.01 degree (about 1 km)"), tags$td("The same team's global daily product, cut to the US"), tags$td("2010-2022"),
+                       tags$td("Sensitivity"),
+                       tags$td(HTML('Wei, Li, Lyapustin et al. (2023), <i>Nature Communications</i> 14, 8349. Data: <a href="https://doi.org/10.5281/zenodo.21975240" target="_blank">doi:10.5281/zenodo.21975240</a>, CC BY 4.0'))),
+               tags$tr(tags$td("NACR 1.0, district average and highest-exposure cell"), tags$td("12 km"), tags$td("Daily total PM₂.₅ from the CMAQ chemical transport model with fire emissions"), tags$td("2010-2021"), tags$td("Model check, national results only"),
+                       tags$td(HTML('Tong (2025), George Mason University Dataverse, <a href="https://doi.org/10.13021/ORC2020/PME0RX" target="_blank">doi:10.13021/ORC2020/PME0RX</a>. The provider limits it to research use, so this page shows no NACR district values.'))),
+               tags$tr(tags$td("EPA monitors"), tags$td("Monitor sites"), tags$td("Measured daily PM₂.₅ (parameter 88101)"), tags$td("2010-2022"), tags$td("Reference"),
+                       tags$td(HTML('US EPA Air Quality System, <a href="https://aqs.epa.gov/aqsweb/airdata/download_files.html" target="_blank">pre-generated daily files</a>, public domain')))
+             )),
+           note("A district takes the area-weighted mean of the grid cells inside its boundary that year, or the highest of those cells. A day counts when that value is above 35 µg/m³, the EPA 24-hour standard, or above 15 µg/m³, the WHO 2021 24-hour guideline. Total PM₂.₅ includes wildfire smoke, so it does not enter the counts of days with two or more hazards.")),
+      section_head("How well do they agree with monitoring stations?"),
+      layout_columns(
+        col_widths = c(7, 5),
+        card(card_header("Share of monitor days above each threshold that each measure also identified, 2010-2020"),
+             plotlyOutput("pm_monitor", height = "320px")),
+        div(class = "pt-2",
+            p(paste0("Across all monitor days, the district averages correlate with EPA monitors at ", pm_r_text, ". GlobalHighPM2.5 places more days above the WHO guideline than USHighPM2.5 in every year, and its highest-exposure cell sits much further above the district average.")),
+            note("We matched each EPA Air Quality System monitor day with the district that contains the monitor."))
+      ),
+      section_head("Do they identify the same places and trends?"),
+      card(card_header("High PM₂.₅ days per district under two measures"),
+           layout_columns(col_widths = c(3, 3, 3, 3),
+             selectInput("pm_left", "Left map", setNames(names(pm_map_measures), pm_map_measures), "ushighpm25"),
+             selectInput("pm_right", "Right map", setNames(names(pm_map_measures), pm_map_measures), pm_right_default),
+             selectInput("pm_metric", "Measure", pm_metrics, "days_pm25_gt15"),
+             selectInput("pm_year", "Year", c("Average of the years each measure covers" = "0", setNames(2010:2022, 2010:2022)), "0")),
+           layout_columns(col_widths = c(6, 6),
+             leafletOutput("pm_map_left", height = "380px"), leafletOutput("pm_map_right", height = "380px")),
+           note("Both maps share one color scale. USHighPM2.5 has no data after 2020, so those years show in gray. NACR district values are not shown, for the reason given in the table above.")),
+      layout_columns(
+        col_widths = c(6, 6),
+        card(card_header("District averages under the two measures chosen above"),
+             plotlyOutput("pm_scatter", height = "340px"),
+             note(paste0("Each point is one district's average over the years each measure covers, for the threshold chosen above the maps. Points above the line have more days under the right-hand map's measure.", pm_agree_text))),
+        card(card_header("Average high PM₂.₅ days per district, by year"), plotlyOutput("pm_trend", height = "340px"),
+             note("The threshold follows the choice above the maps. Averages cover every district in the contiguous US with data in that year."))
+      ),
+      section_head("Do our conclusions change?"),
+      card(plotOutput("pm_coefs", height = "900px"),
+           note("Dots show estimates and lines show 95% confidence intervals. All models use 2010-2020, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
+           downloadLink("dl_page_pm", "Download these results (CSV)"))
+    )
+  ),
+
   nav_panel(
-    "Download data",
-    summary_box("Everything on this site is free to download. You can take the district-year hazard data for any states and years, the boundaries we used for the map, and every results table behind the charts. Please cite our paper and the original data sources below when you use them. Because the smoke data carry a share-alike license, the district hazard file is shared under CC BY-SA 4.0."),
+    "Download data", value = "download",
+    page_intro("Download the data and results", p("Everything on this site is free to download. You can take the district-year hazard data for any states and years, the boundaries we used for the map, and every results table behind the charts. Please cite our paper and the original data sources below when you use them. Because the smoke data carry a share-alike license, the district hazard file is shared under CC BY-SA 4.0.")),
     layout_columns(
       col_widths = c(6, 6, 6, 6),
       card(
@@ -563,12 +812,12 @@ ui <- page_navbar(
   ),
 
   nav_panel(
-    "About",
+    "About the study", value = "about",
     div(class = "container", style = "max-width: 900px;", includeMarkdown("about.md"))
   ),
 
   nav_spacer(),
-  nav_item(tags$a("Code on GitHub", href = "https://github.com/pdez90/Multihazard_Schools", target = "_blank"))
+  nav_item(tags$a("GitHub", href = "https://github.com/pdez90/Multihazard_Schools", target = "_blank"))
 )
 
 # ------------------------------------------------------------
@@ -578,6 +827,62 @@ server <- function(input, output, session) {
 
   updateSelectizeInput(session, "map_search", choices = search_choices, server = TRUE, selected = character(0))
   selected <- reactiveVal(NULL)
+  updateSelectizeInput(session, "ov_search", choices = search_choices, server = TRUE, selected = character(0))
+
+  # ---------------- Overview and links between pages ----------------
+  pending_zoom <- reactiveVal(NULL)
+  zoom_to <- function(id) {
+    bb <- st_bbox(districts[districts$join_id == id, ])
+    # The JavaScript handler waits for the map to have its size before fitting, so a zoom
+    # sent just after switching pages lands correctly
+    session$sendCustomMessage("zoomto", list(xmin = bb[["xmin"]], ymin = bb[["ymin"]], xmax = bb[["xmax"]], ymax = bb[["ymax"]]))
+  }
+  open_district <- function(id) {
+    selected(id)
+    pending_zoom(id)
+    nav_select("main_nav", "explore")
+  }
+  # The main map may not exist until its page is first shown, so the zoom waits for it
+  observeEvent(list(input$main_nav, input$map_ready), {
+    req(identical(input$main_nav, "explore"), input$map_ready, pending_zoom())
+    zoom_to(pending_zoom())
+    pending_zoom(NULL)
+  })
+  observeEvent(input$ov_search, {
+    req(nzchar(input$ov_search))
+    open_district(input$ov_search)
+  })
+  observeEvent(input$ov_map_shape_click, open_district(input$ov_map_shape_click$id))
+  observeEvent(input$ov_open_map, nav_select("main_nav", "explore"))
+  observeEvent(input$go_trends, nav_select("main_nav", "trends"))
+  observeEvent(input$go_overlap, nav_select("main_nav", "overlap"))
+  observeEvent(input$go_exposed, nav_select("main_nav", "exposed"))
+  observeEvent(input$go_funding, nav_select("main_nav", "funding"))
+  observeEvent(input$ol_open_map, {
+    updateSelectInput(session, "map_hazard", selected = "at2")
+    updateSelectInput(session, "map_year", selected = "0")
+    nav_select("main_nav", "explore")
+  })
+  output$ov_map <- renderLeaflet({
+    f0 <- map_fill("at2", "0")
+    leaflet(districts, options = leafletOptions(preferCanvas = TRUE, scrollWheelZoom = FALSE)) |>
+      addProviderTiles(providers$Esri.WorldGrayCanvas) |>
+      setView(-96, 38.5, 4) |>
+      addLegend("bottomright", pal = f0$pal, values = f0$v, opacity = 0.9,
+                title = HTML(paste0("Days a year with<br>2+ hazards, ", TREND_WINDOW)), labFormat = labelFormat(digits = 1)) |>
+      addPolygons(layerId = ~join_id, weight = 0.2, color = "#666666", fillOpacity = 0.8,
+                  fillColor = f0$cols, label = ~paste0(district_name, ", ", state),
+                  highlightOptions = highlightOptions(weight = 1.5, color = "#000000", bringToFront = FALSE))
+  })
+  def_box <- function(h) {
+    d <- hazard_defs[[h]]
+    if (is.null(d)) return(NULL)
+    div(class = "small mb-2 p-2 border rounded bg-light",
+        strong(d[1]), p(class = "mb-0 mt-1", d[2]),
+        if (h %in% c("smoke", "at2", "at3", "composite")) p(class = "mb-0 mt-1 text-muted", smoke_note))
+  }
+  output$map_definition <- renderUI(def_box(input$map_hazard))
+  output$tr_definition <- renderUI(def_box(input$tr_hazard))
 
   # ---------------- Map ----------------
   # The polygons are drawn once. Changing the hazard or year only restyles them,
@@ -617,6 +922,12 @@ server <- function(input, output, session) {
               if (layer) layer.setStyle({fillColor: msg.colors[i]});
             }
           });
+          Shiny.addCustomMessageHandler('zoomto', function(b) {
+            setTimeout(function() {
+              map.invalidateSize();
+              map.fitBounds([[b.ymin, b.xmin], [b.ymax, b.xmax]], {maxZoom: 10, padding: [30, 30]});
+            }, 400);
+          });
           Shiny.setInputValue('map_ready', Date.now());
         }")
   })
@@ -634,8 +945,7 @@ server <- function(input, output, session) {
   observeEvent(input$map_search, {
     req(nzchar(input$map_search))
     selected(input$map_search)
-    bb <- st_bbox(districts[districts$join_id == input$map_search, ])
-    leafletProxy("map") |> fitBounds(bb[["xmin"]], bb[["ymin"]], bb[["xmax"]], bb[["ymax"]])
+    zoom_to(input$map_search)
   })
 
   output$district_card <- renderUI({
@@ -682,17 +992,79 @@ server <- function(input, output, session) {
                           observed = c(o$obs_2plus[1], o$obs_3plus[1]), expected = c(o$exp_2plus[1], o$exp_3plus[1])),
                data.table(measure = pr$pair, observed = pr$observed_days, expected = pr$expected_days))
     d <- d[expected > 0 & observed > 0.01]
-    d[, measure := gsub("\\btc\\b", "tropical storm", measure)]
+    d[, measure := fifelse(grepl("\\+", measure), pair_names(measure), measure)]
+    d[, measure := sub("^Any 2\\+ hazards$", "Any 2 or more hazards", sub("^Any 3\\+ hazards$", "Any 3 or more hazards", measure))]
     d[, ratio := observed / expected]
     d <- d[order(ratio)]
     d[, measure := factor(measure, levels = measure)]
     plot_ly(d, y = ~measure, x = ~ratio, type = "bar", orientation = "h", marker = list(color = "#1f5f8b"),
-            hovertext = ~sprintf("%s: %.1f times chance (%.2f observed vs %.2f expected days)", measure, ratio, observed, expected),
+            hovertext = ~sprintf("%s: %.1f times as often as random days (%.2f observed vs %.2f expected days)", measure, ratio, observed, expected),
             hoverinfo = "text") |>
-      layout(xaxis = list(title = "Times as often as chance would predict", type = "log"), yaxis = list(title = ""),
+      layout(xaxis = list(title = "Times as often as on random days of the year", type = "log"), yaxis = list(title = ""),
              shapes = list(list(type = "line", x0 = 1, x1 = 1, y0 = -0.5, y1 = nrow(d) - 0.5, line = list(dash = "dash", color = "#888888"))),
              margin = list(l = 110, r = 40))
   })
+  # ---------------- Overlapping hazards ----------------
+  pair_names <- function(x) {
+    x <- gsub("\\btc\\b", "tropical storm", x)
+    x <- gsub("\\bburn\\b", "wildfire burn", x)
+    x <- sub("^heat", "extreme heat", x)
+    x <- gsub(" \\+ ", " and ", x)
+    paste0(toupper(substr(x, 1, 1)), substr(x, 2, nchar(x)))
+  }
+  output$ol_pairs <- renderPlotly({
+    d <- copy(trends$obs_exp_pairs)[observed_days >= 0.01]
+    d[, lab := pair_names(pair)]
+    d <- d[order(observed_days)]
+    d[, lab := factor(lab, levels = lab)]
+    plot_ly(d, y = ~lab, x = ~observed_days, type = "bar", orientation = "h", marker = list(color = "#1f5f8b"),
+            text = ~sprintf("%.2f", observed_days), textposition = "outside", cliponaxis = FALSE,
+            hovertext = ~sprintf("%s: %.2f days a year (%.1f times as often as random days of the year)", lab, observed_days, ratio), hoverinfo = "text") |>
+      layout(xaxis = list(title = "Days a year in the average district", range = c(0, max(d$observed_days) * 1.18)),
+             yaxis = list(title = ""), margin = list(l = 10, r = 20))
+  })
+  output$ol_region <- renderPlotly({
+    d <- trends$obs_exp[scope %in% c("Midwest", "Northeast", "South", "West")][order(obs_2plus)]
+    d[, scope := factor(scope, levels = scope)]
+    plot_ly(d, y = ~scope, x = ~obs_2plus, type = "bar", orientation = "h", marker = list(color = "#1f5f8b"),
+            text = ~sprintf("%.1f days (%.1f×)", obs_2plus, ratio_2plus), textposition = "outside", cliponaxis = FALSE,
+            hoverinfo = "text", hovertext = ~sprintf("%s: %.2f days a year, %.1f times as often as on random days of the year", scope, obs_2plus, ratio_2plus)) |>
+      layout(xaxis = list(title = "Days a year with two or more hazards", range = c(0, max(d$obs_2plus) * 1.45)),
+             yaxis = list(title = ""), margin = list(l = 10, r = 20))
+  })
+  output$ol_urban <- renderPlotly({
+    d <- trends$urbanicity[hazard == "at2" & year %in% avg_years, .(days = mean(mean_days)), by = group][order(days)]
+    d[, group := factor(group, levels = group)]
+    plot_ly(d, y = ~group, x = ~days, type = "bar", orientation = "h", marker = list(color = "#1f5f8b"),
+            text = ~sprintf("%.1f days", days), textposition = "outside", cliponaxis = FALSE, hoverinfo = "text",
+            hovertext = ~sprintf("%s: %.2f days a year", group, days)) |>
+      layout(xaxis = list(title = "Days a year with two or more hazards", range = c(0, max(d$days) * 1.3)),
+             yaxis = list(title = ""), margin = list(l = 10, r = 20))
+  })
+  output$ol_ratio_year <- renderPlotly({
+    d <- trends$obs_exp[scope == "CONUS" & !is.na(year)][order(year)]
+    plot_ly(d, x = ~year, y = ~ratio_2plus, type = "scatter", mode = "lines+markers", line = list(color = "#1f5f8b"),
+            marker = list(color = "#1f5f8b"), hoverinfo = "text",
+            hovertext = ~sprintf("%d: %.1f times as often as random days (%.2f observed vs %.2f expected days)", year, ratio_2plus, obs_2plus, exp_2plus)) |>
+      layout(xaxis = list(title = ""), yaxis = list(title = "Times as often as on random days", rangemode = "tozero"),
+             shapes = list(list(type = "line", x0 = min(d$year), x1 = max(d$year), y0 = 1, y1 = 1, line = list(dash = "dash", color = "#888888"))))
+  })
+  output$ol_school <- renderPlotly({
+    req(has_overlap)
+    d <- copy(ovl$school_year)
+    d[, `:=`(pct_in = 100 * share_sep_may, pct_out = 100 * (1 - share_sep_may), summer = days_school_year - days_sep_may)]
+    d <- d[rev(seq_len(.N))]
+    d[, label := sprintf("%s (%s days a year)", label, format(signif(days_school_year, 2)))]
+    d[, label := factor(label, levels = label)]
+    plot_ly(d, y = ~label, x = ~pct_in, type = "bar", orientation = "h", name = "September to May",
+            marker = list(color = "#1f5f8b"), text = ~sprintf("%.0f%%", pct_in), textposition = "inside", insidetextanchor = "start",
+            hoverinfo = "text", hovertext = ~sprintf("%.2f days from September to May (%.0f%%)", days_sep_may, pct_in)) |>
+      add_trace(x = ~pct_out, name = "June to August", marker = list(color = "#f4a582"), text = "", textposition = "none",
+                hovertext = ~sprintf("%.2f days from June to August (%.0f%%)", summer, pct_out)) |>
+      layout(barmode = "stack", xaxis = list(title = "Share of the school year's hazard days (%)", range = c(0, 100)),
+             yaxis = list(title = ""), legend = list(orientation = "h", y = -0.18), margin = list(l = 10, r = 10))
+  })
+
   win <- copy(trends$windows)[, years := sub(" .*", "", window)]
   output$tr_win <- renderPlotly({
     d <- win[years %in% c(TREND_WINDOW, COMPARE_WINDOW)]
@@ -737,6 +1109,23 @@ server <- function(input, output, session) {
             error_x = list(type = "data", array = 1.96 * d$se), marker = list(size = 10)) |>
       layout(xaxis = list(title = list(text = "Extra hazard days per year", standoff = 10), zeroline = TRUE, automargin = TRUE),
              yaxis = list(title = "", automargin = TRUE), margin = list(b = 60, l = 10, r = 20))
+  })
+  output$dp_geo <- renderPlotly({
+    h <- model_hazard[[input$dp_hazard]]
+    specs <- c("Main: state-year FE + log(pop density)" = "Same state (main)", "county FE + state-year FE" = "Same county",
+               "+ child poverty share" = "Main, adjusted for child poverty")
+    d <- disp$robust[spec %in% names(specs) & outcome == h, .(term, spec, estimate, se)]
+    d[, race := race_from_term(term)]
+    d <- d[!is.na(race)]
+    validate(need(nrow(d) > 0, "No estimates for this hazard."))
+    d[, group := race_labels[race]]
+    d[, comparison := factor(specs[spec], levels = rev(unname(specs)))]
+    plot_ly(d, x = ~estimate, y = ~group, color = ~comparison, colors = c("#9bb8cf", "#d95f02", "#1f5f8b"),
+            type = "scatter", mode = "markers", marker = list(size = 9),
+            error_x = list(type = "data", array = 1.96 * d$se),
+            hovertext = ~sprintf("%s, %s: %.2f days a year", group, comparison, estimate), hoverinfo = "text") |>
+      layout(xaxis = list(title = "Extra hazard days per year", zeroline = TRUE), yaxis = list(title = ""),
+             legend = list(orientation = "h", y = -0.25, traceorder = "reversed"), margin = list(l = 10, r = 20))
   })
   output$dp_year <- renderPlotly({
     h <- model_hazard[[input$dp_hazard]]
@@ -846,6 +1235,7 @@ server <- function(input, output, session) {
     filename = function() paste0(gsub("[^a-z0-9]+", "_", tolower(tables[1])), ".csv"),
     content = function(file) fwrite(rbindlist(lapply(tables, function(t) copy(result_tables[[t]]())[, table := t]), fill = TRUE), file)
   )
+  output$dl_page_overlap <- page_download(c("Trends: how often hazards coincide compared with chance", "Overlapping hazards: hazard days from September to May"))
   output$dl_page_trends  <- page_download(c("Trends: national averages by year", "Trends: yearly change per hazard, by year window"))
   output$dl_page_disp    <- page_download(c("Disparities: estimates for each model", "Disparities: robustness checks (county, poverty, size)"))
   output$dl_page_fin     <- page_download(c("Finance: hazards and revenue, all districts", "Finance: race interactions"))
@@ -891,7 +1281,7 @@ server <- function(input, output, session) {
     d[, scope := factor(fifelse(scope == "CONUS", "All US", scope), levels = c("All US", "West", "South", "Midwest", "Northeast"))]
     plot_ly(d, x = ~scope, y = ~100 * rate, color = ~product, colors = c("#1f5f8b", "#d95f02"), type = "bar",
             text = ~sprintf("%.0f%%", 100 * rate), textposition = "outside", hoverinfo = "text") |>
-      layout(barmode = "group", yaxis = list(title = "Monitor exceedance days caught (%)", range = c(0, 100)), xaxis = list(title = ""),
+      layout(barmode = "group", yaxis = list(title = "Monitor exceedance days identified (%)", range = c(0, 100)), xaxis = list(title = ""),
              legend = list(orientation = "h", y = 1.12)) |> config(displayModeBar = FALSE)
   })
   output$oz_scatter <- renderPlotly({
@@ -914,7 +1304,7 @@ server <- function(input, output, session) {
     d <- copy(oz$coefs)[, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
                               name = factor(oz_names[product], levels = rev(oz_names)))]
     d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
-    d[, label := factor(label, levels = unique(oz$coefs$label))]
+    d[, label := factor(nice_units(label), levels = nice_units(unique(oz$coefs$label)))]
     # Room to the right of each panel for the q labels
     pad <- d[, .(x = max(hi) + 0.45 * (max(hi) - min(lo, 0)), name = name[1]), by = label]
     ggplot(d, aes(x = estimate, y = name, colour = product)) +
@@ -940,7 +1330,7 @@ server <- function(input, output, session) {
       cols <- pal(vals[match(districts$join_id, join_id)]$v); cols[is.na(cols)] <- "#eeeeee"
       cols
     }
-    sm_legend <- function(product, metric) HTML(paste0(sm_names[[product]], "<br>", if (metric == "days_smoke_gt5") "days above 5 ug/m3" else "mean ug/m3"))
+    sm_legend <- function(product, metric) HTML(paste0(sm_names[[product]], "<br>", if (metric == "days_smoke_gt5") "days above 5 µg/m³" else "mean µg/m³"))
     sm_map_base <- function(id, input_id, default) renderLeaflet({
       p0 <- isolate(input[[input_id]]) %||% default
       y0 <- isolate(input$sm_year) %||% "0"
@@ -977,7 +1367,7 @@ server <- function(input, output, session) {
       plot_ly(d, x = ~scope, y = ~100 * hit_rate_gt5, color = ~name,
               colors = c("#1f5f8b", "#d95f02", "#e6ab02", "#66a61e", "#a6761d"), type = "bar",
               text = ~sprintf("%s: %.0f%% caught, r = %.2f on smoke days", name, 100 * hit_rate_gt5, r_smoke_days), hoverinfo = "text") |>
-        layout(barmode = "group", yaxis = list(title = "Station days above 5 ug/m3 caught (%)", range = c(0, 100)), xaxis = list(title = ""),
+        layout(barmode = "group", yaxis = list(title = "Station days above 5 µg/m³ identified (%)", range = c(0, 100)), xaxis = list(title = ""),
                legend = list(orientation = "h", y = 1.18)) |> config(displayModeBar = FALSE)
     })
     output$sm_scatter <- renderPlotly({
@@ -986,7 +1376,7 @@ server <- function(input, output, session) {
       plot_ly(d, x = ~hu, y = ~childs, type = "scatter", mode = "markers", marker = list(size = 4, color = "#1f5f8b", opacity = 0.4),
               text = ~sprintf("%s, %s<br>Childs %.2f, Hu %.2f", district_name, state, childs, hu), hoverinfo = "text") |>
         add_lines(x = c(0, mx), y = c(0, mx), line = list(color = "#999999", dash = "dash"), inherit = FALSE, hoverinfo = "none") |>
-        layout(showlegend = FALSE, xaxis = list(title = "Hu et al. (GFED), mean ug/m3"), yaxis = list(title = "Childs et al., mean ug/m3")) |>
+        layout(showlegend = FALSE, xaxis = list(title = "Hu et al. (GFED), mean µg/m³"), yaxis = list(title = "Childs et al., mean µg/m³")) |>
         config(displayModeBar = FALSE)
     })
     output$sm_trend <- renderPlotly({
@@ -1002,7 +1392,7 @@ server <- function(input, output, session) {
       d <- copy(smk$coefs)[, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
                                  name = factor(lab[product], levels = rev(lab)))]
       d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
-      d[, label := factor(label, levels = unique(smk$coefs$label))]
+      d[, label := factor(nice_units(label), levels = nice_units(unique(smk$coefs$label)))]
       pad <- d[, .(x = max(hi) + 0.45 * (max(hi) - min(lo, 0)), name = name[1]), by = label]
       ggplot(d, aes(x = estimate, y = name, colour = product)) +
         geom_vline(xintercept = 0, colour = "#bbbbbb") +
@@ -1062,15 +1452,15 @@ server <- function(input, output, session) {
 
     output$pm_monitor <- renderPlotly({
       m <- pm_mon[product %in% names(pm_names)]
-      d <- rbind(m[, .(measure = product, threshold = "Days above 35 ug/m3", caught = share_monitor_gt35_flagged, confirmed = share_product_gt35_confirmed)],
-                 m[, .(measure = paste0(product, "max"), threshold = "Days above 35 ug/m3", caught = share_monitor_gt35_flagged_max, confirmed = share_product_gt35_confirmed_max)],
-                 m[, .(measure = product, threshold = "Days above 15 ug/m3", caught = share_monitor_gt15_flagged, confirmed = share_product_gt15_confirmed)],
-                 m[, .(measure = paste0(product, "max"), threshold = "Days above 15 ug/m3", caught = share_monitor_gt15_flagged_max, confirmed = share_product_gt15_confirmed_max)])
+      d <- rbind(m[, .(measure = product, threshold = "Days above 35 µg/m³", caught = share_monitor_gt35_flagged, confirmed = share_product_gt35_confirmed)],
+                 m[, .(measure = paste0(product, "max"), threshold = "Days above 35 µg/m³", caught = share_monitor_gt35_flagged_max, confirmed = share_product_gt35_confirmed_max)],
+                 m[, .(measure = product, threshold = "Days above 15 µg/m³", caught = share_monitor_gt15_flagged, confirmed = share_product_gt15_confirmed)],
+                 m[, .(measure = paste0(product, "max"), threshold = "Days above 15 µg/m³", caught = share_monitor_gt15_flagged_max, confirmed = share_product_gt15_confirmed_max)])
       d <- d[measure %in% names(pm_measures)][, `:=`(name = factor(pm_measures[measure], levels = pm_measures),
-                                                     threshold = factor(threshold, levels = c("Days above 35 ug/m3", "Days above 15 ug/m3")))]
+                                                     threshold = factor(threshold, levels = c("Days above 35 µg/m³", "Days above 15 µg/m³")))]
       plot_ly(d, x = ~threshold, y = ~100 * caught, color = ~name, colors = unname(pm_cols[names(pm_measures)]), type = "bar",
               text = ~sprintf("%s: %.0f%% of monitor days caught, %.0f%% of its own days confirmed by the monitor", name, 100 * caught, 100 * confirmed), hoverinfo = "text") |>
-        layout(barmode = "group", yaxis = list(title = "Monitor days caught (%)", range = c(0, 100)), xaxis = list(title = ""),
+        layout(barmode = "group", yaxis = list(title = "Monitor days identified (%)", range = c(0, 100)), xaxis = list(title = ""),
                legend = list(orientation = "h", y = -0.12)) |> config(displayModeBar = FALSE)
     })
     output$pm_scatter <- renderPlotly({
@@ -1101,7 +1491,7 @@ server <- function(input, output, session) {
       d <- copy(pmk$coefs)[measure %in% names(pm_measures)][, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
                                                                   name = factor(sub(" \\(main\\)", "", sub("district average", "average", pm_measures[measure])), levels = rev(sub(" \\(main\\)", "", sub("district average", "average", pm_measures)))))]
       d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
-      d[, label := factor(label, levels = unique(pmk$coefs$label))]
+      d[, label := factor(nice_units(label), levels = nice_units(unique(pmk$coefs$label)))]
       pad <- d[, .(x = max(hi) + 0.45 * (max(hi) - min(lo, 0)), name = name[1]), by = label]
       ggplot(d, aes(x = estimate, y = name, colour = measure)) +
         geom_vline(xintercept = 0, colour = "#bbbbbb") +
@@ -1115,9 +1505,9 @@ server <- function(input, output, session) {
         theme_minimal(base_size = 13) + theme(strip.text = element_text(face = "bold", hjust = 0), panel.grid.minor = element_blank(),
                                               panel.spacing.y = unit(1.6, "lines"), panel.spacing.x = unit(1.4, "lines"), plot.margin = margin(5, 20, 5, 5))
     }, res = 96)
-    output$dl_page_pm <- page_download(c("PM2.5 data: national averages under each product", "PM2.5 data: agreement with EPA monitors",
-                                         "PM2.5 data: agreement between products", "PM2.5 data: district average against highest cell",
-                                         "PM2.5 data: key estimates under each measure"))
+    output$dl_page_pm <- page_download(c("PM₂.₅ data: national averages under each product", "PM₂.₅ data: agreement with EPA monitors",
+                                         "PM₂.₅ data: agreement between products", "PM₂.₅ data: district average against highest cell",
+                                         "PM₂.₅ data: key estimates under each measure"))
   }
 
   # ---------------- Scores and absence ----------------
@@ -1133,27 +1523,45 @@ server <- function(input, output, session) {
                        "Ozone days" = "avg_Ozone...70.ppb", "Days with 2+ hazards" = "avg_At.least.2.hazards")
 
   state_ui <- function(s, intro) {
-    layout_sidebar(
-      sidebar = sidebar(
-        if (has_state_maps) selectInput(paste0(s, "_metric"), "Map", c(state_metrics[[s]], hazard_avg_cols)),
-        note(intro)
+    has_sys <- s == "CO" && !is.null(states$CO$hvac_systems) && nrow(states$CO$hvac_systems)
+    tagList(
+      if (has_sys) tagList(
+        section_head("Which campuses lack central cooling?"),
+        layout_columns(
+          col_widths = c(8, 4),
+          card(card_header("Campuses without central cooling, from Colorado's statewide HVAC inventory"),
+               DTOutput("CO_hvac_sys"),
+               note(paste0("We count a campus as having central cooling when it has a chiller, cooling tower, chilled water, a rooftop or packaged unit over 5 tons, a furnace with air conditioning or a similar system. Small split units, window units and kitchen refrigeration do not count. The refrigerated cooling column uses the looser test of any refrigerated system. We group campuses by their district's average hazard days from ", MAIN_TEXT, " or by district demographics. The table shows group shares only."))),
+          div(class = "caveat-box",
+              h5(style = "font-size: 1.05rem; font-weight: 600;", "When were these campuses assessed?"),
+              p("The state's HVAC inventory reflects assessments from about 2020 to 2024. Most Denver Public Schools campuses were assessed around 2020."),
+              p("Since then, Denver has installed air conditioning in many schools through its 2020 and 2024 bond programs. The inventory therefore likely overstates the current cooling gap in Denver, and it describes conditions at the time of assessment rather than today."),
+              p(class = "mb-0", "Campuses exposed to greater heat were somewhat more likely to have central cooling, but this association shrank by more than half after adjusting for elevation."))
+        )
       ),
-      layout_columns(
-        col_widths = c(5, 7),
-        if (has_state_maps) card(full_screen = TRUE, leafletOutput(paste0(s, "_map"), height = "420px"))
-        else card(card_header("District map"), p("The district map for this state will appear once we confirm the terms for sharing the state's facility records. The model results on the right use the full data.")),
-        card(card_header(paste0("How facility measures relate to average hazard days, ", MAIN_TEXT)), DTOutput(paste0(s, "_models")),
-             note("Each row compares districts with more and fewer hazard days, accounting for population density and type of place."), bh_note)
+      section_head("Do more exposed districts have older or poorer facilities?"),
+      layout_sidebar(
+        fillable = FALSE,
+        sidebar = sidebar(
+          if (has_state_maps) selectInput(paste0(s, "_metric"), "Map", c(state_metrics[[s]], hazard_avg_cols)),
+          note(intro)
+        ),
+        layout_columns(
+          col_widths = c(5, 7),
+          if (has_state_maps) card(full_screen = TRUE, leafletOutput(paste0(s, "_map"), height = "420px"))
+          else card(card_header("District map"), p("The district map for this state will appear once we confirm the terms for sharing the state's facility records. The model results on the right use the full data.")),
+          card(card_header(paste0("How facility measures relate to average hazard days, ", MAIN_TEXT)), DTOutput(paste0(s, "_models")),
+               note("Each row compares districts with more and fewer hazard days, accounting for population density and type of place. After correcting for multiple tests, no hazard shows a clear association with facility condition, adequacy or age. Greater smoke exposure showed a modest association with lower facility adequacy before that correction."), bh_note)
+        )
       ),
-      if (s == "CO") layout_columns(
-        col_widths = c(6, 6),
-        card(card_header("How HVAC condition relates to hazard days"), DTOutput("CO_hvac_models")),
-        card(card_header("HVAC condition by heat and smoke exposure group"), DTOutput("CO_hvac_q"))
-      ),
-      if (s == "CO" && !is.null(states$CO$hvac_systems) && nrow(states$CO$hvac_systems)) card(
-        card_header("Campuses without central cooling, from Colorado's statewide HVAC inventory"),
-        DTOutput("CO_hvac_sys"),
-        note(paste0("Colorado's statewide inventory lists every HVAC system on each campus. We count a campus as having central cooling when it has a chiller, cooling tower, chilled water, a rooftop or packaged unit over 5 tons, a furnace with air conditioning or a similar system. Small split units, window units and kitchen refrigeration do not count. The refrigerated cooling column uses the looser test of any refrigerated system. We group campuses by their district's average hazard days from ", MAIN_TEXT, " or by district demographics. The table shows group shares only."))
+      if (s == "CO") tagList(
+        section_head("How large are HVAC repair needs?"),
+        layout_columns(
+          col_widths = c(6, 6),
+          card(card_header("How HVAC condition relates to hazard days"), DTOutput("CO_hvac_models")),
+          card(card_header("HVAC condition by heat and smoke exposure group"), DTOutput("CO_hvac_q"),
+               note("The HVAC system condition index divides HVAC repair needs by replacement cost, so higher values mean worse systems. In the median district, repair needs reached about 70% of replacement costs."))
+        )
       )
     )
   }

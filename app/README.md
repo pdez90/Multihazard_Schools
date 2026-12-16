@@ -1,10 +1,10 @@
 # Companion site (Shiny)
 
-This folder holds the interactive companion site for the study. It has eleven tabs: a district hazard map, national and regional trends, racial and ethnic disparities, school finance, comparisons of the ozone, smoke and PM2.5 datasets, hazards against test scores and chronic absenteeism (nationally and for Colorado schools), the Colorado facility case study, a download page, and an About page with sources and methods.
+This folder holds the interactive companion site for the study, Climate Hazards and Inequality in U.S. School Districts. It opens on an Overview with the headline findings and a district search, followed by pages to explore each district's hazards, changes over time, overlapping hazards, who is most exposed, school funding, school buildings in Colorado and an exploratory analysis of test scores and absenteeism. A Comparing exposure estimates menu holds the ozone, wildfire smoke and fine particulate matter dataset comparisons, and the last pages are Download data and About the study.
 
 ## Data
 
-The app reads only the compact files in `app/data/`, which `R/17_build_app_data.R` builds from the pipeline outputs. The scores and absence page reads `app/data/outcomes.rds`, which `R/20_build_outcomes_app_data.R` builds from the model results in `../hazards_outcomes/output/` and `../hazards_outcomes_colorado/output/`. It holds model estimates only, and it leaves out NACR because that product is for research use only. Run the pipeline first (`run_all.R`, then `run_sensitivities.R`, which ends by building the app data). To rebuild only the app data:
+The app reads only the compact files in `app/data/`, which `R/17_build_app_data.R` builds from the pipeline outputs. The scores and absence page reads `app/data/outcomes.rds`, which `R/20_build_outcomes_app_data.R` builds from the model results in `../hazards_outcomes/output/` and `../hazards_outcomes_colorado/output/`. It holds model estimates only, and it leaves out NACR because that product is for research use only. The Overlapping hazards page also reads `app/data/overlap.rds`, which `R/21_build_overlap_app_data.R` builds from `../hazards_outcomes/data/derived/district_schoolyear_hazards.csv`. It holds national averages of hazard days in each school year and in September to May only. Run the pipeline first (`run_all.R`, then `run_sensitivities.R`, which ends by building the app data). To rebuild only the app data:
 
 ```r
 source("R/17_build_app_data.R")

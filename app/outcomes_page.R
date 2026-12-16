@@ -37,8 +37,8 @@ oc_coef_plot <- function(d, ncol = 3, colours = NULL, legend = TRUE, grid = FALS
     geom_text(aes(x = ci_high, label = qlab), hjust = -0.15, size = 3, colour = "#555555", position = pd, show.legend = FALSE) +
     geom_blank(data = pad, aes(x = x, y = row), inherit.aes = FALSE) +
     (if (grid) facet_grid(group ~ facet, scales = "free", space = "free_y", labeller = label_wrap_gen(30))
-     else facet_wrap(~ facet, ncol = ncol, scales = "free_x", labeller = label_wrap_gen(22))) +
-    scale_x_continuous(n.breaks = 4) +
+     else facet_wrap(~ facet, ncol = ncol, scales = "free_x", labeller = function(l) label_wrap_gen(22)(lapply(l, nice_units)))) +
+    scale_x_continuous(n.breaks = 4) + scale_y_discrete(labels = nice_units) +
     scale_colour_manual(values = colours, name = NULL, guide = if (legend) "legend" else "none") +
     labs(x = NULL, y = NULL) +
     theme_minimal(base_size = 13) +
@@ -63,7 +63,7 @@ oc_spec_labels <- c(
   "CRDC years only (2013-14, 2015-16, 2017-18)" = "CRDC years only (absence)",
   "EDFacts years only (2021-22, 2022-23)" = "EDFacts years only (absence)",
   "adds 2020-21" = "Adds 2020-21 (absence)",
-  "smoke above 5 ug/m3" = "Smoke days above 5 ug/m3 instead of any smoke"
+  "smoke above 5 µg/m³" = "Smoke days above 5 µg/m³ instead of any smoke"
 )
 
 oc_mix_labels <- c("main: five hazards" = "Main: all five hazards", "cluster by state" = "Standard errors clustered by state",
@@ -76,9 +76,14 @@ oc_co_outcomes <- c(cmas = "CMAS score, points", absence = "Absence rate, percen
 # ------------------------------------------------------------
 # Text
 # ------------------------------------------------------------
-oc_summary_text <- "Do students do worse in school years with more hazard days? We compared each district with itself from year to year, against other districts in the same state that year, using test scores from the Stanford Education Data Archive (2011-2023) and chronic absenteeism from the Civil Rights Data Collection and EDFacts (2013-14 to 2022-23). Most hazards show small links that do not survive our checks. When next year's hazard days, which cannot affect this year's students, are added to the models, they still predict this year's outcomes in 12 of 42 tests, so something that trends along with hazards remains in the comparisons. Two results pass the placebo test and hold when we leave out any one state. Days when heat and smoke arrive together go with lower reading scores, especially in higher-poverty districts. Days with exactly two hazards also go with lower reading scores, although that link appears only in lower-poverty districts and weakens without California. Ozone days go with higher math scores and more chronic absence, but the absence link fails the placebo test and both links change sign between lower- and higher-poverty districts, so we do not read them as effects of ozone. Daily PM2.5 gives the clearest absence result. Under USHighPM2.5, each 1 ug/m3 higher school-year mean goes with 0.41 percentage points more chronic absence, and GlobalHighPM2.5 gives a similar 0.44 over the same school years. That 0.44 still holds with errors clustered by state. When GlobalHighPM2.5 adds 2021-22, the estimate falls to 0.24, and none of its absence estimates over 2014-2022 hold once errors are clustered by state. PM2.5 has not yet faced the placebo test. In Colorado, where we can measure hazards at each school and link them to its building records, no hazard shows a clear link with test scores, absence or chronic absence, and schools without central cooling fare no worse. These are associations, not proof that hazards cause changes in learning or attendance."
+oc_found_text <- c(
+  "Days when heat and wildfire smoke occurred together were associated with lower reading scores, especially in higher-poverty districts. Days with exactly two hazards were also associated with lower reading scores, although that association appears only in lower-poverty districts and weakens without California. Both pass the placebo test and hold when we leave out any one state.",
+  "Ozone days were associated with higher math scores and more chronic absence. The absence association fails the placebo test, and both associations change sign between lower- and higher-poverty districts, so we do not interpret them as effects of ozone.",
+  "Daily PM₂.₅ gives the clearest absence result. Under USHighPM2.5, each 1 µg/m³ higher school-year mean was associated with 0.41 percentage points more chronic absence. GlobalHighPM2.5 gives a similar 0.44 over the same school years, and that estimate still holds with errors clustered by state. When GlobalHighPM2.5 adds 2021-22, the estimate falls to 0.24, and none of its absence estimates over 2014-2022 hold once errors are clustered by state. PM₂.₅ has not yet faced the placebo test.",
+  "In Colorado, where we can measure hazards at each school and link them to its building records, no hazard shows a clear association with test scores, absence or chronic absence, and schools without central cooling fare no worse."
+)
 
-oc_co_text <- "Colorado lets us look below the district. We counted hazard days at each school's own location during the school year (15 August to 31 May for attendance, and to 15 April for the spring CMAS tests) and compared each school with itself across years. The models cover CMAS math and reading scores for grades 3 to 8 (2015-2019 and 2021-2023), CDE absence rates (2019-20 to 2022-23) and CRDC chronic absenteeism (2013-14, 2015-16 and 2017-18). No hazard shows a link that holds after correcting for multiple tests. Ozone days come closest, with about 1.1 percentage points more chronic absence per day (95% CI 0.15 to 2.0, adjusted p = 0.16). We also asked whether hazards hit harder in buildings without central cooling, with worse HVAC or facility condition, or built before 1970, using the state's facility assessment and HVAC inventory. None of these features made the hazard links clearly stronger, and in the main models no difference between buildings holds after correcting for multiple tests. One check runs against expectation. Before the pandemic (CMAS 2015-2019), schools without central cooling scored higher than cooled schools on hotter, ozone and multi-hazard days, by about 1.3 points per 10 days at or above 90 F, 1.9 points per ozone day and 1.3 points per day with two or more hazards (adjusted p of 0.02 or less). The main models and the other checks show no such difference, and the HVAC inventory was recorded after these years, so we do not read it as a benefit of going without cooling. Daily PM2.5 shows no link with chronic absence or absence rates either, under USHighPM2.5 or GlobalHighPM2.5. In-session heat is rare in Colorado and the attendance years include the pandemic, so these checks have limited power."
+oc_co_text <- "Colorado lets us look below the district. We counted hazard days at each school's own location during the school year (15 August to 31 May for attendance, and to 15 April for the spring CMAS tests) and compared each school with itself across years. The models cover CMAS math and reading scores for grades 3 to 8 (2015-2019 and 2021-2023), CDE absence rates (2019-20 to 2022-23) and CRDC chronic absenteeism (2013-14, 2015-16 and 2017-18). No hazard shows a link that holds after correcting for multiple tests. Ozone days come closest, with about 1.1 percentage points more chronic absence per day (95% CI 0.15 to 2.0, adjusted p = 0.16). We also asked whether hazards hit harder in buildings without central cooling, with worse HVAC or facility condition, or built before 1970, using the state's facility assessment and HVAC inventory. None of these features made the hazard links clearly stronger, and in the main models no difference between buildings holds after correcting for multiple tests. One check runs against expectation. Before the pandemic (CMAS 2015-2019), schools without central cooling scored higher than cooled schools on hotter, ozone and multi-hazard days, by about 1.3 points per 10 days at or above 90 F, 1.9 points per ozone day and 1.3 points per day with two or more hazards (adjusted p of 0.02 or less). The main models and the other checks show no such difference, and the HVAC inventory was recorded after these years, so we do not read it as a benefit of going without cooling. Daily PM₂.₅ shows no link with chronic absence or absence rates either, under USHighPM2.5 or GlobalHighPM2.5. In-session heat is rare in Colorado and the attendance years include the pandemic, so these checks have limited power."
 
 # ------------------------------------------------------------
 # UI
@@ -89,8 +94,18 @@ oc_panel <- function() {
   pm_products <- intersect(c("ushighpm25", "globalhighpm25"), unique(ocn$pm25$product))
   pm_prod_names <- c(ushighpm25 = "USHighPM2.5 (main)", globalhighpm25 = "GlobalHighPM2.5")
   nav_panel(
-    "Scores and absence",
-    summary_box(oc_summary_text),
+    "Test scores and absenteeism", value = "outcomes",
+    page_intro("Are climate hazards associated with lower test scores and higher absenteeism?", label = "Exploratory analysis",
+      p("We examined whether students performed differently in years when their school districts experienced more environmental hazards. We compared changes within each district over time while accounting for statewide changes in the same year."),
+      p("Most associations were small or sensitive to additional statistical checks. Two findings were more consistent across the analyses, including an association between simultaneous heat and wildfire smoke exposure and lower reading scores.")),
+    caveat_box(strong("Exploratory analysis. "), "These results go beyond the main study and are not among its central findings. They describe associations and cannot show that hazards cause changes in learning or attendance."),
+    section_head("How reliable are these associations?"),
+    div(class = "page-lede", style = "max-width: 62rem;",
+        p("As a check, we examined whether hazards occurring in the following year predicted current educational outcomes. They did so in 12 of 42 comparisons, where about 2 would be expected by chance. This suggests that other changes occurring alongside environmental hazards may explain some of the observed associations. The Reliability checks tab below shows each comparison.")),
+    section_head("What did we find?"),
+    div(class = "page-lede", style = "max-width: 62rem;", lapply(oc_found_text, p)),
+    note("Test scores come from the Stanford Education Data Archive (2011-2023). Chronic absenteeism comes from the Civil Rights Data Collection and EDFacts (2013-14 to 2022-23). ", calendar_note),
+    section_head("Explore the estimates"),
     navset_card_tab(
       nav_panel(
         "Each hazard",
@@ -138,7 +153,7 @@ oc_panel <- function() {
         )
       ),
       nav_panel(
-        "Robustness checks",
+        "Reliability checks",
         card(card_header("Placebo test: does next year's hazard exposure predict this year's outcome?"),
              note("Each model enters this year's hazard days and next year's together. Next year's days cannot affect this year's students, so a clear estimate for them means the model picks up something else that moves with hazards over time. Next year's days predict this year's outcomes in 12 of 42 tests, where about 2 would be expected by chance. The q-value beside each pair belongs to next year's days."),
              plotOutput("oc_placebo_plot", height = "760px")),
@@ -148,18 +163,18 @@ oc_panel <- function() {
              downloadLink("dl_page_oc_robust", "Download these results (CSV)"))
       ),
       nav_panel(
-        "Daily PM2.5",
+        "Daily PM₂.₅",
         layout_sidebar(
           sidebar = sidebar(
             width = 320,
-            selectInput("oc_pm_product", "PM2.5 product", setNames(pm_products, pm_prod_names[pm_products])),
+            selectInput("oc_pm_product", "PM₂.₅ product", setNames(pm_products, pm_prod_names[pm_products])),
             selectInput("oc_pm_spec", "Specification", NULL),
-            note("Daily total PM2.5, averaged over each district, from two products by the same team on a 1 km grid. USHighPM2.5 (Wei et al. 2023, The Lancet Planetary Health) ends in 2020, which leaves test scores for 2011-2019 and the three CRDC years for chronic absence. GlobalHighPM2.5 (Wei et al. 2023, Nature Communications) reaches 2022 and adds 2022 scores and the 2021-22 EDFacts absence year. Its days run on UTC. The same-years specification limits it to USHighPM2.5's school years, so the two products can be compared on one sample."),
-            note("We count days above 35 ug/m3, the EPA 24-hour standard, and above 15 ug/m3, the WHO 2021 24-hour guideline, and take the school-year mean. Because total PM2.5 includes wildfire smoke, we model it on its own and then adjust for smoke days, rather than adding it to the hazard counts. PM2.5 has not yet faced the placebo test on the Robustness checks tab."),
+            note("Daily total PM₂.₅, averaged over each district, from two products by the same team on a 1 km grid. USHighPM2.5 (Wei et al. 2023, The Lancet Planetary Health) ends in 2020, which leaves test scores for 2011-2019 and the three CRDC years for chronic absence. GlobalHighPM2.5 (Wei et al. 2023, Nature Communications) reaches 2022 and adds 2022 scores and the 2021-22 EDFacts absence year. Its days run on UTC. The same-years specification limits it to USHighPM2.5's school years, so the two products can be compared on one sample."),
+            note("We count days above 35 µg/m³, the EPA 24-hour standard, and above 15 µg/m³, the WHO 2021 24-hour guideline, and take the school-year mean. Because total PM₂.₅ includes wildfire smoke, we model it on its own and then adjust for smoke days, rather than adding it to the hazard counts. PM₂.₅ has not yet faced the placebo test on the Reliability checks tab."),
             bh_note
           ),
           plotOutput("oc_pm_plot", height = "460px"),
-          note("NACR, the third PM2.5 product on the PM2.5 data page, is left out here because its provider limits it to research use."),
+          note("NACR, the third PM₂.₅ product on the PM₂.₅ data page, is left out here because its provider limits it to research use."),
           downloadLink("dl_page_oc_pm", "Download these results (CSV)")
         )
       ),
@@ -172,15 +187,15 @@ oc_panel <- function() {
             selectInput("oc_co_spec", "Specification", NULL),
             selectInput("oc_co_modifier", "Building feature", c("No central cooling", "No refrigerated cooling", "HVAC condition index above median (worse)",
                                                                   "Facility condition index above median (worse)", "Built before 1970")),
-            note("Hazards are measured at each campus point: extreme heat days (the campus's own 95th percentile and at least 90 F), days at or above 90 F, smoke days, ozone days at or above 70 ppb and wildfire burn zones within 1 km. Models include school and year fixed effects (school by subject by grade for CMAS) with standard errors clustered by district. Burn zones are too rare near schools to model except for chronic absence."),
+            note("Hazards are measured at each campus point: extreme heat days (the campus's own 95th percentile and at least 90 F), days at or above 90 F, smoke days, days with eight-hour ozone at or above 70 ppb and wildfire burn zones within 1 km. Models include school and year fixed effects (school by subject by grade for CMAS) with standard errors clustered by district. Burn zones are too rare near schools to model except for chronic absence."),
             note("Building features come from the Colorado Department of Education's statewide facility assessment and HVAC inventory, which date from about 2020 to 2024. Cooling added during the study years is not dated, which would push the cooling difference toward zero.")
           ),
           card(card_header("Hazard days and school outcomes"), plotOutput("oc_co_plot", height = "720px"),
                note("Single hazards enter one model each. Hazards together enter one model. Combinations show what days with both hazards add beyond each hazard's own days.")),
           card(card_header("Does the link differ by building?"), plotOutput("oc_co_mod_plot", height = "500px"),
                note("Each hazard is interacted with the building feature. The q-value labels the difference between buildings with and without the feature.")),
-          card(card_header("Daily PM2.5 and absence"), plotOutput("oc_co_pm_plot", height = "330px"),
-               note("PM2.5 is taken at each campus point. CRDC chronic absence covers 2013-14, 2015-16 and 2017-18 at 1,416 schools under both products. CDE absence rates (2019-20 to 2021-22, 1,433 schools) appear under GlobalHighPM2.5 only, because USHighPM2.5 ends in 2020. Those absence years include the pandemic.")),
+          card(card_header("Daily PM₂.₅ and absence"), plotOutput("oc_co_pm_plot", height = "330px"),
+               note("PM₂.₅ is taken at each campus point. CRDC chronic absence covers 2013-14, 2015-16 and 2017-18 at 1,416 schools under both products. CDE absence rates (2019-20 to 2021-22, 1,433 schools) appear under GlobalHighPM2.5 only, because USHighPM2.5 ends in 2020. Those absence years include the pandemic.")),
           downloadLink("dl_page_oc_co", "Download these results (CSV)")
         )
       )
@@ -199,9 +214,9 @@ oc_result_tables <- if (has_outcomes) list(
   "Scores and absence: placebo test with next-year hazard days" = function() ocn$placebo,
   "Scores and absence: leave one state out" = function() ocn$loso,
   "Scores and absence: lower- and higher-poverty districts" = function() ocn$poverty,
-  "Scores and absence: daily PM2.5" = function() ocn$pm25,
+  "Scores and absence: daily PM₂.₅" = function() ocn$pm25,
   "Scores and absence: Colorado school models" = function() occ$models,
-  "Scores and absence: Colorado daily PM2.5" = function() occ$pm25,
+  "Scores and absence: Colorado daily PM₂.₅" = function() occ$pm25,
   "Scores and absence: Colorado samples" = function() occ$sample
 ) else list()
 
@@ -283,10 +298,10 @@ oc_server <- function(input, output, session, page_download) {
     d <- ocn$pm25[product == input$oc_pm_product & spec == input$oc_pm_spec & model %in% c("one PM2.5 measure per model", "adjusted for smoke days")]
     validate(need(nrow(d) > 0, "This model was not run for this specification."))
     d <- oc_nat_rows(d, "")
-    d[, group := fifelse(model == "adjusted for smoke days", "Adjusted for smoke days", "PM2.5 alone")]
-    d[, group := factor(group, levels = c("PM2.5 alone", "Adjusted for smoke days"))]
+    d[, group := fifelse(model == "adjusted for smoke days", "Adjusted for smoke days", "PM₂.₅ alone")]
+    d[, group := factor(group, levels = c("PM₂.₅ alone", "Adjusted for smoke days"))]
     setorder(d, group)
-    oc_coef_plot(d[order(match(outcome_short, oc_outcomes))], colours = c("PM2.5 alone" = "#1f5f8b", "Adjusted for smoke days" = "#7fb2d5"))
+    oc_coef_plot(d[order(match(outcome_short, oc_outcomes))], colours = c("PM₂.₅ alone" = "#1f5f8b", "Adjusted for smoke days" = "#7fb2d5"))
   }, res = 96)
   pm_spec_labels <- c("main" = "Main: whole school year", "September-May days" = "September to May days only",
                       "cluster by state" = "Standard errors clustered by state",
@@ -298,7 +313,7 @@ oc_server <- function(input, output, session, page_download) {
     sel <- if (!is.null(input$oc_pm_spec) && input$oc_pm_spec %in% sp) input$oc_pm_spec else "main"
     updateSelectInput(session, "oc_pm_spec", choices = setNames(sp, oc_lab(sp, pm_spec_labels)), selected = sel)
   })
-  output$dl_page_oc_pm <- page_download("Scores and absence: daily PM2.5")
+  output$dl_page_oc_pm <- page_download("Scores and absence: daily PM₂.₅")
 
   co_specs <- unique(occ$models$spec)
   co_spec_labels <- c(main = "Main", "weekdays only" = "Weekdays only", "whole school year (Jul-Jun)" = "Whole school year, July to June",
@@ -332,15 +347,15 @@ oc_server <- function(input, output, session, page_download) {
     oc_coef_plot(d, colours = setNames(c("#7fb2d5", "#d95f02"), levels(d$group)))
   }, res = 96)
   output$oc_co_pm_plot <- renderPlot({
-    validate(need(nrow(occ$pm25) > 0, "The Colorado PM2.5 results are not available yet."))
+    validate(need(nrow(occ$pm25) > 0, "The Colorado PM₂.₅ results are not available yet."))
     d <- occ$pm25[spec == "main" & family %in% c("pm25_single", "pm25_smoke_adj")]
     co_pm_outcome <- c("Chronic absenteeism (% of students, CRDC)" = "Chronic absence (CRDC)", "Absence rate (% of possible days)" = "Absence rate (CDE)")
     d <- d[order(match(product, c("ushighpm25", "globalhighpm25")), -grepl("Chronic", outcome_label))]
     d[, `:=`(row = oc_row(exposure_label, per_days), facet = paste0(oc_lab(outcome_label, co_pm_outcome), ", ", c(ushighpm25 = "USHighPM2.5", globalhighpm25 = "GlobalHighPM2.5")[product], ", percentage points"),
-             group = fifelse(family == "pm25_smoke_adj", "Adjusted for smoke days", "PM2.5 alone"))]
-    d[, group := factor(group, levels = c("PM2.5 alone", "Adjusted for smoke days"))]
+             group = fifelse(family == "pm25_smoke_adj", "Adjusted for smoke days", "PM₂.₅ alone"))]
+    d[, group := factor(group, levels = c("PM₂.₅ alone", "Adjusted for smoke days"))]
     setorder(d, group)
-    oc_coef_plot(d, ncol = 3, colours = c("PM2.5 alone" = "#1f5f8b", "Adjusted for smoke days" = "#7fb2d5"))
+    oc_coef_plot(d, ncol = 3, colours = c("PM₂.₅ alone" = "#1f5f8b", "Adjusted for smoke days" = "#7fb2d5"))
   }, res = 96)
-  output$dl_page_oc_co <- page_download(c("Scores and absence: Colorado school models", "Scores and absence: Colorado daily PM2.5"))
+  output$dl_page_oc_co <- page_download(c("Scores and absence: Colorado school models", "Scores and absence: Colorado daily PM₂.₅"))
 }
