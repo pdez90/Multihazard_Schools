@@ -23,6 +23,7 @@
 #   Figure_year_by_year_disparities.png
 #   geographic_attenuation.csv     main and within-county estimates
 #   Figure_geographic_attenuation.png
+#   Figure3_race_disparities_per10.png main-text Figure 3 (main model and widening, per 10 points)
 # ============================================================
 
 source(here::here("R", "00_config.R"))
@@ -132,13 +133,39 @@ ga[, row := factor(paste0(race, " share, ", lab_out[outcome]),
                    levels = rev(paste0(key$race, " share, ", lab_out[key$outcome])))]
 p2 <- ggplot(ga, aes(estimate_per10, row, colour = model, shape = model)) +
   geom_vline(xintercept = 0, colour = "grey60") +
-  geom_errorbarh(aes(xmin = estimate_per10 - 1.96 * se_per10, xmax = estimate_per10 + 1.96 * se_per10), height = 0,
+  geom_errorbar(aes(xmin = estimate_per10 - 1.96 * se_per10, xmax = estimate_per10 + 1.96 * se_per10), width = 0, orientation = "y",
                  position = position_dodge(width = 0.6)) +
   geom_point(size = 2.2, position = position_dodge(width = 0.6)) +
   scale_colour_manual(values = c("#1f4e79", "#c55a11")) +
   labs(x = "Additional days per year per 10-point higher share", y = NULL, colour = NULL, shape = NULL) +
   theme_bw(base_size = 10) + theme(legend.position = "bottom", panel.grid.minor = element_blank())
 ggsave(file.path(out_dir, "Figure_geographic_attenuation.png"), p2, width = 7, height = 4.6, dpi = 300, bg = "white")
+
+
+# ---------------- 4. Main-text Figure 3, per 10 percentage points ----------------
+# Panel A: main disparity model (from R/12). Panel B: widening with state-by-year FE (section 1).
+race_file <- file.path(RESULTS_DIR, paste0("race_disparity_outputs_", WINDOW_TAG, "_CONUS_DC_UPDATED"), "tables",
+                       "race_disparity_regression_results_all_models.csv")
+main <- fread(race_file)[model_name == "state_year_fe_popdens" & term %in% RACE, .(outcome, term, estimate, se = std_error)]
+f3_out <- c("Heat", "Ozone >=70 ppb", "Smoke >0 ug/m3", "At least 2 hazards", "At least 3 hazards")
+f3_lab <- c("Heat days", "Ozone days", "Smoke days", "Days with 2+ hazards", "Days with 3+ hazards")
+pa <- main[outcome %in% f3_out][, `:=`(panel = "A", est = estimate / 10, s = se / 10)]
+pb <- wid[spec == "State-by-year FE + log density" & outcome %in% f3_out,
+          .(outcome, term = sub(".*(race_[a-z]+).*", "\\1", term), est = estimate / 10, s = se / 10)][, panel := "B"]
+f3 <- rbind(pa[, .(panel, outcome, term, est, s)], pb[, .(panel, outcome, term, est, s)])
+f3[, `:=`(outcome = factor(f3_lab[match(outcome, f3_out)], levels = f3_lab),
+          group = factor(RACE_LAB[term], levels = rev(c("Hispanic", "Black", "Asian", "AIAN"))))]
+mkp <- function(pn, xl) ggplot(f3[panel == pn], aes(est, group)) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "grey50") +
+  geom_errorbar(aes(xmin = est - 1.96 * s, xmax = est + 1.96 * s), width = 0, orientation = "y") +
+  geom_point(size = 1.8) + facet_wrap(~outcome, scales = "free_x", nrow = 1) +
+  labs(x = xl, y = NULL) + theme_bw(base_size = 9) +
+  theme(panel.grid.minor = element_blank(), strip.background = element_rect(fill = "grey95"))
+fa <- mkp("A", "Difference in annual days per 10-point higher share") + ggtitle("A. Disparities in annual exposure")
+fb <- mkp("B", "Change in the difference per year, per 10-point higher share") + ggtitle("B. Change in disparities over time")
+ggsave(file.path(out_dir, "Figure3_race_disparities_per10.png"), patchwork::wrap_plots(fa, fb, ncol = 1),
+       width = 10, height = 5.6, dpi = 300, bg = "white")
+fwrite(f3, file.path(out_dir, "Figure3_data.csv"))
 
 options(width = 200)
 print(dcast(wid[race %in% c("Hispanic", "Black")], outcome + race ~ spec, value.var = c("estimate_per10", "q_bh")), digits = 3)
