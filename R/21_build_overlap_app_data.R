@@ -36,6 +36,12 @@ out <- list(
 )
 out$seasonal[, scope := as.character(scope)]
 
+# Between-district and within-district finance models, and the alternative uncertainty checks
+opt <- list(finance_between_within = file.path(REV, "finance_between_within", "finance_between_within.csv"),
+            inference_checks = file.path(REV, "inference_checks", "inference_checks.csv"),
+            trend_inference = file.path(REV, "inference_checks", "trend_inference.csv"))
+for (n in names(opt)) if (file.exists(opt[[n]])) out[[n]] <- fread(opt[[n]]) else message("Missing ", opt[[n]])
+
 # District-year September-May counts for the map, when the revision script has written them
 dfile <- file.path(REV, "school_year_windows", "district_year_sep_may.csv")
 if (file.exists(dfile)) {

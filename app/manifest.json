@@ -2978,49 +2978,49 @@
   },
   "files": {
     "README.md": {
-      "checksum": "57c1f4cd4ec92f569cea4d2a8cef12fa"
+      "checksum": "fb1369585a80004f7da875e0b1142dca"
     },
     "about.md": {
-      "checksum": "348fe1a170f76e2c6867eea8ba192997"
+      "checksum": "a2714e9f2c8ced18967a91d38f638118"
     },
     "app.R": {
-      "checksum": "b0e674abe73624a03be16c4b1a6422d4"
+      "checksum": "ccc8929b90e6becb8306b824696f1d5f"
     },
     "data/data_dictionary.csv": {
       "checksum": "5b1d1687766ec23af2765ae4683fed95"
     },
     "data/disparities.rds": {
-      "checksum": "e5437f982be4a4a43868d7cfb09a5533"
+      "checksum": "6576a1f131345de0adccf298674bd45a"
     },
     "data/district_year.fst": {
       "checksum": "9b9d24d54c9d79b93070ce7cc888e82b"
     },
     "data/districts.rds": {
-      "checksum": "1dc5111874156f19e115ff5fa898216e"
+      "checksum": "2c0d0786ca936d7802094420d237d55b"
     },
     "data/finance.rds": {
-      "checksum": "241a438a0df6e4ef631189dbb3cac60e"
+      "checksum": "c881e19570bbbbbfa0f64e7a7e4c49e5"
     },
     "data/outcomes.rds": {
       "checksum": "d11987b1a58fce6863a588ee316fb78d"
     },
     "data/overlap.rds": {
-      "checksum": "d84255cce0b0835ae1c8b856097708fe"
+      "checksum": "2c3226e4ab4f605ad06ff77db659b029"
     },
     "data/ozone.rds": {
-      "checksum": "260d095b406bf5c4c8f6c2ad114b5d18"
+      "checksum": "9f7e5c8692ac350a49202545c90183c8"
     },
     "data/pm25.rds": {
-      "checksum": "b486990c7c26e6745a3074811e6f3bc2"
+      "checksum": "e0e7d43662bc47ab8f930faa6980c2b1"
     },
     "data/smoke.rds": {
-      "checksum": "f4683c0d8780cb0528d9ebb67001d443"
+      "checksum": "adb35460ff9e855f17bb183a7ea147e6"
     },
     "data/states_models.rds": {
-      "checksum": "baaddb286296aac2d064757cbf9e56e1"
+      "checksum": "228142816110aeae827f4caf3203d126"
     },
     "data/trends.rds": {
-      "checksum": "73b73e054033b09da2c96140bd8fd6c4"
+      "checksum": "810526d67d2630fe85c25123792e5fa4"
     },
     "outcomes_page.R": {
       "checksum": "e864278c38487de540cdaf756f084f9f"
