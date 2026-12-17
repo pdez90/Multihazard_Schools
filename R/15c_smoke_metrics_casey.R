@@ -4,8 +4,8 @@
 # (2024), PNAS 121(8), e2306729121, for every district-year 2010-2023 (built by
 # R/03b_smoke_metrics.R). For each metric this script fits the main models of the paper:
 #   - national mean by year, and Spearman correlations among the metrics
-#   - trend: metric ~ year | district, SE clustered by district (as Table S4, step 11)
-#   - race: metric ~ race shares + log(pop density) | state-year, SE clustered by district (step 12, main spec)
+#   - trend: metric ~ year | district, SE clustered by state (as Table S4, step 11)
+#   - race: metric ~ race shares + log(pop density) | state-year, SE clustered by state (step 12, main spec)
 #   - race x year: metric ~ race shares * year | state (step 12, gap trends)
 #   - race by census region and NCES place type: + log(pop density + 1) | state-year (step 12)
 #   - finance: outcome ~ metric + log pop density + urbanicity | state + year, 2020 dollars,
@@ -137,7 +137,7 @@ tidy <- function(mod, keep, family, metric, extra = list()) {
   for (k in names(extra)) ct[, (k) := extra[[k]]]
   ct[]
 }
-fit <- function(f, d, cl = ~join_id) tryCatch(feols(f, data = d, cluster = cl, warn = FALSE, notes = FALSE), error = function(e) NULL)
+fit <- function(f, d, cl = NAT_CL) tryCatch(feols(f, data = d, cluster = cl, warn = FALSE, notes = FALSE), error = function(e) NULL)
 
 # ---------------- National series and correlations ----------------
 series <- melt(dt[, lapply(.SD, mean, na.rm = TRUE), by = year, .SDcols = names(METRICS)],
@@ -194,7 +194,7 @@ writeLines(c(
   "Smoke metrics following Casey et al. (2024), contiguous US school districts, 2010-2023 (finance 2010-2020, 2020 dollars).",
   "Daily smoke PM2.5 is from Childs et al. (2022). Each district takes the 10 km grid cell that contains its centroid, the same assignment as the main smoke measure.",
   "Weeks are ISO 8601 weeks (Monday to Sunday) assigned to the ISO year. Smoke waves are runs of 2 or more consecutive days above 15 ug/m3 within a calendar year.",
-  "Cells show the estimate with its standard error clustered by district. * p < 0.05, ** p < 0.01, *** p < 0.001. Benjamini-Hochberg q-values are in the long table, computed within each model type across the five metrics.",
+  "Cells show the estimate with its standard error clustered by state. * p < 0.05, ** p < 0.01, *** p < 0.001. Benjamini-Hochberg q-values are in the long table, computed within each model type across the five metrics.",
   "Race shares run from 0 to 1, so a race coefficient compares an all-group district with a district with none of that group."),
   file.path(rev_dir, "Table_SI_smoke_metrics_notes.txt"))
 

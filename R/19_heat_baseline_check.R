@@ -63,7 +63,7 @@ windows <- list("2010-2023" = 2010:2023, "2013-2022" = 2013:2022)
 summary_tab <- rbindlist(lapply(names(baselines), function(b) {
   rbindlist(lapply(names(windows), function(w) {
     d <- counts[baseline == b & year %in% windows[[w]]]
-    m <- feols(heat_days ~ year | join_id, data = d, cluster = ~join_id, warn = FALSE, notes = FALSE)
+    m <- feols(heat_days ~ year | join_id, data = d, cluster = NAT_CL, warn = FALSE, notes = FALSE)
     data.table(baseline = b, window = w,
                mean_heat_days_per_district_year = mean(d$heat_days),
                trend_days_per_year = coef(m)[["year"]], trend_se = se(m)[["year"]])

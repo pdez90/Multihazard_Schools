@@ -10,7 +10,7 @@
 #
 # Total PM2.5 includes wildfire smoke, so it stays out of the 2+ and 3+ hazard-day counts.
 # Models follow the main analysis: trend value ~ year | district, race value ~ race shares +
-# log population density | state-year, SEs clustered by district. Benjamini-Hochberg within
+# log population density | state-year, SEs clustered by state. Benjamini-Hochberg within
 # each product and window (the PM2.5 family). Each product runs over its own years and over
 # the common years 2010-2020. The district mean is the main measure, the highest cell a check.
 # EPA AQS daily PM2.5 monitors (parameter 88101) check each product against measurements in
@@ -160,8 +160,8 @@ long <- merge(long, panel, by = c("join_id", "year"))
 long[, year_centered := year - 2010L]
 RACE <- c("race_hispanic", "race_black", "race_asian", "race_aian")
 fit_one <- function(d) {
-  t1 <- feols(value ~ year_centered | join_id, d, cluster = ~join_id, warn = FALSE, notes = FALSE)
-  t2 <- feols(as.formula(paste("value ~", paste(RACE, collapse = " + "), "+ log_pop_density | state_year")), d, cluster = ~join_id, warn = FALSE, notes = FALSE)
+  t1 <- feols(value ~ year_centered | join_id, d, cluster = NAT_CL, warn = FALSE, notes = FALSE)
+  t2 <- feols(as.formula(paste("value ~", paste(RACE, collapse = " + "), "+ log_pop_density | state_year")), d, cluster = NAT_CL, warn = FALSE, notes = FALSE)
   ct <- rbind(as.data.table(coeftable(t1), keep.rownames = "term"), as.data.table(coeftable(t2), keep.rownames = "term"))
   setnames(ct, c("term", "estimate", "se", "t", "p"))
   ct[, `:=`(mean_outcome = mean(d$value), n = nrow(d), years = paste(range(d$year), collapse = "-"))]
@@ -208,7 +208,7 @@ writeLines(c(
   "NACR 1.0: Tong (2025), CMAQ reanalysis with fire emissions, 12 km, 2010-2021, GMU Dataverse doi:10.13021/ORC2020/PME0RX.",
   "District value: area-weighted mean of the cells in the district (highest cell as a check). Thresholds: 35 ug/m3 (EPA 24-h) and 15 ug/m3 (WHO 2021 24-h).",
   "District-years with fewer than 300 days of data are dropped. Contiguous US only.",
-  "Models: trend value ~ year | district, race value ~ race shares + log population density | state-year, SEs clustered by district, BH within product and window.",
+  "Models: trend value ~ year | district, race value ~ race shares + log population density | state-year, SEs clustered by state, BH within product and window.",
   "Monitor check: EPA AQS daily PM2.5 (88101), each monitor-day against the district that contains the monitor."),
   file.path(out_dir, "README.txt"))
 print(overall); print(overall_common); print(agree); print(mean_vs_max); print(mon_check[scope == "CONUS"])

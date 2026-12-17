@@ -128,7 +128,7 @@ tidy <- function(m, keep) {
   ct <- as.data.table(coeftable(m), keep.rownames = "term"); setnames(ct, c("term", "estimate", "se", "t", "p"))
   ct[term %in% keep][, n_obs := nobs(m)][]
 }
-fit <- function(f, x) tryCatch(feols(f, data = x, cluster = ~join_id, warn = FALSE), error = function(e) NULL)
+fit <- function(f, x) tryCatch(feols(f, data = x, cluster = NAT_CL, warn = FALSE), error = function(e) NULL)
 tr <- rbindlist(lapply(names(WINDOWS), function(w) rbindlist(lapply(names(OUT), function(lbl) {
   t <- tidy(fit(as.formula(paste(OUT[[lbl]], "~ year | join_id")), d[window == w]), "year")
   if (!is.null(t)) t[, `:=`(window = w, outcome = lbl)]

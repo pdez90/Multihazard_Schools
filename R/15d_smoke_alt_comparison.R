@@ -172,8 +172,8 @@ long[, year_centered := year - 2010L]
 
 RACE <- c("race_hispanic", "race_black", "race_asian", "race_aian")
 fit_one <- function(d) {
-  t1 <- feols(value ~ year_centered | join_id, d, cluster = ~join_id, warn = FALSE, notes = FALSE)
-  t2 <- feols(as.formula(paste("value ~", paste(RACE, collapse = " + "), "+ log_pop_density | state_year")), d, cluster = ~join_id, warn = FALSE, notes = FALSE)
+  t1 <- feols(value ~ year_centered | join_id, d, cluster = NAT_CL, warn = FALSE, notes = FALSE)
+  t2 <- feols(as.formula(paste("value ~", paste(RACE, collapse = " + "), "+ log_pop_density | state_year")), d, cluster = NAT_CL, warn = FALSE, notes = FALSE)
   ct <- rbind(as.data.table(coeftable(t1), keep.rownames = "term"), as.data.table(coeftable(t2), keep.rownames = "term"))
   setnames(ct, c("term", "estimate", "se", "t", "p"))
   ct[, `:=`(mean_outcome = mean(d$value), n = nrow(d))]
@@ -209,7 +209,7 @@ t20 <- merge(y20, c20, by = "join_id")[, .(mean_pm = mean(mean_pm), days_gt5 = m
 p20 <- merge(y20, panel[year == 2020], by = "join_id")
 p20[, state := substr(join_id, 1, 2)]
 r20 <- p20[, {
-  f <- feols(as.formula(paste("days_gt5 ~", paste(RACE, collapse = " + "), "+ log_pop_density | state")), .SD, cluster = ~join_id, warn = FALSE, notes = FALSE)
+  f <- feols(as.formula(paste("days_gt5 ~", paste(RACE, collapse = " + "), "+ log_pop_density | state")), .SD, cluster = NAT_CL, warn = FALSE, notes = FALSE)
   ct <- as.data.table(coeftable(f), keep.rownames = "term"); setnames(ct, c("term", "estimate", "se", "t", "p")); ct
 }, by = product]
 fwrite(t20, file.path(out_dir, "comparison_2020_jan_nov.csv"))
@@ -236,7 +236,7 @@ writeLines(c(
   "Childs et al. (2022) 10 km, 2010-2023. Hu et al. (2025) ESSD 0.25 degree, GFED4.1s and QFED2.5 versions, 2010-2023.",
   "Wilkins and Connolly (2024) CMAQ 12 km, 2010-2018. Qiu et al. (2024) GEOS-Chem (Jan-Nov) and CMAQ on the Childs grid, 2020.",
   "NOAA HMS plume polygons over the district centroid, 2010-2023, medium or heavy plumes as the smoke flag for 2+/3+ hazard days.",
-  "Models: trend value ~ year | district, race value ~ race shares + log population density | state-year, SEs clustered by district, BH within product and window.",
+  "Models: trend value ~ year | district, race value ~ race shares + log population density | state-year, SEs clustered by state, BH within product and window.",
   "2+ and 3+ hazard days swap Childs smoke >0 for the product's smoke >5 ug/m3 (HMS: medium or heavy plume) and keep heat,",
   "ozone (Liu >= 70 ppb), tropical cyclones and wildfire burn from the main analysis."),
   file.path(out_dir, "README.txt"))

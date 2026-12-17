@@ -197,7 +197,7 @@ tidy_fixest <- function(mod, model_name, outcome, spec, group_name = "National",
 
 run_feols_safe <- function(fml, data, cluster_var = "join_id") {
   tryCatch(
-    feols(fml, data = data, cluster = as.formula(paste0("~", cluster_var)), warn = FALSE, notes = FALSE),
+    feols(fml, data = data, cluster = if (cluster_var == "join_id") NAT_CL else as.formula(paste0("~", cluster_var)), warn = FALSE, notes = FALSE),
     error = function(e) {
       message("Model failed: ", deparse(fml), "\nReason: ", e$message)
       NULL

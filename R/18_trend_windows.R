@@ -5,7 +5,7 @@
 # 2012 was an unusually hot, smoky, high-ozone year and 2013 was a low one, so
 # starting the window in 2013 could make the rise look larger. This script refits
 # the Table S4 model (district fixed effects, linear year term, standard errors
-# clustered by district) over several windows and puts the slopes side by side.
+# clustered by state) over several windows and puts the slopes side by side.
 #
 # Windows:
 #   2010-2023  every year in the panel, the main window since the revision
@@ -57,7 +57,7 @@ res <- rbindlist(lapply(names(windows), function(w) {
   d <- dt[year %in% windows[[w]]]
   rbindlist(lapply(names(hazards), function(h) {
     v <- hazards[[h]]
-    m <- feols(as.formula(paste0(v, " ~ year | join_id")), data = d, cluster = ~join_id,
+    m <- feols(as.formula(paste0(v, " ~ year | join_id")), data = d, cluster = NAT_CL,
                warn = FALSE, notes = FALSE)
     co <- coeftable(m)["year", ]
     data.table(window = w, hazard = h, variable = v,

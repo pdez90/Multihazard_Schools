@@ -67,7 +67,7 @@ tidy <- function(m, pat) {
   ct <- as.data.table(coeftable(m), keep.rownames = "term"); setnames(ct, c("term", "estimate", "se", "t", "p"))
   ct[grepl(pat, term)][, n_obs := nobs(m)][]
 }
-fit <- function(f) tryCatch(feols(f, data = d, cluster = ~join_id, warn = FALSE), error = function(e) { message(e$message); NULL })
+fit <- function(f) tryCatch(feols(f, data = d, cluster = NAT_CL, warn = FALSE), error = function(e) { message(e$message); NULL })
 
 # ---------------- 1. Linear widening, two specifications ----------------
 wid <- rbindlist(lapply(names(OUT), function(lbl) {

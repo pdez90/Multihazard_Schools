@@ -133,7 +133,7 @@ writeLines(c(
   "The main analysis counts a smoke day when smoke PM2.5 (Childs et al. 2022) in the 10 km grid cell at the district's centroid is above 0 ug/m3. The second column requires more than 5 ug/m3.",
   "In the first two columns, days with 2+ and 3+ hazards use that column's smoke rule. Heat, ozone, tropical storm and wildfire burn days are the same in every column.",
   "The third column keeps the main smoke rule but counts two hazards as co-occurring when they fall on the same day or on adjacent days, as in Hu et al. (2025). Single-hazard counts do not change, and observed against expected ratios have no 2-day version.",
-  "Race models use state-by-year fixed effects and log population density, as in the main race models, with SEs clustered by district.",
+  "Race models use state-by-year fixed effects and log population density, as in the main race models, with SEs clustered by state.",
   "Estimates show the coefficient with its standard error in parentheses. * p < 0.05, ** p < 0.01, *** p < 0.001. Finance values are in 2020 dollars per pupil.",
   "Heat days: days when the district's daily maximum temperature (PRISM, 800 m, averaged over the district) reached both 90 F and the district's own 95th percentile for May to September 2010-2014."),
   file.path(rev_dir, "Table_SI_smoke_threshold_sensitivity_notes.txt"))

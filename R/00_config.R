@@ -198,3 +198,11 @@ CPI_U_ANNUAL <- c(`2009` = 214.537, `2010` = 218.056, `2011` = 224.939, `2012` =
 DOLLAR_LABEL <- if (FINANCE_DOLLARS == "2020") "2020 dollars" else "nominal dollars"
 # Multiply a current-year dollar amount by this factor to express it in 2020 dollars.
 to_2020_factor <- function(year) unname(CPI_U_ANNUAL["2020"] / CPI_U_ANNUAL[as.character(year)])
+
+# Standard errors for the national models. The primary analysis clusters by state, because districts
+# share weather, smoke plumes and state funding systems. NATIONAL_CLUSTER=district reproduces the
+# district-clustered errors reported in the Supporting Information. Colorado campus models keep
+# district clustering in their own scripts.
+NATIONAL_CLUSTER <- Sys.getenv("NATIONAL_CLUSTER", "state")
+state_of <- function(x) substr(formatC(as.integer(gsub("[^0-9]", "", as.character(x))), width = 7, flag = "0"), 1, 2)
+NAT_CL <- if (NATIONAL_CLUSTER == "district") ~join_id else ~state_of(join_id)

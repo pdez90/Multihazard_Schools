@@ -114,7 +114,7 @@ tidy_model <- function(m, spec, outcome, keep = RACE) {
   ct[, `:=`(spec = spec, outcome = outcome, n_obs = nobs(m))]
   ct[]
 }
-fit <- function(fml, data) tryCatch(feols(fml, data = data, cluster = ~join_id, warn = FALSE), error = function(e) NULL)
+fit <- function(fml, data) tryCatch(feols(fml, data = data, cluster = NAT_CL, warn = FALSE), error = function(e) NULL)
 
 race_models <- function(data, spec, extra = character(), fe = "state_year") {
   rbindlist(lapply(names(OUTCOMES), function(lbl) {

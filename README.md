@@ -69,6 +69,9 @@ the files that no script can download. Everything the scripts write goes in
 | 15b | `15b_smoke_threshold_sensitivity.R` | Smoke above 5 ug/m3 and the 2-day co-exposure window (Hu et al. 2025) beside the main run |
 | 15c | `15c_smoke_metrics_casey.R` | Trends, disparities and finance models for the Casey et al. metrics |
 | 15d | `15d_smoke_alt_comparison.R` | Compares the smoke products: national averages, agreement, trends, race models, 2+ and 3+ hazard days |
+| 15n | `15n_finance_between_within_inference.R` | Mundlak and between-district finance models, county with state-by-year fixed effects, alternative standard errors and trend inference |
+| 15o | `15o_coexposure_excess.R` | Co-exposure excess over the within-month expectation in days, for all districts and the most exposed |
+| 15p | `15p_scale_checks.R` | September-May smoke trends, between-county and between-state shares of district means, and state bootstrap intervals for the school-year disparity ratios |
 
 `run_all.R` runs steps 01-15. `run_sensitivities.R` runs the rest. It reruns steps 08-14 for
 each ozone sensitivity (`OZONE_MAIN=wang`, and `OZONE_MAIN=liumax` after building each district's
@@ -91,6 +94,15 @@ the day of closest approach counts. A hurricane day also needs track winds of at
 64 kt that day where the track allows. The panel also keeps
 `days_tc_storm_or_hurricane_lifetime`, which counts every day of an exposed storm's life,
 for comparison.
+
+Standard errors in every national model are clustered by state, because districts in the same
+state share weather, smoke plumes and state funding systems. `NATIONAL_CLUSTER` in `R/00_config.R`
+sets this (`state` by default, `district` for the earlier specification), and the scripts use
+`NAT_CL`. The Colorado campus models keep standard errors clustered by district. Step 15n
+reports the headline models with standard errors clustered by district, two-way by state and
+year, and Conley spatial standard errors, and the trends with errors clustered by year. State
+clustering does not capture shocks that reach districts in many states in the same year.
+Benjamini-Hochberg q-values are computed from the state-clustered p-values.
 
 Finance results, including the District Cost Database funding gap, are in 2020 dollars.
 Steps 11, 14 and 17 convert each year's current-dollar values with the BLS CPI-U annual

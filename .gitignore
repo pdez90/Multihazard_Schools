@@ -43,3 +43,4 @@ site/_freeze/
 !app/data/*.fst
 !app/data/*.csv
 app/data/states_maps.rds
+output_district_clustered_*/

@@ -41,7 +41,7 @@ liu <- daily_mean("coexposure_outputs_liu"); gc()
 wang <- daily_mean("coexposure_outputs_wang137"); gc()
 x <- merge(liu, wang, by = c("join_id", "year"), suffixes = c("_liu", "_wang"))
 avg <- x[, lapply(.SD, mean), by = join_id, .SDcols = c("mda8_mean_liu", "mda8_mean_wang", "ozone_days_liu", "ozone_days_wang")]
-tr <- function(y) { m <- feols(as.formula(paste(y, "~ year | join_id")), x, cluster = ~join_id); c(coef(m)[["year"]], se(m)[["year"]], pvalue(m)[["year"]]) }
+tr <- function(y) { m <- feols(as.formula(paste(y, "~ year | join_id")), x, cluster = NAT_CL); c(coef(m)[["year"]], se(m)[["year"]], pvalue(m)[["year"]]) }
 tl <- tr("ozone_days_liu"); tw <- tr("ozone_days_wang")
 res <- data.table(
   years = paste(range(YRS), collapse = "-"), districts = nrow(avg), district_years = nrow(x),

@@ -109,8 +109,8 @@ RACE <- c("race_hispanic", "race_black", "race_asian", "race_aian")
 out <- list()
 for (r in names(rules)) for (k in names(meas)) {
   v <- paste0(k, "_", r)
-  t1 <- feols(as.formula(paste0(v, " ~ year_centered | join_id")), m, cluster = ~join_id, warn = FALSE, notes = FALSE)
-  t2 <- feols(as.formula(paste0(v, " ~ ", paste(RACE, collapse = " + "), " + log_pop_density | state_year")), m, cluster = ~join_id, warn = FALSE, notes = FALSE)
+  t1 <- feols(as.formula(paste0(v, " ~ year_centered | join_id")), m, cluster = NAT_CL, warn = FALSE, notes = FALSE)
+  t2 <- feols(as.formula(paste0(v, " ~ ", paste(RACE, collapse = " + "), " + log_pop_density | state_year")), m, cluster = NAT_CL, warn = FALSE, notes = FALSE)
   ct <- rbind(as.data.table(coeftable(t1), keep.rownames = "term"), as.data.table(coeftable(t2), keep.rownames = "term"))
   setnames(ct, c("term", "estimate", "se", "t", "p"))
   ct[, `:=`(rule = rules[[r]], measure = meas[[k]], mean_2010 = m[year == 2010, mean(get(v))],

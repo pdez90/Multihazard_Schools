@@ -61,7 +61,7 @@ run <- function(y, x, s) {
                               "log_pop_density", "nces_urbanicity_4cat"), with = FALSE]
   z <- z[complete.cases(z) & is.finite(get(y)) & is.finite(get(x))]
   f <- as.formula(paste0(y, " ~ ", x, " + log_pop_density + i(nces_urbanicity_4cat) | ", s$fe))
-  m <- feols(f, data = z, cluster = ~join_id)
+  m <- feols(f, data = z, cluster = NAT_CL)
   ct <- coeftable(m)
   data.table(outcome = y, hazard = x, n_obs = nobs(m), n_districts = uniqueN(z$join_id),
              estimate = ct[x, "Estimate"], se = ct[x, "Std. Error"], p = ct[x, "Pr(>|t|)"])

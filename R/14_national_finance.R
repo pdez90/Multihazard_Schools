@@ -301,7 +301,7 @@ run_finance_model <- function(y, x, data_use) {
     paste0(y, " ~ ", x, " + log_pop_density + i(nces_urbanicity_4cat) | state_fips + year")
   )
 
-  mod <- tryCatch(feols(f, data = z, cluster = ~join_id), error = function(e) NULL)
+  mod <- tryCatch(feols(f, data = z, cluster = NAT_CL), error = function(e) NULL)
 
   if (is.null(mod) || !(x %in% rownames(coeftable(mod)))) {
     return(data.table(
@@ -454,7 +454,7 @@ run_interaction_model <- function(y, x, race_var, data_use) {
            " + log_pop_density + i(nces_urbanicity_4cat) | state_fips + year")
   )
 
-  mod <- tryCatch(feols(f, data = z, cluster = ~join_id), error = function(e) NULL)
+  mod <- tryCatch(feols(f, data = z, cluster = NAT_CL), error = function(e) NULL)
 
   if (is.null(mod)) {
     return(data.table(

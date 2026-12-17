@@ -51,13 +51,13 @@ message(sprintf("%s district-years, %d to %d, %s districts", format(nrow(x), big
 print(x[, lapply(.SD, mean, na.rm = TRUE), .SDcols = patterns("^days_")])
 
 # Linear trends in September-May smoke and 2+ hazard days (district fixed effects, errors
-# clustered by district), over the full window and over 2010-2020, the years before the
+# clustered by state), over the full window and over 2010-2020, the years before the
 # version 2.0 beta smoke predictions
 suppressPackageStartupMessages(library(fixest))
 setFixest_notes(FALSE)
 tr <- rbindlist(lapply(list(`2010-2023` = ANALYSIS_YEARS, `2010-2020` = intersect(ANALYSIS_YEARS, 2010:2020)), function(yrs) {
   rbindlist(lapply(c("days_smoke", "days_2plus", "days_heat"), function(v) {
-    m <- feols(as.formula(paste(v, "~ year | join_id")), data = x[year %in% yrs], cluster = ~join_id)
+    m <- feols(as.formula(paste(v, "~ year | join_id")), data = x[year %in% yrs], cluster = NAT_CL)
     data.table(outcome = v, estimate = coef(m)[["year"]], se = se(m)[["year"]], p = pvalue(m)[["year"]], n_obs = nobs(m))
   }))
 }), idcol = "period")

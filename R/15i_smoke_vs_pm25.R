@@ -56,8 +56,8 @@ tidy <- function(m, keep) {
 }
 res <- rbindlist(lapply(names(OUT), function(lbl) {
   y <- OUT[[lbl]]
-  t1 <- tidy(feols(as.formula(paste(y, "~ year | join_id")), d, cluster = ~join_id), "year")[, model := "Trend (district FE)"]
-  t2 <- tidy(feols(as.formula(paste(y, "~", paste(c(RACE, "log_pop_density_plus1"), collapse = " + "), "| state_year")), d, cluster = ~join_id),
+  t1 <- tidy(feols(as.formula(paste(y, "~ year | join_id")), d, cluster = NAT_CL), "year")[, model := "Trend (district FE)"]
+  t2 <- tidy(feols(as.formula(paste(y, "~", paste(c(RACE, "log_pop_density_plus1"), collapse = " + "), "| state_year")), d, cluster = NAT_CL),
              RACE)[, model := "Disparity (state-by-year FE + log density)"]
   rbind(t1, t2)[, `:=`(outcome = lbl, mean_days = mean(d[[y]]))]
 }))

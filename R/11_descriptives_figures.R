@@ -1817,7 +1817,7 @@ table_fe_trends <- rbindlist(lapply(trend_vars, function(v) {
   fml <- as.formula(paste0(v, " ~ year_centered | join_id"))
 
   mod <- tryCatch(
-    feols(fml, data = dt, cluster = ~ join_id, warn = FALSE, notes = FALSE),
+    feols(fml, data = dt, cluster = NAT_CL, warn = FALSE, notes = FALSE),
     error = function(e) e
   )
 
