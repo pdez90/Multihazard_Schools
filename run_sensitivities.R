@@ -66,6 +66,10 @@ run("15m", "R/15m_school_calendar_figure.R")         # school calendar figure (m
 run("15n", "R/15n_finance_between_within_inference.R")  # Mundlak finance, county + state-by-year FE, alternative standard errors, trend inference
 run("15o", "R/15o_coexposure_excess.R")                # absolute co-exposure excess, most exposed districts, 3+ share by year
 run("15p", "R/15p_scale_checks.R")                     # school-year smoke trend, between-county shares, bootstrap ratio intervals
+run("15q", "R/15q_calendar_window_sensitivity.R")      # school-year windows and single months, relative and Poisson disparities, paired state bootstrap, county splits
+run("15r", "R/15r_county_scale.R")                     # counties with several districts, within-county variance, districts per smoke grid cell
+run("15s", "R/15s_finance_scale_influence.R")          # finance estimates scaled to long-run exposure differences and stability checks
+run("15t", "R/15t_calendar_window_figures.R")          # school calendar figures from 15q
 run("15h", "R/15h_disparity_widening.R")            # widening gaps with state-by-year FE, year-by-year gaps, attenuation within counties
 run("15i", "R/15i_smoke_vs_pm25.R")                 # smoke and total PM2.5 days over the same 2010-2020 district-years
 run("15j", "R/15j_ozone_agreement.R")               # agreement of the two ozone products across districts and over time

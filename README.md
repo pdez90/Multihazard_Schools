@@ -72,6 +72,10 @@ the files that no script can download. Everything the scripts write goes in
 | 15n | `15n_finance_between_within_inference.R` | Mundlak and between-district finance models, county with state-by-year fixed effects, alternative standard errors and trend inference |
 | 15o | `15o_coexposure_excess.R` | Co-exposure excess over the within-month expectation in days, for all districts and the most exposed |
 | 15p | `15p_scale_checks.R` | September-May smoke trends, between-county and between-state shares of district means, and state bootstrap intervals for the school-year disparity ratios |
+| 15q | `15q_calendar_window_sensitivity.R` | Exposure and disparities over school-year windows and single summer months, absolute, per 100 days, relative to mean exposure and from Poisson models, with a paired state bootstrap and county splits |
+| 15r | `15r_county_scale.R` | Counties with two or more districts, within-county variance of enrollment and exposure, and districts per 10 km smoke grid cell |
+| 15s | `15s_finance_scale_influence.R` | Persistent-exposure finance estimates scaled to the interquartile range and 90th-to-10th percentile difference, and stability checks for capital outlay and debt |
+| 15t | `15t_calendar_window_figures.R` | School calendar figure for the main text and the window figure for the Supporting Information |
 
 `run_all.R` runs steps 01-15. `run_sensitivities.R` runs the rest. It reruns steps 08-14 for
 each ozone sensitivity (`OZONE_MAIN=wang`, and `OZONE_MAIN=liumax` after building each district's
