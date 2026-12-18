@@ -615,7 +615,7 @@ ui <- page_navbar(
         card(card_header("Are exposure disparities widening?"), plotlyOutput("dp_year"),
              note(paste0("How fast each disparity grew or shrank each year from ", MAIN_TEXT, ", in days per 10 percentage points. Positive values mean the disparity widened. Dark bars compare districts within the same state and year, accounting for population density (main). Light bars compare districts within the same state only, without separate annual changes for each state, and give much larger estimates. Lines show 95% confidence intervals. Standard errors are clustered by state."))),
         card(card_header("How much of the disparity reflects geography?"), plotlyOutput("dp_geo", height = "360px"),
-             note("The same estimate under three comparisons: districts in the same state (main), districts in the same county, and the main comparison adjusted for child poverty. When the within-county estimate is much smaller, most of the disparity reflects where districts are located.")),
+             note("The same estimate under three comparisons: districts in the same state (main), districts in the same county, and the main comparison adjusted for child poverty. When the within-county estimate is much smaller, the disparity depends on the geographic scale of comparison.")),
         card(card_header("Where is each disparity largest?"), plotlyOutput("dp_strat", height = "360px"),
              note("Each cell repeats the analysis within one region or one type of place, in days per 10 percentage points. Red cells mean more exposure for districts serving that group, and blue cells mean less. Stars mark p-values below 0.05 (*), 0.01 (**) and 0.001 (***)."),
              downloadLink("dl_page_disp", "Download these results (CSV)"))
