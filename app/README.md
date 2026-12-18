@@ -1,6 +1,6 @@
 # Companion site (Shiny)
 
-This folder holds the interactive companion site for the study, The Geography and Seasonality of Climate Hazards in U.S. School Districts. It opens on an Overview with the headline findings and a district search, followed by pages to explore each district's hazards, changes over time, overlapping hazards, the school calendar, who is most exposed, school funding, school buildings in Colorado and an exploratory analysis of test scores and absenteeism. An Exposure data and methods menu holds the ozone, wildfire smoke and fine particulate matter dataset comparisons, and the last pages are Download data and About the study.
+This folder holds the interactive companion site for the study, The Geography and Seasonality of Environmental Inequality in U.S. School Districts. It opens on an Overview with the headline findings and a district search, followed by pages to explore each district's hazards, changes over time, overlapping hazards, the school calendar and who is most exposed. A Schools and resources menu holds school funding, school buildings in Colorado and an exploratory analysis of test scores and absenteeism. A Data and methods menu holds the ozone, wildfire smoke and fine particulate matter dataset comparisons, Download data and About the study.
 
 ## Data
 

@@ -10,11 +10,11 @@ The disparity models regress hazard days on the share of students in each racial
 
 ### Smoke sensitivity analyses
 
-Following Hu et al. (2025), we repeated the analysis with smoke days counted only above 5 µg/m³ and with two hazards counted as co-occurring when they fall on the same or adjacent days. We also built the five long-term smoke metrics of Casey et al. (2024). The wildfire smoke page under Comparing exposure estimates compares Childs et al. with four other smoke products, which are the fire-sourced PM₂.₅ of Y. Hu et al. (2025) in two versions, the CMAQ wildland fire PM₂.₅ of Wilkins and Connolly (2024), the smoke PM₂.₅ of Qiu et al. (2024) for 2020 and NOAA Hazard Mapping System smoke plumes. It also checks how much the choice of grid cell matters by comparing the centroid cell with the area-weighted mean and the highest cell a district overlaps.
+Following Hu et al. (2025), we repeated the analysis with smoke days counted only above 5 µg/m³ and with two hazards counted as co-occurring when they fall on the same or adjacent days. We also built the five long-term smoke metrics of Casey et al. (2024). The wildfire smoke page under Data and methods compares Childs et al. with four other smoke products, which are the fire-sourced PM₂.₅ of Y. Hu et al. (2025) in two versions, the CMAQ wildland fire PM₂.₅ of Wilkins and Connolly (2024), the smoke PM₂.₅ of Qiu et al. (2024) for 2020 and NOAA Hazard Mapping System smoke plumes. It also checks how much the choice of grid cell matters by comparing the centroid cell with the area-weighted mean and the highest cell a district overlaps.
 
 ### Ozone data
 
-Our main ozone measure is the fine-resolution US estimate of Liu et al. (2026). The global Wang et al. (2025) product, which covers 2013 to 2022, serves as a sensitivity analysis. We compared both with EPA monitors, and the ozone page under Comparing exposure estimates shows how the results differ between them. Days with eight-hour ozone at or above 70 ppb are rare, and under the Liu et al. measure they fell slightly from 2010 to 2023.
+Our main ozone measure is the fine-resolution US estimate of Liu et al. (2026). The global Wang et al. (2025) product, which covers 2013 to 2022, serves as a sensitivity analysis. We compared both with EPA monitors, and the ozone page under Data and methods shows how the results differ between them. Days with eight-hour ozone at or above 70 ppb are rare, and under the Liu et al. measure they fell slightly from 2010 to 2023.
 
 ### Data sources
 

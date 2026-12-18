@@ -284,7 +284,9 @@ site_css <- "
 .finding-card { border-left: 4px solid #1f5f8b; padding: 0.4rem 0.9rem; height: 100%; }
 .finding-card h5 { font-size: 1.08rem; font-weight: 600; margin-bottom: 0.3rem; }
 .finding-card p { margin-bottom: 0.3rem; }
-.navbar-brand { font-weight: 600; font-size: 1.05rem; white-space: normal; max-width: 15rem; line-height: 1.2; }
+.navbar-brand { font-weight: 600; font-size: 0.95rem; white-space: normal; max-width: 14rem; line-height: 1.2; }
+.navbar .navbar-brand { display: inline-block; width: 13rem; max-width: 13rem !important; white-space: normal !important; font-size: 0.92rem; flex-shrink: 0; }
+.navbar .nav-link { white-space: nowrap; }
 .navbar .nav-link { font-size: 0.92rem; padding-left: 0.45rem !important; padding-right: 0.45rem !important; }
 "
 
@@ -325,6 +327,7 @@ ratio_m3 <- wr[window == "calendar", ratio_3plus_month]
 ratio_sm_m2 <- wr[window == "sep_may", ratio_2plus_month]
 pair_month <- function(pr) ovl$seasonal_pairs[pair == pr, ratio_month]
 race_win <- function(outcome_, term_, w) ovl$window_race[outcome == outcome_ & term == term_ & window == w, estimate_per10]
+race_kept_w <- function(outcome_, term_, w) race_win(outcome_, term_, w) / race_win(outcome_, term_, "calendar")
 race_kept <- function(outcome_, term_) race_win(outcome_, term_, "sep_may") / race_win(outcome_, term_, "calendar")
 wid <- function(outcome_, race_, sp = "State-by-year FE + log density") ovl$widening[outcome == outcome_ & race == race_ & spec == sp, estimate_per10]
 wid_drop <- function(outcome_, race_) 1 - wid(outcome_, race_) / wid(outcome_, race_, "State FE (original)")
@@ -343,8 +346,8 @@ fin_csy <- function(o) ovl$finance_between_within[model == "county_state_year" &
 # ------------------------------------------------------------
 ui <- page_navbar(
   id = "main_nav",
-  title = "The Geography and Seasonality of Climate Hazards in U.S. School Districts",
-  window_title = "The Geography and Seasonality of Climate Hazards in U.S. School Districts",
+  title = "The Geography and Seasonality of Environmental Inequality in U.S. School Districts",
+  window_title = "The Geography and Seasonality of Environmental Inequality in U.S. School Districts",
   theme = theme_site,
   header = tagList(useBusyIndicators(spinners = TRUE, pulse = TRUE), tags$head(tags$style(HTML(site_css)))),
   fillable = "explore",
@@ -352,26 +355,26 @@ ui <- page_navbar(
   nav_panel(
     "Overview", value = "overview",
     div(class = "container-fluid", style = "max-width: 1250px;",
-      p(class = "hero-subtitle mt-2", "When and where we measure climate hazards changes our understanding of environmental inequality in schools."),
       div(class = "page-intro",
-        div(class = "hero-question", "Which schools are most exposed to climate hazards depends on when and where we look."),
+        div(class = "hero-question mt-3", "Which school districts face the greatest climate hazards depends on when and where we look."),
         div(class = "page-lede",
-          p("Extreme heat, wildfire smoke, high ozone, wildfires and tropical storms can disrupt learning and threaten student health. Most days when these hazards overlap fall in summer, when many schools are closed. Several racial and ethnic disparities shrink sharply when we count only the months students attend school, and many shrink again among districts within the same county. Wildfire smoke stands out as a growing exposure that extends into the school year."),
-          p(sprintf("We tracked five environmental hazards across %s public school districts in the contiguous United States from %d to %d. Explore how exposure changed over time, when hazards overlap, which communities experienced the greatest burdens, and how these patterns relate to school funding and building conditions.",
-                    format(ov_n_districts, big.mark = ","), MAIN_START, MAIN_END)))
+          p(sprintf("We tracked extreme heat, wildfire smoke, high ozone, wildfires and tropical storms across %s U.S. public school districts from %d to %d.",
+                    format(ov_n_districts, big.mark = ","), MAIN_START, MAIN_END)),
+          p("Most days when multiple hazards occurred together fell in summer, when many schools were closed. Restricting exposure to school months substantially reduced the absolute disparities in extreme heat and overlapping hazards, while disparities relative to average exposure changed comparatively little. Wildfire smoke followed a different pattern, with much of the estimated disparity associated with Black enrollment falling during the school year. Many disparities also diminished when we compared districts within the same county."),
+          p("Explore your district's exposure and see how climate hazards relate to school funding, building conditions and educational outcomes."))
       ),
       layout_column_wrap(
         width = 1/4, fill = FALSE, class = "mb-2",
         div(class = "stat-card", div(class = "stat-value", format(ov_n_districts, big.mark = ",")),
             div(class = "stat-label", "Public school districts studied")),
-        div(class = "stat-card", div(class = "stat-value", sprintf("%.1f", ov_smoke_slope)),
-            div(class = "stat-label", "Additional days with detectable wildfire smoke each year, on average")),
         div(class = "stat-card", div(class = "stat-value", sprintf("%.0f%%", 100 * (1 - win_kept("days_2plus")))),
-            div(class = "stat-label", "Of days with two or more hazards fell in June, July or August")),
-        div(class = "stat-card", div(class = "stat-value", sprintf("%.1f%%", ov_co_nocool)),
-            div(class = "stat-label", "Colorado school campuses without central cooling when assessed"))
+            div(class = "stat-label", "Of multi-hazard days occurred in summer (June, July and August)")),
+        div(class = "stat-card", div(class = "stat-value", sprintf("%.0f-%.0f%%", 100 * race_kept("Heat", "race_hispanic"), 100 * race_kept_w("Heat", "race_hispanic", "aug_jun"))),
+            div(class = "stat-label", "Of the Hispanic heat disparity that remains in the school year, depending on whether it runs September to May or August to June")),
+        div(class = "stat-card", div(class = "stat-value", sprintf("%.0f%%", 100 * win_kept("days_smoke"))),
+            div(class = "stat-label", "Of wildfire smoke days occurred between September and May"))
       ),
-      note(smoke_trend_note, " ", calendar_note),
+      note("Multi-hazard days are days with two or more hazards. September to May covers the months when most schools are in session. Elsewhere on this site, hazard days count every calendar day unless a page says otherwise."),
       card(
         card_header("Find your school district"),
         layout_columns(
@@ -390,12 +393,12 @@ ui <- page_navbar(
       layout_column_wrap(
         width = 1/2, fill = FALSE,
         div(class = "finding-card",
-            h5("The school calendar changes which inequalities matter most."),
-            p(sprintf("Counting only September to May, the Hispanic heat disparity is about %.0f%% smaller, while the Black wildfire smoke disparity keeps about %.0f%% of its size, although that estimate is uncertain.",
-                      100 * (1 - race_kept("Heat", "race_hispanic")), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
+            h5("The school calendar changes the size of disparities more than their relative size."),
+            p(sprintf("About %.0f%% of the Hispanic heat disparity remains when the school year runs September to May, and about %.0f%% when it runs August to June. Relative to average exposure, it varied considerably less and did not differ significantly from the calendar year. About %.0f%% of the Black wildfire smoke disparity falls from September to May, although that estimate is uncertain.",
+                      100 * race_kept("Heat", "race_hispanic"), 100 * race_kept_w("Heat", "race_hispanic", "aug_jun"), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
             actionLink("go_calendar", "See the school calendar results")),
         div(class = "finding-card",
-            h5("Wildfire smoke is the clearest emerging hazard."),
+            h5("Wildfire smoke showed the clearest increase."),
             p(sprintf("The average district experienced %.0f days with detectable wildfire smoke in %d and %.0f in %d.", ov_smoke_start, MAIN_START, ov_smoke_end, MAIN_END)),
             p(class = "small text-muted", "Much of the rise came after 2020, in years covered by a beta release of the smoke data. ", smoke_note),
             actionLink("go_trends", "See how hazards changed over time")),
@@ -405,13 +408,8 @@ ui <- page_navbar(
             actionLink("go_overlap", "See which hazards occur together")),
         div(class = "finding-card",
             h5("Inequality depends on geographic scale."),
-            p("Districts serving larger shares of Hispanic students experienced more extreme heat and more days with multiple hazards, and the heat disparity stays clear under our most cautious uncertainty estimates. Districts serving larger shares of Black students experienced more wildfire smoke, although that estimate is less certain. Much of each disparity reflects where districts are located, and both shrink among districts within the same county."),
-            actionLink("go_exposed", "See who is most exposed")),
-        div(class = "finding-card",
-            h5("Exploratory: school finance and persistent exposure."),
-            p(sprintf("Districts with more days with three or more hazards in an average year spent about $%.0f less per pupil on capital improvements and issued about $%.0f less in long-term debt for each additional day. Lower property tax revenue and higher state aid were too uncertain to treat as findings.",
-                      abs(fin_bw("outlay_capital_total_pp", "between")$estimate), abs(fin_bw("debt_longterm_issued_pp", "between")$estimate))),
-            actionLink("go_funding", "See how school funding differs"))
+            p("Districts serving larger shares of Hispanic students experienced more extreme heat and more days with multiple hazards, and the heat disparity stays clear under our most cautious uncertainty estimates. Districts serving larger shares of Black students experienced more wildfire smoke, although that estimate is less certain. Both disparities shrink when we compare districts within the same county."),
+            actionLink("go_exposed", "See who is most exposed"))
       ),
       div(class = "mb-4")
     )
@@ -540,12 +538,12 @@ ui <- page_navbar(
 
   nav_panel(
     "School calendar", value = "calendar",
-    page_intro("The school calendar changes which environmental inequalities matter most for schools",
-      p("Most hazard days fall in summer, when many schools are closed. We counted each hazard over the whole calendar year and again over September to May, the months when most schools are in session. The two counts answer different questions. Calendar-year counts describe the hazards that school buildings and infrastructure must withstand throughout the year. September to May counts describe the hazards that occur when students are most likely to be in school."),
+    page_intro("The school calendar changes the size of environmental disparities more than their relative size",
+      p("Most hazard days fall in summer, when many schools are closed. We counted each hazard over the whole calendar year and again over September to May, the months when most schools are in session. The two counts answer different questions. Calendar-year counts describe the hazards that school buildings and infrastructure must withstand throughout the year. September to May counts describe potential exposure during the months when most schools are in session."),
       p(sprintf("Counting only September to May removes %.0f%% of extreme heat days, %.0f%% of days with two or more hazards, %.0f%% of high ozone days and %.0f%% of days with detectable wildfire smoke.",
                 100 * (1 - win_kept("days_heat")), 100 * (1 - win_kept("days_2plus")), 100 * (1 - win_kept("days_ozone")), 100 * (1 - win_kept("days_smoke")))),
-      p(sprintf("The disparities change too. The Hispanic heat disparity is about %.0f%% smaller from September to May, and the Hispanic multi-hazard disparity about %.0f%% smaller. The Black wildfire smoke disparity keeps about %.0f%% of its calendar-year size, although that estimate is uncertain.",
-                100 * (1 - race_kept("Heat", "race_hispanic")), 100 * (1 - race_kept("At least 2 hazards", "race_hispanic")), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
+      p(sprintf("The disparities shrink too, but by how much depends on how the school year is defined. About %.0f%% of the Hispanic heat disparity remains from September to May and about %.0f%% from August to June. Relative disparities varied considerably less across calendar definitions, and we found no statistically significant differences from the calendar-year estimates. The Hispanic multi-hazard disparity keeps about %.0f%% of its size from September to May. About %.0f%% of the Black wildfire smoke disparity falls from September to May, although that estimate is uncertain.",
+                100 * race_kept("Heat", "race_hispanic"), 100 * race_kept_w("Heat", "race_hispanic", "aug_jun"), 100 * race_kept("At least 2 hazards", "race_hispanic"), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
       p(sprintf("Wildfire smoke stands out because it extends into the school year and is growing there too. From September to May, smoke days rose by about %.1f a year from %d to %d. Most of that rise came in 2021 to 2023, and the rise before 2021 was much smaller and less certain.",
                 ovl$window_trends[window == "sep_may" & outcome == "Smoke >0 ug/m3", estimate], MAIN_START, MAIN_END))),
     note("September to May means January to May and September to December of each calendar year. It still includes weekends and holidays, and school calendars vary. The download includes a version restricted to weekdays."),
@@ -555,7 +553,7 @@ ui <- page_navbar(
       card(card_header("Average days a year in each window, average district"), DTOutput("cal_means")),
       card(card_header("Share of calendar-year hazard days that remain in each window"), plotlyOutput("cal_kept", height = "330px"))
     ),
-    section_head("Which disparities persist during the school year?"),
+    section_head("How do the disparities change during the school year?"),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
@@ -625,12 +623,14 @@ ui <- page_navbar(
     )
   ),
 
+  nav_menu(
+    "Schools and resources",
   nav_panel(
     "School funding", value = "funding",
     page_intro("Exploratory: school finance and persistent exposure to multiple hazards", label = "Exploratory analysis",
       p("School districts differ in their ability to raise local revenue and invest in buildings and infrastructure. We examined whether these financial differences corresponded to differences in environmental exposure. These results are exploratory and more uncertain than the exposure findings."),
-      p(sprintf("Districts with more days with three or more hazards in an average year spent about $%.0f less per pupil on capital improvements and issued about $%.0f less in long-term debt for each additional day, in 2020 dollars. These differences lie between districts rather than within them, and they hold when we allow for conditions shared by districts in the same state.",
-                abs(fin_bw("outlay_capital_total_pp", "between")$estimate), abs(fin_bw("debt_longterm_issued_pp", "between")$estimate))),
+      p(sprintf("Districts with more days with three or more hazards in an average year spent about $%.0f less per pupil on capital improvements for each additional day, in 2020 dollars. This difference lies between districts rather than within them. It keeps its sign across our robustness checks but becomes imprecise when California or the West is left out. A lower borrowing estimate rests largely on California, so we make no claim about it.",
+                abs(fin_bw("outlay_capital_total_pp", "between")$estimate))),
       p(sprintf("More exposed districts also tended to collect less local property tax revenue, about $%s less per pupil for each additional day of average exposure, but this estimate is too uncertain to rule out no difference (adjusted p = %s). Unusually hazardous years brought no change in property tax revenue within a district.",
                 format(round(abs(fin_bw("rev_local_prop_tax_pp", "between")$estimate)), big.mark = ","), fmt_q(fin_bw("rev_local_prop_tax_pp", "between")$q))),
       p(sprintf("State aid tells a mixed story. Within a district, state aid rose by about $%.0f per pupil in years with more hazard days than usual. Across districts the association was uncertain, and it fell to $%.0f per day (adjusted p = %s) when we compared districts within the same county and allowed each state its own annual changes. Associations with state aid attenuated after accounting for county differences and state-specific annual changes.",
@@ -715,10 +715,11 @@ ui <- page_navbar(
     uiOutput("co_ui")
   ),
 
-  oc_panel(),
+  oc_panel()
+  ),
 
   nav_menu(
-    "Exposure data and methods",
+    "Data and methods",
     nav_panel(
       "Ozone", value = "cmp_ozone",
       page_intro("Does the choice of ozone dataset change our conclusions?",
@@ -879,8 +880,7 @@ ui <- page_navbar(
       card(plotOutput("pm_coefs", height = "900px"),
            note("Dots show estimates and lines show 95% confidence intervals. Standard errors are clustered by state. All models use 2010-2020, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
            downloadLink("dl_page_pm", "Download these results (CSV)"))
-    )
-  ),
+    ),
 
   nav_panel(
     "Download data", value = "download",
@@ -937,9 +937,8 @@ ui <- page_navbar(
     "About the study", value = "about",
     div(class = "container", style = "max-width: 900px;", includeMarkdown("about.md"))
   ),
-
-  nav_spacer(),
-  nav_item(tags$a("GitHub", href = "https://github.com/pdez90/Multihazard_Schools", target = "_blank"))
+  nav_item(tags$a(class = "dropdown-item", "Code on GitHub", href = "https://github.com/pdez90/Multihazard_Schools", target = "_blank"))
+  )
 )
 
 # ------------------------------------------------------------
