@@ -360,7 +360,7 @@ ui <- page_navbar(
         div(class = "page-lede",
           p(sprintf("We tracked extreme heat, wildfire smoke, high ozone, wildfires and tropical storms across %s U.S. public school districts from %d to %d.",
                     format(ov_n_districts, big.mark = ","), MAIN_START, MAIN_END)),
-          p("Most days when multiple hazards occurred together fell in summer, when many schools were closed. Restricting exposure to school months substantially reduced the absolute disparities in extreme heat and overlapping hazards, while disparities relative to average exposure changed comparatively little. Wildfire smoke followed a different pattern, with much of the estimated disparity associated with Black enrollment falling during the school year. Many disparities also diminished when we compared districts within the same county."),
+          p("Most days when multiple hazards occurred together fell in summer, when many schools were closed. Restricting exposure to school months substantially reduced the absolute disparities in extreme heat and overlapping hazards associated with Hispanic enrollment, while those disparities changed comparatively little relative to average exposure. Wildfire smoke followed a different pattern, with much of the estimated disparity associated with Black enrollment falling during the school year. Many disparities also diminished when we compared districts within the same county."),
           p("Explore your district's exposure and see how climate hazards relate to school funding, building conditions and educational outcomes."))
       ),
       layout_column_wrap(
@@ -542,7 +542,7 @@ ui <- page_navbar(
       p("Most hazard days fall in summer, when many schools are closed. We counted each hazard over the whole calendar year and again over September to May, the months when most schools are in session. The two counts answer different questions. Calendar-year counts describe the hazards that school buildings and infrastructure must withstand throughout the year. September to May counts describe potential exposure during the months when most schools are in session."),
       p(sprintf("Counting only September to May removes %.0f%% of extreme heat days, %.0f%% of days with two or more hazards, %.0f%% of high ozone days and %.0f%% of days with detectable wildfire smoke.",
                 100 * (1 - win_kept("days_heat")), 100 * (1 - win_kept("days_2plus")), 100 * (1 - win_kept("days_ozone")), 100 * (1 - win_kept("days_smoke")))),
-      p(sprintf("The disparities shrink too, but by how much depends on how the school year is defined. About %.0f%% of the Hispanic heat disparity remains from September to May and about %.0f%% from August to June. Relative disparities varied considerably less across calendar definitions, and we found no statistically significant differences from the calendar-year estimates. The Hispanic multi-hazard disparity keeps about %.0f%% of its size from September to May. About %.0f%% of the Black wildfire smoke disparity falls from September to May, although that estimate is uncertain.",
+      p(sprintf("The disparities shrink too, but by how much depends on how the school year is defined. About %.0f%% of the Hispanic heat disparity remains from September to May and about %.0f%% from August to June. Relative to average exposure, the Hispanic heat disparity varied considerably less across calendar definitions, and we found no statistically significant differences from the calendar-year estimates. The Hispanic multi-hazard disparity keeps about %.0f%% of its size from September to May. About %.0f%% of the Black wildfire smoke disparity falls from September to May, although that estimate is uncertain.",
                 100 * race_kept("Heat", "race_hispanic"), 100 * race_kept_w("Heat", "race_hispanic", "aug_jun"), 100 * race_kept("At least 2 hazards", "race_hispanic"), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
       p(sprintf("Wildfire smoke stands out because it extends into the school year and is growing there too. From September to May, smoke days rose by about %.1f a year from %d to %d. Most of that rise came in 2021 to 2023, and the rise before 2021 was much smaller and less certain.",
                 ovl$window_trends[window == "sep_may" & outcome == "Smoke >0 ug/m3", estimate], MAIN_START, MAIN_END))),
@@ -606,7 +606,7 @@ ui <- page_navbar(
           "Main, also accounting for district size" = "area"
         ), selected = "main"),
         note("The comparison of each district with itself follows each district over time instead of comparing districts with each other."),
-        note("Comparing districts within the same county shows how much of a disparity remains between neighbouring districts. When the estimate shrinks there, most of the disparity comes from where districts are located.")
+        note("Comparing districts within the same county shows how much of a disparity remains between neighbouring districts. When the estimate shrinks there, the disparity depends on the geographic scale of comparison.")
       ),
       layout_columns(
         col_widths = c(6, 6, 6, 6),
