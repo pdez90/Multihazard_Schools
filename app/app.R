@@ -345,6 +345,11 @@ pn <- if (has_sep_may_map) {
 }
 pn_text <- if (is.null(pn)) "" else pn[, sprintf(" Averaged over %d to %d, districts that enroll %.1f million students (%.0f%%) had at least 20 smoke days a year from September to May, although most of those days carried low concentrations.",
                                                   MAIN_START, MAIN_END, sum(students[smoke >= 20]) / 1e6, 100 * sum(students[smoke >= 20]) / sum(students))]
+# National share of students in districts averaging 10+ days of smoke above 5 ug/m3 from September to May
+# (R/15u via R/21, national figures only). Shown ahead of the any-smoke figure above.
+pn_get <- function(m, thr) { d <- ovl$planning_thresholds; if (is.null(d)) return(NULL); d[measure == m & period == TREND_WINDOW & window == "sep_may" & threshold == thr] }
+pn5 <- pn_get("smoke_gt5", 10)
+pn_txt <- if (!is.null(pn5) && nrow(pn5)) sprintf("From September to May, %.0f%% of students (%.1f million) attended districts that averaged 10 or more days a year with smoke above 5 µg/m³.", pn5$pct_students, pn5$students / 1e6) else ""
 fmt_q <- function(q) if (q < 0.001) "below 0.001" else sprintf("%.2f", q)
 fin_csy <- function(o) ovl$finance_between_within[model == "county_state_year" & outcome == o & hazard == "primary_days_atleast_3_hazards"]
 
@@ -367,8 +372,8 @@ ui <- page_navbar(
         div(class = "page-lede",
           p(sprintf("We tracked extreme heat, wildfire smoke, high ozone, wildfires and tropical storms across %s U.S. public school districts from %d to %d.",
                     format(ov_n_districts, big.mark = ","), MAIN_START, MAIN_END)),
-          p(sprintf("The average district had %.0f days a year with detectable wildfire smoke, and smoke was the only hazard with a clear national increase, mostly after 2020. Hazards overlapped most in the West and in summer. Districts serving more Hispanic students had more extreme heat and, less certainly, more days with multiple hazards than other districts in their state.", wm[window == "calendar", days_smoke])),
-          p("Most of the heat gap fell in summer, while smoke extended into the school year. Relative to average exposure, the heat gap changed much less. Most disparities were much smaller among districts within the same county."),
+          p(sprintf("The average district had %.0f days a year with detectable wildfire smoke, and smoke was the only hazard with a clear national increase, mostly after 2020. Hazards overlapped most in the West and in summer. Districts serving more Hispanic students had more extreme heat days and, less certainly, more multi-hazard days than other districts in their state.", wm[window == "calendar", days_smoke])),
+          p("Most of the heat gap fell in summer, while smoke extended into the school year. Relative to average exposure, the heat gap changed much less. Most disparities were much smaller among districts within the same county, and these patterns point to regional planning for school climate adaptation. Our estimates also depend on when exposure is counted, where districts are compared and how gaps are expressed."),
           p("Explore your district's exposure and see how climate hazards relate to school funding, building conditions and educational outcomes."))
       ),
       layout_column_wrap(
@@ -402,7 +407,8 @@ ui <- page_navbar(
         width = 1/2, fill = FALSE,
         div(class = "finding-card",
             h5("Wildfire smoke was the most common hazard and showed the clearest increase."),
-            p(sprintf("The average district experienced %.0f days with detectable wildfire smoke in %d and %.0f in %d.%s", ov_smoke_start, MAIN_START, ov_smoke_end, MAIN_END, pn_text)),
+            p(sprintf("The average district experienced %.0f days with detectable wildfire smoke in %d and %.0f in %d.", ov_smoke_start, MAIN_START, ov_smoke_end, MAIN_END)),
+            p(paste0(pn_txt, pn_text)),
             p(class = "small text-muted", "Much of the rise came after 2020, in years covered by a beta release of the smoke data. ", smoke_note),
             actionLink("go_trends", "See how hazards changed over time")),
         div(class = "finding-card",
@@ -417,7 +423,12 @@ ui <- page_navbar(
             h5("Most of the heat gap fell in summer, while smoke extended into the school year."),
             p(sprintf("The Hispanic heat disparity was %.0f%% smaller when we counted August to June and %.0f%% smaller when we counted September to May. Relative to average exposure, it varied considerably less and did not differ significantly from the calendar year. About %.0f%% of the Black wildfire smoke disparity fell from September to May, although that estimate is uncertain.",
                       100 * (1 - race_kept_w("Heat", "race_hispanic", "aug_jun")), 100 * (1 - race_kept("Heat", "race_hispanic")), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
-            actionLink("go_calendar", "See the school calendar results"))
+            actionLink("go_calendar", "See the school calendar results")),
+        div(class = "finding-card",
+            h5("Exposure varied mainly between counties."),
+            p(sprintf("Most disparities shrank when we compared districts within the same county. The Hispanic heat disparity fell from %.2f to %.3f days a year per 10 percentage points, and the Black smoke disparity from %.2f to %.3f. These patterns point to regional planning for school climate adaptation, since the largest differences lie between places rather than between neighboring districts.",
+                      geo("Heat", "Hispanic", "Main"), geo("Heat", "Hispanic", "Within county"), geo("Smoke >0 ug/m3", "Black", "Main"), geo("Smoke >0 ug/m3", "Black", "Within county"))),
+            actionLink("go_exposed2", "See how disparities change within counties"))
       ),
       div(class = "mb-4")
     )
@@ -456,7 +467,7 @@ ui <- page_navbar(
 
   nav_panel(
     "Changes over time", value = "trends",
-    page_intro("Wildfire smoke increased sharply, while other hazards varied considerably from year to year",
+    page_intro("Wildfire smoke was the most common hazard and the only one that clearly increased",
       p(sprintf("From %d to %d, the average school district experienced nearly seven additional days with detectable wildfire smoke each year. This increase persisted across every study period we examined, although %s", MAIN_START, MAIN_END, "much of it came after 2020. From 2010 to 2020, smoke days rose by about 1 day a year, and the smoke estimates for 2021 to 2023 come from a beta release of the smoke data.")),
       p("Trends in extreme heat were more sensitive to the years included. The study began with two exceptionally hot summers in 2011 and 2012, contributing to a slight decline over the full period. Extreme heat increased when we restricted the analysis to 2013-2022."),
       p("Days with multiple hazards also increased slightly, but this trend is sensitive to the years included and largely reflects the exceptional conditions in 2023. The rise in wildfire smoke is the only trend that remains clear when we allow for weather shared by districts across the country in the same year.")),
@@ -986,6 +997,7 @@ server <- function(input, output, session) {
   observeEvent(input$go_trends, nav_select("main_nav", "trends"))
   observeEvent(input$go_overlap, nav_select("main_nav", "overlap"))
   observeEvent(input$go_exposed, nav_select("main_nav", "exposed"))
+  observeEvent(input$go_exposed2, nav_select("main_nav", "exposed"))
   observeEvent(input$go_funding, nav_select("main_nav", "funding"))
   observeEvent(input$go_calendar, nav_select("main_nav", "calendar"))
   observeEvent(input$go_calendar2, nav_select("main_nav", "calendar"))

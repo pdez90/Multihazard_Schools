@@ -6,6 +6,7 @@
 #   output/revision/seasonal_coexposure/  (R/15f) co-occurrence against random days in the same month
 #   output/revision/disparity_widening/   (R/15h) widening and within-county disparity models
 #   output/revision/finance_robustness/   finance models under stricter comparisons
+#   output/revision/planning_numbers/     (R/15u) national shares of students above smoke thresholds
 # and, when present, output/revision/school_year_windows/district_year_sep_may.csv for the
 # September-May option on the district map. Everything else is a national estimate.
 #
@@ -39,7 +40,9 @@ out$seasonal[, scope := as.character(scope)]
 # Between-district and within-district finance models, and the alternative uncertainty checks
 opt <- list(finance_between_within = file.path(REV, "finance_between_within", "finance_between_within.csv"),
             inference_checks = file.path(REV, "inference_checks", "inference_checks.csv"),
-            trend_inference = file.path(REV, "inference_checks", "trend_inference.csv"))
+            trend_inference = file.path(REV, "inference_checks", "trend_inference.csv"),
+            # national shares of districts and students above smoke thresholds (R/15u), no district values
+            planning_thresholds = file.path(REV, "planning_numbers", "pn_thresholds.csv"))
 for (n in names(opt)) if (file.exists(opt[[n]])) out[[n]] <- fread(opt[[n]]) else message("Missing ", opt[[n]])
 
 # District-year September-May counts for the map, when the revision script has written them
