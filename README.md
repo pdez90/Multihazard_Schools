@@ -76,6 +76,7 @@ the files that no script can download. Everything the scripts write goes in
 | 15r | `15r_county_scale.R` | Counties with two or more districts, within-county variance of enrollment and exposure, and districts per 10 km smoke grid cell |
 | 15s | `15s_finance_scale_influence.R` | Persistent-exposure finance estimates scaled to the interquartile range and 90th-to-10th percentile difference, and stability checks for capital outlay and debt |
 | 15t | `15t_calendar_window_figures.R` | School calendar figure for the main text and the window figure for the Supporting Information |
+| 15u | `15u_planning_numbers.R` | Districts and students above fixed smoke-day and PM2.5-day thresholds in school months, by state and by race and ethnicity, and Colorado campus smoke days by cooling and central air system (aggregates only) |
 
 `run_all.R` runs steps 01-15. `run_sensitivities.R` runs the rest. It reruns steps 08-14 for
 each ozone sensitivity (`OZONE_MAIN=wang`, and `OZONE_MAIN=liumax` after building each district's
