@@ -50,6 +50,8 @@ if (has_state_maps) {
 }
 # Scores and absence page (outcomes_page.R, data from R/20_build_outcomes_app_data.R)
 source("outcomes_page.R", local = TRUE)
+# EPA standards page (validation_page.R, data from R/22_build_validation_app_data.R)
+source("validation_page.R", local = TRUE)
 
 result_tables <- list(
   "Trends: national averages by year" = function() trends$national,
@@ -98,7 +100,7 @@ result_tables <- list(
   "State case study: Colorado HVAC by exposure group" = function() states$CO$hvac_quartiles,
   "State case study: Colorado campuses without cooling, by group" = function() states$CO$hvac_systems
 )
-result_tables <- c(result_tables, oc_result_tables)
+result_tables <- c(result_tables, oc_result_tables, va_result_tables)
 
 hazard_labels <- c(
   heat = "Extreme heat days",
@@ -204,20 +206,18 @@ sm_pal_for <- function(cols, yr_sel, metric) {
 }
 
 # PM2.5 page
-pm_names <- c(ushighpm25 = "USHighPM2.5 (main)", globalhighpm25 = "GlobalHighPM2.5", nacr = "NACR (CMAQ)")
+pm_names <- c(ushighpm25 = "USHighPM2.5 (main)", globalhighpm25 = "GlobalHighPM2.5")
 # A measure is a product with a district value: the area-weighted average or the highest cell, as on the ozone page
 pm_measures <- c(ushighpm25 = "USHighPM2.5, district average (main)", ushighpm25max = "USHighPM2.5, highest cell",
-                 globalhighpm25 = "GlobalHighPM2.5, district average", globalhighpm25max = "GlobalHighPM2.5, highest cell",
-                 nacr = "NACR, district average", nacrmax = "NACR, highest cell")
-pm_cols <- c(ushighpm25 = "#1f5f8b", ushighpm25max = "#7fb2d5", globalhighpm25 = "#d95f02", globalhighpm25max = "#f4a582",
-             nacr = "#1b9e77", nacrmax = "#8fd1bb")
+                 globalhighpm25 = "GlobalHighPM2.5, district average", globalhighpm25max = "GlobalHighPM2.5, highest cell")
+pm_cols <- c(ushighpm25 = "#1f5f8b", ushighpm25max = "#7fb2d5", globalhighpm25 = "#d95f02", globalhighpm25max = "#f4a582")
 pm_metrics <- c("Days above 35 µg/m³ (EPA 24-hour standard)" = "days_pm25_gt35", "Days above 15 µg/m³ (WHO 24-hour guideline)" = "days_pm25_gt15")
 pm_col <- function(measure, metric) paste0(metric, ifelse(grepl("max$", measure), "_max", ""), "_", sub("max$", "", measure))
 if (has_pm25) {
   pm_names <- pm_names[names(pm_names) %in% pmk$yearly$product]
   pm_measures <- pm_measures[sub("max$", "", names(pm_measures)) %in% names(pm_names)]
   pm_value_cols <- grep("^days_pm25_gt(35|15)", names(pmk$district_year), value = TRUE)
-  # district maps only for measures whose district values are public (not NACR)
+  # district maps only for measures with district values in the data file
   pm_map_measures <- pm_measures[pm_col(names(pm_measures), "days_pm25_gt35") %in% pm_value_cols]
   pm_right_default <- if ("globalhighpm25" %in% names(pm_map_measures)) "globalhighpm25" else names(pm_map_measures)[min(2, length(pm_map_measures))]
   pm_avg <- pmk$district_year[, lapply(.SD, function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)), by = join_id, .SDcols = pm_value_cols]
@@ -227,8 +227,7 @@ if (has_pm25) {
   pm_ag <- pmk$agreement[product_a == "ushighpm25"]
   pm_ag_txt <- function(b, fmt) { r <- pm_ag[product_b == b]; if (nrow(r)) sprintf(fmt, r$spearman_gt15, r$spearman_gt35, r$pearson_annual_mean) else "" }
   pm_agree_text <- paste0(
-    pm_ag_txt("globalhighpm25", " Across district-years in 2010-2020, USHighPM2.5 and GlobalHighPM2.5 rank districts with Spearman correlations of %.2f for days above 15 µg/m³ and %.2f for days above 35 µg/m³, and their annual means correlate at %.2f."),
-    pm_ag_txt("nacr", " USHighPM2.5 and NACR agree less, at %.2f and %.2f, with annual means that correlate at %.2f."))
+    pm_ag_txt("globalhighpm25", " Across district-years in 2010-2020, USHighPM2.5 and GlobalHighPM2.5 rank districts with Spearman correlations of %.2f for days above 15 µg/m³ and %.2f for days above 35 µg/m³, and their annual means correlate at %.2f."))
   pm_mon <- pmk$monitor[window == "2010-2020" & scope == "CONUS"]
   pm_r_text <- paste(pm_mon[, sprintf("%s %.2f", pm_names[product], r)], collapse = ", ")
 }
@@ -829,9 +828,9 @@ ui <- page_navbar(
     if (has_pm25) nav_panel(
       "Fine particulate matter", value = "cmp_pm25",
       page_intro("How much do estimates of fine particle pollution differ?",
-        p("Estimates of fine particle pollution (PM₂.₅) differ considerably, especially in how many days they place above health-based thresholds. NACR, a chemical transport model, places many more days above both thresholds than the two machine-learning products, USHighPM2.5 and GlobalHighPM2.5."),
+        p("Estimates of fine particle pollution (PM₂.₅) differ considerably, especially in how many days they place above health-based thresholds. GlobalHighPM2.5 places more days above both thresholds than USHighPM2.5, our main measure."),
         p("How exposure is measured within a district also matters. A district's average misses about half the days when a monitor inside it exceeds the EPA standard of 35 µg/m³, while its highest-exposure grid cell identifies almost all of them."),
-        p("The datasets agree on the broad patterns. Under all three, days above the WHO guideline of 15 µg/m³ fell over the decade and then jumped in the smoke year of 2020, and every measure points to more such days in districts serving larger shares of Black or Hispanic students.")),
+        p("The datasets agree on the broad patterns. Under both, days above the WHO guideline of 15 µg/m³ fell over the decade and then jumped in the smoke year of 2020, and every measure points to more such days in districts serving larger shares of Black or Hispanic students.")),
       section_head("Which datasets did we compare?"),
       card(tags$table(class = "table table-sm small mb-1",
              tags$thead(tags$tr(tags$th("Measure"), tags$th("Grid"), tags$th("What it estimates"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
@@ -843,8 +842,6 @@ ui <- page_navbar(
                tags$tr(tags$td("GlobalHighPM2.5, district average and highest-exposure cell"), tags$td("0.01 degree (about 1 km)"), tags$td("The same team's global daily product, cut to the US"), tags$td("2010-2022"),
                        tags$td("Sensitivity"),
                        tags$td(HTML('Wei, Li, Lyapustin et al. (2023), <i>Nature Communications</i> 14, 8349. Data: <a href="https://doi.org/10.5281/zenodo.21975240" target="_blank">doi:10.5281/zenodo.21975240</a>, CC BY 4.0'))),
-               tags$tr(tags$td("NACR 1.0, district average and highest-exposure cell"), tags$td("12 km"), tags$td("Daily total PM₂.₅ from the CMAQ chemical transport model with fire emissions"), tags$td("2010-2021"), tags$td("Model check, national results only"),
-                       tags$td(HTML('Tong (2025), George Mason University Dataverse, <a href="https://doi.org/10.13021/ORC2020/PME0RX" target="_blank">doi:10.13021/ORC2020/PME0RX</a>. The provider limits it to research use, so this page shows no NACR district values.'))),
                tags$tr(tags$td("EPA monitors"), tags$td("Monitor sites"), tags$td("Measured daily PM₂.₅ (parameter 88101)"), tags$td("2010-2022"), tags$td("Reference"),
                        tags$td(HTML('US EPA Air Quality System, <a href="https://aqs.epa.gov/aqsweb/airdata/download_files.html" target="_blank">pre-generated daily files</a>, public domain')))
              )),
@@ -867,7 +864,7 @@ ui <- page_navbar(
              selectInput("pm_year", "Year", c("Average of the years each measure covers" = "0", setNames(2010:2022, 2010:2022)), "0")),
            layout_columns(col_widths = c(6, 6),
              leafletOutput("pm_map_left", height = "380px"), leafletOutput("pm_map_right", height = "380px")),
-           note("Both maps share one color scale. USHighPM2.5 has no data after 2020, so those years show in gray. NACR district values are not shown, for the reason given in the table above.")),
+           note("Both maps share one color scale. USHighPM2.5 has no data after 2020, so those years show in gray.")),
       layout_columns(
         col_widths = c(6, 6),
         card(card_header("District averages under the two measures chosen above"),
@@ -881,6 +878,8 @@ ui <- page_navbar(
            note("Dots show estimates and lines show 95% confidence intervals. Standard errors are clustered by state. All models use 2010-2020, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
            downloadLink("dl_page_pm", "Download these results (CSV)"))
     ),
+
+    va_panel(),
 
   nav_panel(
     "Download data", value = "download",
@@ -1717,6 +1716,7 @@ server <- function(input, output, session) {
 
   # ---------------- Scores and absence ----------------
   oc_server(input, output, session, page_download)
+  va_server(input, output, session, page_download)
 
   # ---------------- State case studies ----------------
   state_metrics <- list(

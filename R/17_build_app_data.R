@@ -344,9 +344,10 @@ if (file.exists(file.path(pm_dir, "models_long.csv"))) {
   pm_dy <- as.data.table(read_fst(file.path(pm_dir, "district_year_pm25_products.fst")))
   pm_dy[, join_id := std_id(join_id)]
   pm_dy <- pm_dy[join_id %in% dy_public$join_id]
-  # NACR 1.0 district values stay off the public site until its license terms are clear (the provider
-  # README says CC BY-SA 4.0, research use only). The app keeps only national NACR results.
+  # NACR 1.0 stays off the public site entirely until its license terms are clear (the provider
+  # README says CC BY-SA 4.0, research use only), so every table below drops it.
   pm_dy <- pm_dy[, !grepl("_nacr$", names(pm_dy)), with = FALSE]
+  no_nacr <- function(d) { for (cc in intersect(c("product", "product_a", "product_b"), names(d))) d <- d[get(cc) != "nacr"]; d }
   pm_models <- fread(file.path(pm_dir, "models_long.csv"))
   keep_terms <- c(year_centered = "Yearly change", race_hispanic = "Hispanic share (0 to 100%)", race_black = "Black share (0 to 100%)")
   keep_out <- c(days_pm25_gt35 = "days above 35 ug/m3", days_pm25_gt15 = "days above 15 ug/m3")
@@ -357,12 +358,12 @@ if (file.exists(file.path(pm_dir, "models_long.csv"))) {
   pm_mvm <- file.path(pm_dir, "district_mean_vs_highest_cell.csv")
   saveRDS(list(
     district_year = pm_dy,
-    yearly = fread(file.path(pm_dir, "national_means_by_product_year.csv")),
-    overall = fread(file.path(pm_dir, "national_means_by_product.csv")),
-    agreement = fread(file.path(pm_dir, "agreement_between_products_2010_2020.csv")),
-    mean_vs_max = if (file.exists(pm_mvm)) fread(pm_mvm) else data.table(),
-    monitor = fread(file.path(pm_dir, "aqs_monitor_check.csv")),
-    coefs = pm_coefs
+    yearly = no_nacr(fread(file.path(pm_dir, "national_means_by_product_year.csv"))),
+    overall = no_nacr(fread(file.path(pm_dir, "national_means_by_product.csv"))),
+    agreement = no_nacr(fread(file.path(pm_dir, "agreement_between_products_2010_2020.csv"))),
+    mean_vs_max = if (file.exists(pm_mvm)) no_nacr(fread(pm_mvm)) else data.table(),
+    monitor = no_nacr(fread(file.path(pm_dir, "aqs_monitor_check.csv"))),
+    coefs = no_nacr(pm_coefs)
   ), file.path(app_dir, "pm25.rds"), compress = "xz")
 }
 

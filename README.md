@@ -77,6 +77,11 @@ the files that no script can download. Everything the scripts write goes in
 | 15s | `15s_finance_scale_influence.R` | Persistent-exposure finance estimates scaled to the interquartile range and 90th-to-10th percentile difference, and stability checks for capital outlay and debt |
 | 15t | `15t_calendar_window_figures.R` | School calendar figure for the main text and the window figure for the Supporting Information |
 | 15u | `15u_planning_numbers.R` | Districts and students above fixed smoke-day and PM2.5-day thresholds in school months, by state and by race and ethnicity, and Colorado campus smoke days by cooling and central air system (aggregates only) |
+| 03g | `03g_no2_and_sedac.R` | District means of surface NO2 (three products) and of the NASA SEDAC PM2.5 and NO2 grids, for the website comparisons |
+| 15v | `15v_product_validation.R` | Compares the PM2.5, NO2 and ozone products with each other, with EPA monitors and with nonattainment status |
+| 15w | `15w_naaqs_design_values.R` | Compares the products with EPA design values and nonattainment areas, in the form of each standard |
+| 15x | `15x_exceptional_events_smoke.R` | Compares smoke days with EPA exceptional event flags and the fire days EPA agreed to exclude (listed in `reference/`) |
+| 22 | `22_build_validation_app_data.R` | Builds `app/data/validation.rds` for the EPA standards page of the companion site, from the 15v, 15w and 15x tables |
 
 `run_all.R` runs steps 01-15. `run_sensitivities.R` runs the rest. It reruns steps 08-14 for
 each ozone sensitivity (`OZONE_MAIN=wang`, and `OZONE_MAIN=liumax` after building each district's

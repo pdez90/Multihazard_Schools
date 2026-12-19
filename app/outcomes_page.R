@@ -174,7 +174,6 @@ oc_panel <- function() {
             bh_note
           ),
           plotOutput("oc_pm_plot", height = "460px"),
-          note("NACR, the third PM₂.₅ product on the PM₂.₅ data page, is left out here because its provider limits it to research use."),
           downloadLink("dl_page_oc_pm", "Download these results (CSV)")
         )
       ),

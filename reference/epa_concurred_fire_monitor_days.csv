@@ -1,0 +1,109 @@
+event_name,pollutant,site,date,source
+SJV CA wildfires Aug 2020,PM2.5,060990006,2020-08-20,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060990005,2020-08-20,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060772010,2020-08-20,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060771002,2020-08-20,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060192016,2020-08-20,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060990006,2020-08-21,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060990005,2020-08-21,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060772010,2020-08-21,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060311004,2020-08-21,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060310004,2020-08-21,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060771002,2020-08-21,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060192016,2020-08-21,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060990006,2020-08-22,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060990005,2020-08-22,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060311004,2020-08-22,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060310004,2020-08-22,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060192016,2020-08-22,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060290016,2020-08-22,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060311004,2020-08-23,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060310004,2020-08-23,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060772010,2020-08-23,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060990005,2020-08-23,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060192016,2020-08-23,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060990006,2020-08-24,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060990005,2020-08-24,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060771002,2020-08-24,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060772010,2020-08-24,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060311004,2020-08-24,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060192016,2020-08-24,epa-response-letterandtsd_sjv24hrpm25 (Table)
+SJV CA wildfires Aug 2020,PM2.5,060310004,2020-08-24,epa-response-letterandtsd_sjv24hrpm25 (Table)
+Klamath Falls OR wildfires Aug 2015,PM2.5,410350004,2015-08-01,kfalls_2015_analysis_and_concurrence
+Klamath Falls OR wildfires Aug 2015,PM2.5,410350004,2015-08-04,kfalls_2015_analysis_and_concurrence
+Nevada County CA prescribed fire Apr 2021,PM2.5,060570005,2021-04-20,"EPA TSD, northern Sierra AQMD"
+Fort McMurray fire May 2016: MA,ozone,250130008,2016-05-25,epa_concurrence_letter_and_tsd_mass_dep
+Fort McMurray fire May 2016: MA,ozone,250154002,2016-05-25,epa_concurrence_letter_and_tsd_mass_dep
+Fort McMurray fire May 2016: MA,ozone,250130008,2016-05-26,epa_concurrence_letter_and_tsd_mass_dep
+Fort McMurray fire May 2016: MA,ozone,250154002,2016-05-26,epa_concurrence_letter_and_tsd_mass_dep
+Fort McMurray fire May 2016: RI,ozone,440071010,2016-05-25,epa_concurrence_letter_and_tsd_ri_dem
+Fort McMurray fire May 2016: RI,ozone,440090007,2016-05-25,epa_concurrence_letter_and_tsd_ri_dem
+Fort McMurray fire May 2016: RI,ozone,440030002,2016-05-25,epa_concurrence_letter_and_tsd_ri_dem
+Fort McMurray fire May 2016: RI,ozone,440071010,2016-05-26,epa_concurrence_letter_and_tsd_ri_dem
+Fort McMurray fire May 2016: RI,ozone,440090007,2016-05-26,epa_concurrence_letter_and_tsd_ri_dem
+Fort McMurray fire May 2016: RI,ozone,440030002,2016-05-26,epa_concurrence_letter_and_tsd_ri_dem
+Fort McMurray fire May 2016: CT,ozone,090159991,2016-05-25,r1_ct_deep EPA TSD
+Fort McMurray fire May 2016: CT,ozone,090050005,2016-05-25,r1_ct_deep EPA TSD
+Fort McMurray fire May 2016: CT,ozone,090031003,2016-05-25,r1_ct_deep EPA TSD
+Fort McMurray fire May 2016: CT,ozone,090019003,2016-05-25,r1_ct_deep EPA TSD
+Fort McMurray fire May 2016: CT,ozone,090159991,2016-05-26,r1_ct_deep EPA TSD
+Fort McMurray fire May 2016: CT,ozone,090050005,2016-05-26,r1_ct_deep EPA TSD
+Fort McMurray fire May 2016: CT,ozone,090031003,2016-05-26,r1_ct_deep EPA TSD
+Fort McMurray fire May 2016: CT,ozone,090019003,2016-05-26,r1_ct_deep EPA TSD
+Fort McMurray fire May 2016: NJ,ozone,340170006,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340273001,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340410007,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340190001,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340030006,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340130003,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340315001,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340210005,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340230011,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340219991,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340071001,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340010006,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340070002,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340150002,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340290006,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340110007,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340250005,2016-05-25,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340170006,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340273001,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340410007,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340190001,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340030006,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340130003,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340315001,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340210005,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340230011,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: NJ,ozone,340219991,2016-05-26,epa_letter_and_tsd_njdep (letter; TSD Table 1 header misprints May 26 as 5/27)
+Fort McMurray fire May 2016: PA,ozone,420110011,2016-05-26,epa_padep_ee_tsd_signed Table 1
+Fort McMurray fire May 2016: PA,ozone,420750100,2016-05-26,epa_padep_ee_tsd_signed Table 1
+Fort McMurray fire May 2016: PA,ozone,420910013,2016-05-26,epa_padep_ee_tsd_signed Table 1
+Fort McMurray fire May 2016: PA,ozone,420950025,2016-05-26,epa_padep_ee_tsd_signed Table 1
+Fort McMurray fire May 2016: MD,ozone,240251001,2016-05-25,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,240150003,2016-05-25,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,245100054,2016-05-25,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,240031003,2016-05-25,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,240290002,2016-05-25,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,240338003,2016-05-25,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,240251001,2016-05-26,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,240150003,2016-05-26,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,245100054,2016-05-26,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,240031003,2016-05-26,epa_response_mde letter attachment
+Fort McMurray fire May 2016: MD,ozone,240290002,2016-05-26,epa_response_mde letter attachment
+NW Canada fires Jul 2016: MD,ozone,240251001,2016-07-21,epa_response_mde letter attachment
+NW Canada fires Jul 2016: MD,ozone,245100054,2016-07-21,epa_response_mde letter attachment
+NW Canada fires Jul 2016: MD,ozone,240031003,2016-07-21,epa_response_mde letter attachment
+NW Canada fires Jul 2016: MD,ozone,240251001,2016-07-22,epa_response_mde letter attachment
+NW Canada fires Jul 2016: MD,ozone,240150003,2016-07-22,epa_response_mde letter attachment
+NW Canada fires Jul 2016: MD,ozone,240338003,2016-07-22,epa_response_mde letter attachment
+Pacific NW fires Sep 2017: Baton Rouge LA,ozone,220050004,2017-09-14,2017_baton_rouge_la letter
+Western fires Sep 2017: Denver CO,ozone,080590011,2017-09-02,sept_2017_signed_concurrence_letter
+Western fires Sep 2017: Denver CO,ozone,080590011,2017-09-04,sept_2017_signed_concurrence_letter
+Washoe NV fires 2015,ozone,320310016,2015-08-18,epatsd_washoe2015
+Washoe NV fires 2015,ozone,320310016,2015-08-19,epatsd_washoe2015
+Washoe NV fires 2015,ozone,320310016,2015-08-21,epatsd_washoe2015
+Washoe NV fires 2016,ozone,320310016,2016-07-02,epatsd_washoe2016
+Washoe NV fires 2016,ozone,320310016,2016-07-03,epatsd_washoe2016
+Washoe NV fires 2016,ozone,320310016,2016-07-04,epatsd_washoe2016
