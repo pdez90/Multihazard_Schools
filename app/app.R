@@ -349,7 +349,7 @@ pn_text <- if (is.null(pn)) "" else pn[, sprintf(" Averaged over %d to %d, distr
 # (R/15u via R/21, national figures only). Shown ahead of the any-smoke figure above.
 pn_get <- function(m, thr) { d <- ovl$planning_thresholds; if (is.null(d)) return(NULL); d[measure == m & period == TREND_WINDOW & window == "sep_may" & threshold == thr] }
 pn5 <- pn_get("smoke_gt5", 10)
-pn_txt <- if (!is.null(pn5) && nrow(pn5)) sprintf("From September to May, %.0f%% of students (%.1f million) attended districts that averaged 10 or more days a year with smoke above 5 µg/m³.", pn5$pct_students, pn5$students / 1e6) else ""
+pn_txt <- if (!is.null(pn5) && nrow(pn5)) sprintf("Averaged over %d to %d, from September to May, %.0f%% of students (%.1f million) attended districts that averaged 10 or more days a year with smoke above 5 µg/m³.", MAIN_START, MAIN_END, pn5$pct_students, pn5$students / 1e6) else ""
 fmt_q <- function(q) if (q < 0.001) "below 0.001" else sprintf("%.2f", q)
 fin_csy <- function(o) ovl$finance_between_within[model == "county_state_year" & outcome == o & hazard == "primary_days_atleast_3_hazards"]
 
@@ -468,7 +468,7 @@ ui <- page_navbar(
   nav_panel(
     "Changes over time", value = "trends",
     page_intro("Wildfire smoke was the most common hazard and the only one that clearly increased",
-      p(sprintf("From %d to %d, the average school district experienced nearly seven additional days with detectable wildfire smoke each year. This increase persisted across every study period we examined, although %s", MAIN_START, MAIN_END, "much of it came after 2020. From 2010 to 2020, smoke days rose by about 1 day a year, and the smoke estimates for 2021 to 2023 come from a beta release of the smoke data.")),
+      p(sprintf("From %d to %d, the average school district experienced nearly seven additional days with detectable wildfire smoke each year. The increase over %d to %d held under every uncertainty check, although from 2010 to 2020 the rise was small, about 1 day a year, and could not be distinguished from year-to-year variation. Most of the rise came in 2021 to 2023, years covered by a beta release of the smoke data.", MAIN_START, MAIN_END, MAIN_START, MAIN_END)),
       p("Trends in extreme heat were more sensitive to the years included. The study began with two exceptionally hot summers in 2011 and 2012, contributing to a slight decline over the full period. Extreme heat increased when we restricted the analysis to 2013-2022."),
       p("Days with multiple hazards also increased slightly, but this trend is sensitive to the years included and largely reflects the exceptional conditions in 2023. The rise in wildfire smoke is the only trend that remains clear when we allow for weather shared by districts across the country in the same year.")),
     layout_sidebar(
