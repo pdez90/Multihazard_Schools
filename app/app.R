@@ -337,6 +337,14 @@ fin_bw <- function(o, part = c("between", "within"), model_ = "mundlak") {
   part <- match.arg(part)
   ovl$finance_between_within[model == model_ & outcome == o & hazard == "primary_days_atleast_3_hazards" & startsWith(term, part)]
 }
+# Districts and students averaging at least 20 smoke days from September to May (same rule as R/15u_planning_numbers.R)
+pn <- if (has_sep_may_map) {
+  a <- ovl$district_sep_may[, .(smoke = mean(days_smoke, na.rm = TRUE)), by = .(join_id = as.character(join_id))]
+  e <- dy[year %in% 2019:2023, .(students = mean(enrollment, na.rm = TRUE)), by = .(join_id = as.character(join_id))]
+  merge(a, e[is.finite(students) & students > 0], by = "join_id")[is.finite(smoke)]
+}
+pn_text <- if (is.null(pn)) "" else pn[, sprintf(" Averaged over %d to %d, districts that enroll %.1f million students (%.0f%%) had at least 20 smoke days a year from September to May, although most of those days carried low concentrations.",
+                                                  MAIN_START, MAIN_END, sum(students[smoke >= 20]) / 1e6, 100 * sum(students[smoke >= 20]) / sum(students))]
 fmt_q <- function(q) if (q < 0.001) "below 0.001" else sprintf("%.2f", q)
 fin_csy <- function(o) ovl$finance_between_within[model == "county_state_year" & outcome == o & hazard == "primary_days_atleast_3_hazards"]
 
@@ -355,23 +363,24 @@ ui <- page_navbar(
     "Overview", value = "overview",
     div(class = "container-fluid", style = "max-width: 1250px;",
       div(class = "page-intro",
-        div(class = "hero-question mt-3", "Which school districts face the greatest climate hazards depends on when and where we look."),
+        div(class = "hero-question mt-3", "Wildfire smoke is the most common climate hazard in U.S. school districts, and districts serving more Hispanic students face more extreme heat."),
         div(class = "page-lede",
           p(sprintf("We tracked extreme heat, wildfire smoke, high ozone, wildfires and tropical storms across %s U.S. public school districts from %d to %d.",
                     format(ov_n_districts, big.mark = ","), MAIN_START, MAIN_END)),
-          p("Most days when multiple hazards occurred together fell in summer, when many schools were closed. Restricting exposure to school months substantially reduced the absolute disparities in extreme heat and overlapping hazards associated with Hispanic enrollment, while those disparities changed comparatively little relative to average exposure. Wildfire smoke followed a different pattern, with much of the estimated disparity associated with Black enrollment falling during the school year. Many disparities also diminished when we compared districts within the same county."),
+          p(sprintf("The average district had %.0f days a year with detectable wildfire smoke, and smoke was the only hazard with a clear national increase, mostly after 2020. Hazards overlapped most in the West and in summer. Districts serving more Hispanic students had more extreme heat and, less certainly, more days with multiple hazards than other districts in their state.", wm[window == "calendar", days_smoke])),
+          p("Most of the heat gap fell in summer, while smoke extended into the school year. Relative to average exposure, the heat gap changed much less. Most disparities were much smaller among districts within the same county."),
           p("Explore your district's exposure and see how climate hazards relate to school funding, building conditions and educational outcomes."))
       ),
       layout_column_wrap(
         width = 1/4, fill = FALSE, class = "mb-2",
         div(class = "stat-card", div(class = "stat-value", format(ov_n_districts, big.mark = ",")),
             div(class = "stat-label", "Public school districts studied")),
-        div(class = "stat-card", div(class = "stat-value", sprintf("%.0f%%", 100 * (1 - win_kept("days_2plus")))),
-            div(class = "stat-label", "Of multi-hazard days occurred in summer (June, July and August)")),
-        div(class = "stat-card", div(class = "stat-value", sprintf("%.0f-%.0f%%", 100 * race_kept("Heat", "race_hispanic"), 100 * race_kept_w("Heat", "race_hispanic", "aug_jun"))),
-            div(class = "stat-label", "Of the Hispanic heat disparity that remains in the school year, depending on whether it runs September to May or August to June")),
+        div(class = "stat-card", div(class = "stat-value", sprintf("%.0f", wm[window == "calendar", days_smoke])),
+            div(class = "stat-label", "Days a year with detectable wildfire smoke in the average district")),
         div(class = "stat-card", div(class = "stat-value", sprintf("%.0f%%", 100 * win_kept("days_smoke"))),
-            div(class = "stat-label", "Of wildfire smoke days occurred between September and May"))
+            div(class = "stat-label", "Of wildfire smoke days occurred between September and May")),
+        div(class = "stat-card", div(class = "stat-value", sprintf("%.0f%%", 100 * (1 - win_kept("days_2plus")))),
+            div(class = "stat-label", "Of multi-hazard days occurred in summer (June, July and August)"))
       ),
       note("Multi-hazard days are days with two or more hazards. September to May covers the months when most schools are in session. Elsewhere on this site, hazard days count every calendar day unless a page says otherwise."),
       card(
@@ -392,23 +401,23 @@ ui <- page_navbar(
       layout_column_wrap(
         width = 1/2, fill = FALSE,
         div(class = "finding-card",
-            h5("The school calendar changes the size of disparities more than their relative size."),
-            p(sprintf("About %.0f%% of the Hispanic heat disparity remains when the school year runs September to May, and about %.0f%% when it runs August to June. Relative to average exposure, it varied considerably less and did not differ significantly from the calendar year. About %.0f%% of the Black wildfire smoke disparity falls from September to May, although that estimate is uncertain.",
-                      100 * race_kept("Heat", "race_hispanic"), 100 * race_kept_w("Heat", "race_hispanic", "aug_jun"), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
-            actionLink("go_calendar", "See the school calendar results")),
-        div(class = "finding-card",
-            h5("Wildfire smoke showed the clearest increase."),
-            p(sprintf("The average district experienced %.0f days with detectable wildfire smoke in %d and %.0f in %d.", ov_smoke_start, MAIN_START, ov_smoke_end, MAIN_END)),
+            h5("Wildfire smoke was the most common hazard and showed the clearest increase."),
+            p(sprintf("The average district experienced %.0f days with detectable wildfire smoke in %d and %.0f in %d.%s", ov_smoke_start, MAIN_START, ov_smoke_end, MAIN_END, pn_text)),
             p(class = "small text-muted", "Much of the rise came after 2020, in years covered by a beta release of the smoke data. ", smoke_note),
             actionLink("go_trends", "See how hazards changed over time")),
         div(class = "finding-card",
-            h5("Most overlap reflects shared seasons."),
-            p(sprintf("%.0f%% of days with two or more hazards fell in June, July or August. These days occurred %.1f times as often as expected if hazards fell on random days of the year, but only %.1f times as often as random days in the same month would predict.", 100 * (1 - win_kept("days_2plus")), ov_ratio2, ratio_m2)),
+            h5("Hazards overlapped most in the West and in summer."),
+            p(sprintf("%.0f%% of days with two or more hazards fell in June, July or August. These days occurred %.1f times as often as expected if hazards fell on random days of the year, but only %.1f times as often as random days in the same month would predict, so much of the overlap reflects shared seasons.", 100 * (1 - win_kept("days_2plus")), ov_ratio2, ratio_m2)),
             actionLink("go_overlap", "See which hazards occur together")),
         div(class = "finding-card",
-            h5("Inequality depends on geographic scale."),
-            p("Districts serving larger shares of Hispanic students experienced more extreme heat and more days with multiple hazards, and the heat disparity stays clear under our most cautious uncertainty estimates. Districts serving larger shares of Black students experienced more wildfire smoke, although that estimate is less certain. Both disparities shrink when we compare districts within the same county."),
-            actionLink("go_exposed", "See who is most exposed"))
+            h5("Districts serving more Hispanic students had more extreme heat."),
+            p("They also had more days with multiple hazards, but only the heat disparity stays clear under every method we used to estimate uncertainty. Districts serving more Black students had more wildfire smoke, an estimate we read as suggestive. Both the heat and the smoke disparity shrink when we compare districts within the same county."),
+            actionLink("go_exposed", "See who is most exposed")),
+        div(class = "finding-card",
+            h5("Most of the heat gap fell in summer, while smoke extended into the school year."),
+            p(sprintf("The Hispanic heat disparity was %.0f%% smaller when we counted August to June and %.0f%% smaller when we counted September to May. Relative to average exposure, it varied considerably less and did not differ significantly from the calendar year. About %.0f%% of the Black wildfire smoke disparity fell from September to May, although that estimate is uncertain.",
+                      100 * (1 - race_kept_w("Heat", "race_hispanic", "aug_jun")), 100 * (1 - race_kept("Heat", "race_hispanic")), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
+            actionLink("go_calendar", "See the school calendar results"))
       ),
       div(class = "mb-4")
     )
@@ -536,52 +545,10 @@ ui <- page_navbar(
   ),
 
   nav_panel(
-    "School calendar", value = "calendar",
-    page_intro("The school calendar changes the size of environmental disparities more than their relative size",
-      p("Most hazard days fall in summer, when many schools are closed. We counted each hazard over the whole calendar year and again over September to May, the months when most schools are in session. The two counts answer different questions. Calendar-year counts describe the hazards that school buildings and infrastructure must withstand throughout the year. September to May counts describe potential exposure during the months when most schools are in session."),
-      p(sprintf("Counting only September to May removes %.0f%% of extreme heat days, %.0f%% of days with two or more hazards, %.0f%% of high ozone days and %.0f%% of days with detectable wildfire smoke.",
-                100 * (1 - win_kept("days_heat")), 100 * (1 - win_kept("days_2plus")), 100 * (1 - win_kept("days_ozone")), 100 * (1 - win_kept("days_smoke")))),
-      p(sprintf("The disparities shrink too, but by how much depends on how the school year is defined. About %.0f%% of the Hispanic heat disparity remains from September to May and about %.0f%% from August to June. Relative to average exposure, the Hispanic heat disparity varied considerably less across calendar definitions, and we found no statistically significant differences from the calendar-year estimates. The Hispanic multi-hazard disparity keeps about %.0f%% of its size from September to May. About %.0f%% of the Black wildfire smoke disparity falls from September to May, although that estimate is uncertain.",
-                100 * race_kept("Heat", "race_hispanic"), 100 * race_kept_w("Heat", "race_hispanic", "aug_jun"), 100 * race_kept("At least 2 hazards", "race_hispanic"), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
-      p(sprintf("Wildfire smoke stands out because it extends into the school year and is growing there too. From September to May, smoke days rose by about %.1f a year from %d to %d. Most of that rise came in 2021 to 2023, and the rise before 2021 was much smaller and less certain.",
-                ovl$window_trends[window == "sep_may" & outcome == "Smoke >0 ug/m3", estimate], MAIN_START, MAIN_END))),
-    note("September to May means January to May and September to December of each calendar year. It still includes weekends and holidays, and school calendars vary. The download includes a version restricted to weekdays."),
-    section_head("How much exposure falls during the school year?"),
-    layout_columns(
-      col_widths = c(6, 6),
-      card(card_header("Average days a year in each window, average district"), DTOutput("cal_means")),
-      card(card_header("Share of calendar-year hazard days that remain in each window"), plotlyOutput("cal_kept", height = "330px"))
-    ),
-    section_head("How do the disparities change during the school year?"),
-    layout_sidebar(
-      fillable = FALSE,
-      sidebar = sidebar(
-        width = 260,
-        radioButtons("cal_race", "Group", c("Hispanic" = "race_hispanic", "Black" = "race_black", "Asian" = "race_asian", "American Indian / Alaska Native" = "race_aian")),
-        note("Each estimate gives the extra hazard days a year for each 10-percentage-point increase in a district's share of students in the group, compared with otherwise similar districts in the same state and year.")
-      ),
-      plotlyOutput("cal_race_plot", height = "420px")
-    ),
-    section_head("Do hazards cluster more during the school year?"),
-    layout_columns(
-      col_widths = c(6, 6),
-      card(card_header("Days with two or more hazards compared with expected, by window"), plotlyOutput("cal_ratio", height = "300px")),
-      div(class = "pt-2",
-          p(sprintf("Across the whole year, days with two or more hazards occurred %.1f times as often as random days in the same month would predict. From September to May the ratio is %.2f. Overlap during the school year is rare, but when hazards do strike in those months they are more likely to arrive together.", ratio_m2, ratio_sm_m2)),
-          note("We do not test why the excess remains, so we do not attribute it to particular weather patterns."))
-    ),
-    section_head("How has school-year exposure changed?"),
-    card(card_header("Yearly change in hazard days, calendar year compared with September to May"), plotlyOutput("cal_trend", height = "360px"),
-         note("Each bar shows the average yearly change from 2010 to 2023, comparing each district with itself over time. Smoke days rose in both windows. The smoke estimates for 2021 to 2023 come from a beta release of the smoke data.")),
-    downloadLink("dl_page_calendar", "Download these results (CSV)"),
-    div(class = "mb-4")
-  ),
-
-  nav_panel(
     "Who is most exposed?", value = "exposed",
     page_intro("Climate hazards are unevenly distributed across school districts",
-      p("Districts serving larger shares of Hispanic students experienced more extreme heat and more days with multiple hazards. Districts serving larger shares of Black students may have experienced more wildfire smoke, although that estimate is uncertain. Differences in high ozone, tropical storms and wildfire burns were too uncertain to report as findings."),
-      p(sprintf("For each 10-percentage-point increase in a district's share of Hispanic students, districts experienced %.2f more extreme heat days a year than otherwise similar districts in the same state and year. For each 10-point increase in the share of Black students, they experienced %.2f more days with detectable wildfire smoke. The Hispanic heat disparity remains clear when we allow for conditions shared among districts in the same state. The Black smoke disparity is less certain under that approach and is best read as suggestive.",
+      p("Districts serving larger shares of Hispanic students experienced more extreme heat and more days with multiple hazards. Districts serving larger shares of Black students may have experienced more wildfire smoke, although that estimate is suggestive. Differences in high ozone, tropical storms and wildfire burns were too uncertain to report as findings."),
+      p(sprintf("For each 10-percentage-point increase in a district's share of Hispanic students, districts experienced %.2f more extreme heat days a year than otherwise similar districts in the same state and year. For each 10-point increase in the share of Black students, they experienced %.2f more days with detectable wildfire smoke. The Hispanic heat disparity remains clear under every method we used to estimate uncertainty. The Hispanic multi-hazard disparity is less certain, because it is not significant when we also allow for conditions shared by districts across the country in the same year. The Black smoke disparity is also uncertain and is best read as suggestive.",
                 geo("Heat", "Hispanic", "Main"), geo("Smoke >0 ug/m3", "Black", "Main"))),
       p(sprintf("Most disparities were much smaller among districts within the same county. The Hispanic heat disparity fell to %.3f days per 10 points, no longer distinguishable from zero, and the Black smoke disparity fell to %.3f. Environmental inequality therefore operates at several geographic scales. A disparity that largely disappears within counties can still matter nationally, and its scale suggests which institutions might address it. Within-county comparisons also draw on less variation, so not all of the attenuation necessarily reflects geography. Adjusting for child poverty had little effect on the estimated disparity.",
                 geo("Heat", "Hispanic", "Within county"), geo("Smoke >0 ug/m3", "Black", "Within county"))),
@@ -622,6 +589,48 @@ ui <- page_navbar(
     )
   ),
 
+  nav_panel(
+    "School calendar", value = "calendar",
+    page_intro("Most of the heat gap falls in summer, while smoke extends into the school year",
+      p("Most hazard days fall in summer, when many schools are closed. We counted each hazard over the whole calendar year and again over September to May, the months when most schools are in session. The two counts answer different questions. Calendar-year counts describe the hazards that school buildings and infrastructure must withstand throughout the year. September to May counts describe potential exposure during the months when most schools are in session."),
+      p(sprintf("Counting only September to May removes %.0f%% of extreme heat days, %.0f%% of days with two or more hazards, %.0f%% of high ozone days and %.0f%% of days with detectable wildfire smoke.",
+                100 * (1 - win_kept("days_heat")), 100 * (1 - win_kept("days_2plus")), 100 * (1 - win_kept("days_ozone")), 100 * (1 - win_kept("days_smoke")))),
+      p(sprintf("The disparities shrink too, but by how much depends on how the school year is defined. About %.0f%% of the Hispanic heat disparity remains from September to May and about %.0f%% from August to June. Relative to average exposure, the Hispanic heat disparity varied considerably less across calendar definitions, and we found no statistically significant differences from the calendar-year estimates. The Hispanic multi-hazard disparity keeps about %.0f%% of its size from September to May. About %.0f%% of the Black wildfire smoke disparity falls from September to May, although that estimate is uncertain.",
+                100 * race_kept("Heat", "race_hispanic"), 100 * race_kept_w("Heat", "race_hispanic", "aug_jun"), 100 * race_kept("At least 2 hazards", "race_hispanic"), 100 * race_kept("Smoke >0 ug/m3", "race_black"))),
+      p(sprintf("Wildfire smoke stands out because it extends into the school year and is growing there too. From September to May, smoke days rose by about %.1f a year from %d to %d. Most of that rise came in 2021 to 2023, and the rise before 2021 was much smaller and less certain.%s",
+                ovl$window_trends[window == "sep_may" & outcome == "Smoke >0 ug/m3", estimate], MAIN_START, MAIN_END, pn_text))),
+    note("September to May means January to May and September to December of each calendar year. It still includes weekends and holidays, and school calendars vary. The download includes a version restricted to weekdays."),
+    section_head("How much exposure falls during the school year?"),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("Average days a year in each window, average district"), DTOutput("cal_means")),
+      card(card_header("Share of calendar-year hazard days that remain in each window"), plotlyOutput("cal_kept", height = "330px"))
+    ),
+    section_head("How do the disparities change during the school year?"),
+    layout_sidebar(
+      fillable = FALSE,
+      sidebar = sidebar(
+        width = 260,
+        radioButtons("cal_race", "Group", c("Hispanic" = "race_hispanic", "Black" = "race_black", "Asian" = "race_asian", "American Indian / Alaska Native" = "race_aian")),
+        note("Each estimate gives the extra hazard days a year for each 10-percentage-point increase in a district's share of students in the group, compared with otherwise similar districts in the same state and year.")
+      ),
+      plotlyOutput("cal_race_plot", height = "420px")
+    ),
+    section_head("Do hazards cluster more during the school year?"),
+    layout_columns(
+      col_widths = c(6, 6),
+      card(card_header("Days with two or more hazards compared with expected, by window"), plotlyOutput("cal_ratio", height = "300px")),
+      div(class = "pt-2",
+          p(sprintf("Across the whole year, days with two or more hazards occurred %.1f times as often as random days in the same month would predict. From September to May the ratio is %.2f. Overlap during the school year is rare, but when hazards do strike in those months they are more likely to arrive together.", ratio_m2, ratio_sm_m2)),
+          note("We do not test why the excess remains, so we do not attribute it to particular weather patterns."))
+    ),
+    section_head("How has school-year exposure changed?"),
+    card(card_header("Yearly change in hazard days, calendar year compared with September to May"), plotlyOutput("cal_trend", height = "360px"),
+         note("Each bar shows the average yearly change from 2010 to 2023, comparing each district with itself over time. Smoke days rose in both windows. The smoke estimates for 2021 to 2023 come from a beta release of the smoke data.")),
+    downloadLink("dl_page_calendar", "Download these results (CSV)"),
+    div(class = "mb-4")
+  ),
+
   nav_menu(
     "Schools and resources",
   nav_panel(
@@ -630,10 +639,10 @@ ui <- page_navbar(
       p("School districts differ in their ability to raise local revenue and invest in buildings and infrastructure. We examined whether these financial differences corresponded to differences in environmental exposure. These results are exploratory and more uncertain than the exposure findings."),
       p(sprintf("Districts with more days with three or more hazards in an average year spent about $%.0f less per pupil on capital improvements for each additional day, in 2020 dollars. This difference lies between districts rather than within them. It keeps its sign across our robustness checks but becomes imprecise when California or the West is left out. A lower borrowing estimate rests largely on California, so we make no claim about it.",
                 abs(fin_bw("outlay_capital_total_pp", "between")$estimate))),
-      p(sprintf("More exposed districts also tended to collect less local property tax revenue, about $%s less per pupil for each additional day of average exposure, but this estimate is too uncertain to rule out no difference (adjusted p = %s). Unusually hazardous years brought no change in property tax revenue within a district.",
+      p(sprintf("More exposed districts also tended to collect less local property tax revenue, about $%s less per pupil for each additional day of average exposure, but this estimate is too uncertain to rule out no difference (adjusted p = %s). We found no clear change in property tax revenue within a district in unusually hazardous years.",
                 format(round(abs(fin_bw("rev_local_prop_tax_pp", "between")$estimate)), big.mark = ","), fmt_q(fin_bw("rev_local_prop_tax_pp", "between")$q))),
-      p(sprintf("State aid tells a mixed story. Within a district, state aid rose by about $%.0f per pupil in years with more hazard days than usual. Across districts the association was uncertain, and it fell to $%.0f per day (adjusted p = %s) when we compared districts within the same county and allowed each state its own annual changes. Associations with state aid attenuated after accounting for county differences and state-specific annual changes.",
-                fin_bw("rev_state_pp", "within")$estimate, fin_csy("rev_state_pp")$estimate, fmt_q(fin_csy("rev_state_pp")$q))),
+      p(sprintf("State aid tells a mixed story. In our main model, each additional day with three or more hazards came with about $%.0f more state aid per pupil, an association we read as suggestive (p = %.3f, adjusted p = %.3f). Within a district, state aid rose by about $%.0f per pupil for each such day above its own average. Across districts the association was uncertain, and the main estimate fell to $%.0f per day (adjusted p = %s) when we compared districts within the same county and allowed each state its own annual changes.",
+                ov_fin[outcome == "rev_state_pp", estimate], ov_fin[outcome == "rev_state_pp", p], ov_fin[outcome == "rev_state_pp", q_bh], fin_bw("rev_state_pp", "within")$estimate, fin_csy("rev_state_pp")$estimate, fmt_q(fin_csy("rev_state_pp")$q))),
       p("We cluster standard errors by state because districts in the same state share weather events and funding systems. Many finance associations become uncertain under this approach, so we treat these results as exploratory.")),
     caveat_box(strong("Interpreting these results. "), "These comparisons describe differences across school districts. They cannot establish whether environmental hazards caused differences in school funding."),
     navset_card_tab(
