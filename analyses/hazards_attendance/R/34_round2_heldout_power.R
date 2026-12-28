@@ -1,0 +1,17 @@
+# ============================================================
+# 34_round2_heldout_power.R -- ROUND 2. What can the held-out years show? Computed BEFORE the held-out run from the held-out exposures and the MAIN years' day-to-day variation; held-out absence
+# is not read (the rate column is dropped on loading).
+#   For each date, the poverty slope of the main-years residual (after the primary model) is estimated; its variance and the school-level residual variance are carried to the held-out design, where the
+#   standard error follows from the held-out exposure left after school-year, date and calendar terms. The same formula is applied to the main years and compared with their real clustered error.
+#   Smallest effect detectable with 80% power at two-sided 5% = 2.80 x error.
+# Output: round2_heldout_power.csv
+# ============================================================
+source(file.path(Sys.getenv("HA_DIR", "~/Downloads/hazards_attendance"), "R", "00_config.R")); source(file.path(HA_DIR, "R", "functions.R")); source(file.path(HA_DIR, "R", "functions_followup.R")); source(file.path(HA_DIR, "R", "functions_round2.R"))
+if (file.exists(file.path(OUT_DIR, "round2_heldout_results.csv"))) stop("the held-out run has already been made; the power statement is not recomputed")
+pred <- function(e, X, d, vg, ve) { Z <- resid_(e, X, NT); k <- which(colSums(Z^2) > 1e-9 * nrow(Z)); Z <- Z[, k, drop = FALSE]; B <- solve(crossprod(Z)); i <- which(colnames(Z) == "E:P"); a <- as.vector(Z %*% B[, i]); g <- rowsum(a * e$s * d$P, d$fd)[, 1]; sqrt(vg * sum(g^2) + ve * sum(a^2)) }
+o <- list(); for (pl in c("NYC", "RI")) { m <- r2_main(pl); d <- m$d; TM <- c2f(rd_pt("tmax")); d[, tf := TM[cbind(pid, match(date, ALLD))]]; d[, h := as.numeric(tf >= 85)]; e <- engine(d, do.call(cbind, blocks(d))); X <- xcols(cbind(E = d$h), d); f <- fit_e(e, X, NT); u <- f$u / e$s; w <- d$enrolled
+  q <- data.table(fd = d$fd, u, w, P = d$P)[, { pb <- weighted.mean(P, w); x <- P - pb; s <- sum(w * x^2); g <- sum(w * x * u) / s; .(g = g, v = sum((w * x)^2 * (u - g * x)^2) / s^2, n = .N) }, by = fd][n >= 20]; vg <- max(0, var(q$g) - mean(q$v)); ve <- mean(f$u^2); real <- lin_(f, c(`E:P` = 1)); pm_ <- pred(e, X, d, vg, ve)
+  hd <- read_fst(file.path(R2C, paste0("heldout_", tolower(pl), ".fst")), as.data.table = TRUE); hd[, rate := NULL]; T_ <- fread(file.path(R2C, paste0("heldout_term_", tolower(pl), ".csv")))[, date := as.IDate(date)]; tp <- pos_(T_[, .(sy, date)]); tp[T_, `:=`(days_since = i.days_since, days_rem = i.days_rem), on = "date"]; hd <- r2_cols(hd, tp); hd[, `:=`(rate = 0, h = as.numeric(tf >= 85))]; eh <- engine(hd, do.call(cbind, blocks(hd))); ph <- pred(eh, xcols(cbind(E = hd$h), hd), hd, vg, ve); h <- hd[, .(h = weighted.mean(h, enrolled)), by = date][h > 0]
+  o[[pl]] <- data.table(place = pl, main_estimate = real$estimate, main_se_real = real$se, main_se_by_formula = pm_, heldout_dates = uniqueN(hd$date), heldout_schools = uniqueN(hd$unit), heldout_hot_dates = nrow(h), heldout_hot_dates_10pct_schools = sum(h$h >= .1), heldout_se_expected = ph * real$se / pm_, note = if (nrow(h) < 5) "too few dates" else "")
+  o[[pl]][, `:=`(minimum_detectable = 2.80 * heldout_se_expected, power_for_main_estimate = pnorm(abs(main_estimate) / heldout_se_expected - 1.96) + pnorm(-abs(main_estimate) / heldout_se_expected - 1.96))] }
+o <- rbindlist(o)[, written := format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")]; fwrite(o, file.path(OUT_DIR, "round2_heldout_power.csv")); print(t(o))

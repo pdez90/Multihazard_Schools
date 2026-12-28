@@ -1,0 +1,14 @@
+# ============================================================
+# 04c_panel_fingerprints.R -- what changed in the tables of step 04? One checksum per column, kept in two files: nyc.csv and ri_without_storm.csv.
+# Storm days come from a shared national file and enter only the columns named in STORMY. A step that does not use them needs these two files ("04n", "04r" in run_all.R) and not step 04; the files are written again only when a checksum differs, so such a step is repeated only when its own input changed.
+# The scripts are checked too: one listed under 04n or 04r without 04 that names a storm column stops the run.
+# Output: data/derived/fingerprints/nyc.csv, ri_without_storm.csv, storm_columns.csv; output/panel_fingerprints.csv (all of them)
+# ============================================================
+source(file.path(Sys.getenv("HA_DIR", "~/Downloads/hazards_attendance"), "R", "00_config.R")); suppressPackageStartupMessages(library(fst)); FP <- file.path(DERIVED_DIR, "fingerprints"); dir.create(FP, showWarnings = FALSE)
+STORMY <- "storm|any_hazard|atleast_2|exactly_1|n_haz|^type$"
+one <- function(pl, lv) { f <- file.path(DERIVED_DIR, sprintf("panel_%s_%s.fst", lv, pl)); v <- metadata_fst(f)$columnNames; tmp <- tempfile(); on.exit(unlink(tmp)); data.table(place = pl, level = lv, column = v, md5 = vapply(v, function(k) { x <- read_fst(f, k)[[1]]; saveRDS(list(class(x), as.vector(x)), tmp, compress = FALSE); unname(tools::md5sum(tmp)) }, ""), storm = grepl(STORMY, v)) }
+A <- rbindlist(lapply(c("nyc", "ri"), function(p) rbindlist(lapply(c("school", "district"), function(l) one(p, l)))))
+put <- function(x, n) { f <- file.path(FP, n); old <- if (file.exists(f)) fread(f) else NULL; same <- !is.null(old) && identical(old$md5, x$md5) && identical(old$column, x$column); if (!same) fwrite(x, f); cat(n, if (same) "unchanged" else "CHANGED or new", if (!same && !is.null(old)) paste(head(x[!old, on = .(place, level, column, md5), paste(level, column)], 40), collapse = ", "), "\n") }
+put(A[place == "nyc"], "nyc.csv"); put(A[place == "ri" & storm == FALSE], "ri_without_storm.csv"); put(A[place == "ri" & storm == TRUE], "storm_columns.csv"); fwrite(A, file.path(OUT_DIR, "panel_fingerprints.csv"))
+r <- readLines(file.path(HA_DIR, "R", "run_all.R")); r <- strsplit(grep("^[0-9]{2}[a-z]?,[0-9]{2}[a-z]?_.*\\.R,", r, value = TRUE), ","); for (z in r) { nd <- if (length(z) > 3) strsplit(sub("\".*", "", z[4]), " ")[[1]] else ""; if (any(c("04n", "04r") %in% nd) && !"04" %in% nd) { s <- readLines(file.path(HA_DIR, "R", z[2])); s <- sub("^#.*", "", s); if (any(grepl("\\b(any_hazard|atleast_2|exactly_1|n_haz|HAZARDS|TYPES|t_storm|storm_l[123]|storm_f5_10)\\b", s))) stop("step ", z[1], " uses a storm column of step 04 but does not name step 04 in run_all.R") } }
+cat("steps that do not name step 04 use no storm column\n")

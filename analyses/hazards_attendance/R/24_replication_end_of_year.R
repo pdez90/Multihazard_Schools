@@ -1,0 +1,38 @@
+# ============================================================
+# 24_replication_end_of_year.R -- REPLICATION, items 3 and 4, for the published model (both control rules) and our main model on its own sample.
+# Item 3: drop the final 5, 10, 15 (or first 10) instructional days, rebuild the strata, re-apply the control rule. Item 4: all days kept, academic-calendar controls
+# added: splines (4 df) of days remaining and days since opening; the same by school level; a slope in day-of-month for each calendar month; half-month strata.
+# Change against the unmodified model with PAIRED intervals: jackknife over smoke dates (each date left out of both models) and date-clustered influences over all dates.
+# Benchmark: the same number of smoke dates dropped at random, 500 draws; the random state starts again for each model, so running a model alone (HA_MODELS) gives the same rows. Output: replication_calendar.csv, replication_smoke_dates_split.csv, replication_random_drop.csv
+# ============================================================
+source(file.path(Sys.getenv("HA_DIR", "~/Downloads/hazards_attendance"), "R", "00_config.R")); source(file.path(HA_DIR, "R", "functions.R")); source(file.path(HA_DIR, "R", "functions_replication.R"))
+RP <- cal_pos(rep_sample()); MN <- main_data(); set.seed(20261224); NDRAW <- 500L
+cal_terms <- function(d) { a <- ns(d$days_rem, df = 4); b <- ns(d$days_since, df = 4); for (j in 1:4) { set(d, j = paste0("r", j), value = a[, j]); set(d, j = paste0("o", j), value = b[, j]) }; d[, `:=`(dom = mday(date) / 10, half = as.integer(mday(date) > 15), monf = factor(mon))]; d }
+CT <- c(paste0("r", 1:4), paste0("o", 1:4))
+base_ <- list(stated = RP, counts = RP, main = MN); rm(RP, MN)
+build <- function(mod, d) if (mod == "main") d else prep(d, rule = mod)
+VAR <- list(all = list(), last5 = list(cut = quote(days_rem >= 5)), last10 = list(cut = quote(days_rem >= 10)), last15 = list(cut = quote(days_rem >= 15)), first10 = list(cut = quote(days_since >= 10)),
+  splines = list(cov = CT), splines_level = list(cov = paste0(CT, ":level"), more = TRUE), day_of_month = list(cov = "dom:monf"), half_month = list(half = TRUE))
+VL <- c(all = "all days", last5 = "last 5 days dropped", last10 = "last 10 days dropped", last15 = "last 15 days dropped", first10 = "first 10 days dropped", splines = "splines of days remaining and days since opening", splines_level = "the same splines by school level", day_of_month = "day-of-month slope within each month", half_month = "half-month strata")
+get_data <- function(mod, v) { d <- base_[[mod]]; if (!is.null(v$cut)) d <- d[eval(v$cut)]; if (isTRUE(v$half)) { if (mod == "main") return(copy(d)[, hm := mon * 2L + (mday(date) > 15)]); d <- copy(d)[, id := .GRP, by = .(unit, sy, mon, mday(date) > 15)]; return(prep(d, rule = mod)) }; d <- build(mod, d); if (!is.null(v$cov)) d <- cal_terms(copy(d)); d }
+# half-month strata cannot also hold the weekday (at most 3 of each weekday per half-month), so there weekday enters as a school-level-specific effect
+fitv <- function(mod, v, d, only = FALSE, x = "s") if (mod == "main") mfit(d, x = x, cov = c(MC, v$cov), fe = if (isTRUE(v$half)) "unit^sy + hm^sy + dow" else FE_MAIN, coef_only = only) else pois(d, x = x, cov = c(WXV, v$cov), fe = if (isTRUE(v$half)) "id + level^dow" else "id", coef_only = only)
+b_ <- function(m) unname((if (is.numeric(m)) m else coef(m))["s"])
+res <- list(); spl <- list(); rnd <- list()
+for (mod in MODELS) { set.seed(20261224); D0 <- get_data(mod, VAR$all); sd0 <- smoke_dates(D0); keep <- list()
+  for (nm in names(VAR)) { v <- VAR[[nm]]; d <- get_data(mod, v); m <- fitv(mod, v, d); b <- b_(m); i <- infl(m, d); sds <- smoke_dates(d); jj <- setNames(rep(b, length(sd0)), as.character(sd0)); w <- as.character(sds); jj[intersect(names(jj), w)] <- unlist(pm(as.list(as.IDate(intersect(names(jj), w))), function(k) b_(fitv(mod, v, d[date != k], TRUE))))
+    new <- setdiff(w, as.character(sd0)); if (length(new)) jj <- c(jj, setNames(unlist(pm(as.list(as.IDate(new)), function(k) b_(fitv(mod, v, d[date != k], TRUE)))), new))
+    p <- if (mod == "main") c(all = b, exposed = b, base_exposed = d[s == 1, weighted.mean(rate, enrolled)] - b) else points_(m, d, b); keep[[nm]] <- list(b = b, i = i, j = jj)
+    k0 <- keep$all; jd <- union(names(jj), names(k0$j)); f <- function(z, b) { u <- z[jd]; u[is.na(u)] <- b; u }; dj <- f(jj, b) - f(k0$j, k0$b); sj <- jk_se(jj); sdj <- jk_se(dj); sdi <- pair_i(i, k0$i); dl <- b - k0$b
+    tr <- if (mod == "main") function(z) 1 + z / unname(p["base_exposed"]) else exp
+    res[[paste(mod, nm)]] <- data.table(model = MLAB[[mod]], mod = mod, variant = nm, label = VL[[nm]], rr = tr(b), lo_jack = tr(b - 1.96 * sj), hi_jack = tr(b + 1.96 * sj), lo_date = tr(b - 1.96 * se_i(i)), hi_date = tr(b + 1.96 * se_i(i)), p_jack = 2 * pnorm(-abs(b / sj)), p_date = 2 * pnorm(-abs(b / se_i(i))), points = unname(p["exposed"]), smoke_dates = length(sds), smoke_dates_lost = length(setdiff(as.character(sd0), w)), strata = if (mod == "main") NA_integer_ else uniqueN(d$id), strata_with_smoke = if (mod == "main") NA_integer_ else d[s == 1, uniqueN(id)], school_days = nrow(d),
+      change = dl, change_lo_jack = dl - 1.96 * sdj, change_hi_jack = dl + 1.96 * sdj, change_p_jack = if (nm == "all") NA_real_ else 2 * pnorm(-abs(dl / sdj)), change_lo_date = dl - 1.96 * sdi, change_hi_date = dl + 1.96 * sdi, change_p_date = if (nm == "all") NA_real_ else 2 * pnorm(-abs(dl / sdi)), change_scale = if (mod == "main") "points" else "log RR", note = few(length(sds)))
+    cat(format(Sys.time(), "%H:%M:%S"), mod, nm, round(tr(b), 3), "dates", length(sds), "\n")
+    if (!is.null(v$cut)) { q <- copy(D0); kp <- q[, eval(v$cut)]; q[, `:=`(s_keep = s * kp, s_drop = s * !kp)]; if (q[, any(s_drop == 1)] && q[, any(s_keep == 1)]) { mm <- fitv(mod, VAR$all, q, x = c("s_keep", "s_drop")); for (g in c("s_keep", "s_drop")) { bb <- unname(coef(mm)[g]); ss <- se_i(infl(mm, q, g)); nd <- q[get(g) == 1, uniqueN(date)]; spl[[paste(mod, nm, g)]] <- data.table(model = MLAB[[mod]], mod = mod, cut = VL[[nm]], smoke_dates_group = if (g == "s_keep") "retained" else "dropped", dates = nd, estimate = tr(bb), lo = tr(bb - 1.96 * ss), hi = tr(bb + 1.96 * ss), p = 2 * pnorm(-abs(bb / ss)), note = few(nd)) } }
+      nl <- q[s == 1 & !kp, uniqueN(date)]; if (nl > 0 && nl < length(sd0)) { S <- lapply(seq_len(NDRAW), function(z) sample(sd0, nl)); br <- unlist(pm(S, function(z) { x <- D0[!date %in% z]; if (mod != "main") x <- keep_strata(x, rule = mod); b_(fitv(mod, VAR$all, x, TRUE)) })); bc <- unname(coef(fitv(mod, VAR$all, D0[!date %in% q[s == 1 & !kp, unique(date)]]))["s"])
+        rnd[[paste(mod, nm)]] <- data.table(model = MLAB[[mod]], mod = mod, cut = VL[[nm]], n_dropped = nl, draws = NDRAW, all_dates = tr(k0$b), random_mean = tr(mean(br)), random_lo = tr(quantile(br, .025)), random_hi = tr(quantile(br, .975)), actual_cut = tr(b), only_those_smoke_dates_removed = tr(bc), share_random_at_or_below_cut = mean(br <= b), share_random_at_or_below_same_dates = mean(br <= bc)) } } }
+}
+res <- rbindlist(res); put_out(res, "replication_calendar.csv"); put_out(rbindlist(spl), "replication_smoke_dates_split.csv")
+r3 <- function(x) { x <- copy(x); for (k in names(x)) if (is.double(x[[k]])) set(x, j = k, value = signif(x[[k]], 3)); x }
+print(r3(res[, .(mod, variant, rr, lo_jack, hi_jack, points, smoke_dates, strata_with_smoke, change, change_lo_jack, change_hi_jack, change_p_jack, change_lo_date, change_hi_date, change_p_date)])); print(r3(rbindlist(spl)[, -1])); print(r3(rbindlist(rnd)[, -1]))
+put_out(rbindlist(rnd), "replication_random_drop.csv")

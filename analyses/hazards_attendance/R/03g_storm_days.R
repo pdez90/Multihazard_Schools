@@ -1,0 +1,10 @@
+# ============================================================
+# 03g_storm_days.R -- storm days and burn zones at the schools (product "geo" of step 03a) from the national daily file as it is now. A step of its own, because that file belongs to another project and can change while the weather and pollution values of 03a do not.
+# Output: data/derived/points/geo.rds, point_district.csv, national_district_day_subset.fst; output/storm_days_by_date.csv (districts with a storm day, by date) and, when an earlier version is replaced, output/storm_days_change.csv
+# ============================================================
+source(file.path(Sys.getenv("HA_DIR", "~/Downloads/hazards_attendance"), "R", "00_config.R")); suppressPackageStartupMessages(library(fst)); options(width = 160)
+G <- file.path(DERIVED_DIR, "points", "geo.rds"); N <- file.path(DERIVED_DIR, "national_district_day_subset.fst"); DS <- function() { p <- fread(file.path(DERIVED_DIR, "point_district.csv"), colClasses = list(character = "join_id"))[, unique(join_id)]; x <- read_fst(N, as.data.table = TRUE)[join_id %in% p & tc_storm_or_hurricane == 1]; x[, .(districts = .N), by = .(state = fifelse(substr(join_id, 1, 2) == "44", "RI", "NY"), date = as.IDate(date))][order(state, date)] }
+old <- if (file.exists(G) && file.exists(N)) DS(); if (file.exists(G)) file.rename(G, paste0(G, ".before")); st <- system2(file.path(R.home("bin"), "Rscript"), c(shQuote(file.path(HA_DIR, "R", "03a_point_hazards.R")), "geo"))
+if (st != 0 || !file.exists(G)) { if (file.exists(paste0(G, ".before"))) file.rename(paste0(G, ".before"), G); stop("storm days could not be made; the earlier file is back in place") }
+new <- DS(); fwrite(new, file.path(OUT_DIR, "storm_days_by_date.csv")); if (!is.null(old)) { m <- merge(old, new, by = c("state", "date"), all = TRUE, suffixes = c("_before", "_now")); for (k in 3:4) set(m, which(is.na(m[[k]])), k, 0L); ch <- m[districts_before != districts_now]; if (nrow(ch)) { fwrite(ch[, replaced_on := format(Sys.Date())], file.path(OUT_DIR, "storm_days_change.csv")); print(ch) } else cat("storm days unchanged\n") }
+unlink(paste0(G, ".before"))

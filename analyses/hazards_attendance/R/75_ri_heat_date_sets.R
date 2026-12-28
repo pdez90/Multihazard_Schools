@@ -1,0 +1,14 @@
+# 75_ri_heat_date_sets.R -- RHODE ISLAND, 85 F or more: how the verdict depends on what is left out for June 2011. Written after the estimates had been seen.
+# The plan names 8-10 June 2011. By calendar day of the heat the same episode is 7-9 June. Output: ri_heat_date_sets.csv, ri_heat_verdict_by_date_set.csv
+source(file.path(Sys.getenv("HA_DIR", "~/Downloads/hazards_attendance"), "R", "00_config.R")); source(file.path(HA_DIR, "R", "functions_ri_heat.R")); options(width = 220)
+D <- heat_sample()$d; J79 <- as.IDate(c("2011-06-07", "2011-06-08", "2011-06-09")); J710 <- as.IDate(c("2011-06-07", "2011-06-08", "2011-06-09", "2011-06-10"))
+print(D[date %in% J710, .(schools = .N, hot = sum(s), smoke = sum(sm), absent_pct = round(100 * sum(y) / sum(enrolled), 2)), by = date][order(date)])
+S <- list(`all days` = D, `8-10 June, all school-days (rule as programmed beforehand)` = D[!date %in% J11], `8-10 June, hot school-days only` = D[!(s == 1 & date %in% J11)], `7-9 June, all school-days` = D[!date %in% J79], `7-9 June, hot school-days only (the episode)` = D[!(s == 1 & date %in% J79)], `7-10 June, all school-days` = D[!date %in% J710], `last 15 school days` = D[days_rem >= 15])
+o <- rbindlist(lapply(names(S), function(n) rbindlist(lapply(MODS, function(m) rbindlist(lapply(RUL, function(r) cbind(left_out = n, est(S[[n]], m, r)$row)))))), fill = TRUE)
+o[, share_of_log_rr_left := log_rr / o[left_out == "all days"][.SD, on = .(model, rule), log_rr]]
+B <- fread(file.path(OUT_DIR, "ri_heat_subsets.csv"))[sample %in% c("all days", "without 8-10 June 2011", "without the most influential episode", "without the last 15 school days")]   # the known samples must come out the same
+key <- c("all days" = "all days", "without 8-10 June 2011" = "8-10 June, all school-days (rule as programmed beforehand)", "without the last 15 school days" = "last 15 school days"); for (k in names(key)) stopifnot(all.equal(B[sample == k][order(model, rule), log_rr], o[left_out == key[k]][order(model, rule), log_rr], tolerance = 1e-8))
+fwrite(o, file.path(OUT_DIR, "ri_heat_date_sets.csv")); print(o[, .(left_out, model, rule, log_rr, rr, lo_date, hi_date, lo_episode, hi_episode, share_of_log_rr_left)], digits = 5, nrows = 60)
+V <- fread(file.path(OUT_DIR, "ri_heat_verdict.csv")); w <- o[grepl("June", left_out), .(left_out, model, rule, share = share_of_log_rr_left)][V, on = .(model, rule)]
+w[, not_supported := share < .5 | share_left_without_last_15 < .5 | future_log_rr >= same_day_log_rr_in_placebo_model | (!both_intervals_exclude_1 & !bands_rise_in_order)]; w[, verdict := fifelse(not_supported, "not supported", "suggestive")]; stopifnot(!any(V$supported))
+w <- w[, .(left_out, model, rule, share, share_left_without_last_15, verdict)]; fwrite(w, file.path(OUT_DIR, "ri_heat_verdict_by_date_set.csv")); print(dcast(w, left_out ~ model + rule, value.var = "verdict")); print(w[model == "M5"], digits = 5)
