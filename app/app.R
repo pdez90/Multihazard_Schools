@@ -30,18 +30,34 @@ MAIN_START <- win_years(TREND_WINDOW)[1]
 MAIN_END   <- win_years(TREND_WINDOW)[2]
 MAIN_TEXT  <- sprintf("%d to %d", MAIN_START, MAIN_END)
 FIN_TEXT   <- sprintf("%d to %d", MAIN_START, min(MAIN_END, 2020L))
+# The pipeline calls the cyclone wind measure tropical storm. The site shows it as cyclone-associated strong wind.
+cyclone_labels <- function(x) {
+  one <- function(v) {
+    v[v %in% c("Tropical storm", "Tropical storm or hurricane", "Tropical cyclone / storm")] <- "Cyclone-associated strong wind"
+    v[v %in% "Tropical storm days"] <- "Cyclone-associated strong-wind days"
+    v <- sub("^Storm (?=only|[+])", "Cyclone wind ", v, perl = TRUE)
+    gsub("+ storm", "+ cyclone wind", v, fixed = TRUE)
+  }
+  if (is.character(x)) return(one(x))
+  if (is.factor(x)) { levels(x) <- one(levels(x)); return(x) }
+  if (is.data.table(x)) { for (j in names(x)[vapply(x, function(v) is.character(v) || is.factor(v), TRUE)]) set(x, j = j, value = cyclone_labels(x[[j]])); return(x) }
+  if (is.list(x)) x[] <- lapply(x, cyclone_labels)
+  x
+}
+read_site <- function(f) cyclone_labels(readRDS(dd(f)))
 districts <- readRDS(dd("districts.rds"))
 dy        <- as.data.table(read_fst(dd("district_year.fst")))
-trends    <- readRDS(dd("trends.rds"))
-disp      <- readRDS(dd("disparities.rds"))
-fin       <- readRDS(dd("finance.rds"))
-states    <- readRDS(dd("states_models.rds"))
+trends    <- read_site("trends.rds")
+disp      <- read_site("disparities.rds")
+fin       <- read_site("finance.rds")
+states    <- read_site("states_models.rds")
 oz        <- readRDS(dd("ozone.rds"))
 has_smoke <- file.exists(dd("smoke.rds"))
 if (has_smoke) smk <- readRDS(dd("smoke.rds"))
+sm_black <- function(r, m = c("Smoke days > 0", "Smoke days > 5 ug/m3", "Annual mean smoke PM2.5")) smk$allocation[term == "race_black" & startsWith(rule, r)][match(m, measure), estimate]
 has_pm25 <- file.exists(dd("pm25.rds"))
 if (has_pm25) pmk <- readRDS(dd("pm25.rds"))
-dict      <- fread(dd("data_dictionary.csv"))
+dict      <- fread(dd("data_dictionary.csv"))[, lapply(.SD, function(v) if (is.character(v)) sub("[(]the earlier [a-z]+ is on", "(the original 2006 to 2020 release is on", v) else v)]
 # District-level facility maps appear only when their data file is present (see R/17_build_app_data.R).
 has_state_maps <- file.exists(dd("states_maps.rds"))
 if (has_state_maps) {
@@ -59,20 +75,20 @@ result_tables <- list(
   "Trends: averages by type of place" = function() trends$urbanicity,
   "Trends: yearly change per hazard, by year window" = function() trends$windows,
   "Trends: how often hazards coincide compared with chance" = function() rbind(trends$obs_exp, trends$obs_exp_pairs, fill = TRUE),
-  "Overlapping hazards: observed and expected, across the year and within months" = function() readRDS(dd("overlap.rds"))$seasonal,
-  "Overlapping hazards: pairs, across the year and within months" = function() readRDS(dd("overlap.rds"))$seasonal_pairs,
-  "Overlapping hazards: regions, across the year and within months" = function() readRDS(dd("overlap.rds"))$seasonal_region,
-  "School calendar: average hazard days in each window" = function() readRDS(dd("overlap.rds"))$window_means,
-  "School calendar: average hazard days in each window, by year" = function() readRDS(dd("overlap.rds"))$window_by_year,
-  "School calendar: trends in each window" = function() readRDS(dd("overlap.rds"))$window_trends,
-  "School calendar: disparities in each window" = function() readRDS(dd("overlap.rds"))$window_race,
-  "School calendar: co-occurrence in each window" = function() readRDS(dd("overlap.rds"))$window_ratio,
-  "Disparities: widening under two specifications" = function() readRDS(dd("overlap.rds"))$widening,
-  "Disparities: main and within-county estimates" = function() readRDS(dd("overlap.rds"))$geography,
-  "Finance: stricter comparisons for days with 2+ and 3+ hazards" = function() readRDS(dd("overlap.rds"))$finance_checks,
-  "Finance: between-district and within-district associations" = function() readRDS(dd("overlap.rds"))$finance_between_within,
-  "Uncertainty: estimates under alternative standard errors" = function() readRDS(dd("overlap.rds"))$inference_checks,
-  "Uncertainty: national trends under alternative standard errors" = function() readRDS(dd("overlap.rds"))$trend_inference,
+  "Overlapping hazards: observed and expected, across the year and within months" = function() read_site("overlap.rds")$seasonal,
+  "Overlapping hazards: pairs, across the year and within months" = function() read_site("overlap.rds")$seasonal_pairs,
+  "Overlapping hazards: regions, across the year and within months" = function() read_site("overlap.rds")$seasonal_region,
+  "School calendar: average hazard days in each window" = function() read_site("overlap.rds")$window_means,
+  "School calendar: average hazard days in each window, by year" = function() read_site("overlap.rds")$window_by_year,
+  "School calendar: trends in each window" = function() read_site("overlap.rds")$window_trends,
+  "School calendar: disparities in each window" = function() read_site("overlap.rds")$window_race,
+  "School calendar: co-occurrence in each window" = function() read_site("overlap.rds")$window_ratio,
+  "Disparities: widening under three specifications" = function() read_site("overlap.rds")$widening,
+  "Disparities: main and within-county estimates" = function() read_site("overlap.rds")$geography,
+  "Finance: stricter comparisons for days with 2+ and 3+ hazards" = function() read_site("overlap.rds")$finance_checks,
+  "Finance: between-district and within-district associations" = function() read_site("overlap.rds")$finance_between_within,
+  "Uncertainty: estimates under alternative standard errors" = function() read_site("overlap.rds")$inference_checks,
+  "Uncertainty: national trends under alternative standard errors" = function() read_site("overlap.rds")$trend_inference,
   "Disparities: estimates for each model" = function() disp$race,
   "Disparities: robustness checks (county, poverty, size)" = function() disp$robust,
   "Disparities: estimates by region and type of place" = function() disp$strat,
@@ -98,7 +114,7 @@ result_tables <- list(
   "State case study: Colorado facility models" = function() states$CO$models,
   "State case study: Colorado HVAC models" = function() states$CO$hvac_models,
   "State case study: Colorado HVAC by exposure group" = function() states$CO$hvac_quartiles,
-  "State case study: Colorado campuses without cooling, by group" = function() states$CO$hvac_systems
+  "State case study: Colorado campuses without central cooling, by group" = function() states$CO$hvac_systems
 )
 result_tables <- c(result_tables, oc_result_tables, va_result_tables)
 
@@ -107,7 +123,7 @@ hazard_labels <- c(
   smoke = "Days with detectable wildfire smoke",
   ozone = "High ozone days (8-hour ozone ≥ 70 ppb)",
   burn = "Wildfire burn days",
-  storm = "Tropical storm days",
+  storm = "Cyclone-associated strong-wind days",
   at2 = "Days with 2+ hazards",
   at3 = "Days with 3+ hazards",
   composite = "Composite hazard-days (sum of the five)"
@@ -124,8 +140,8 @@ hazard_defs <- list(
             "A day when the district's average maximum daily eight-hour ozone concentration reached at least 70 ppb, the level of the current national air quality standard."),
   burn = c("What counts as a wildfire burn day?",
            "A day when part of the district lay inside the burn zone of an active wildfire."),
-  storm = c("What counts as a tropical storm day?",
-            "A day when a tropical storm or hurricane passed within 300 km and its modelled winds reached tropical storm strength (18 m/s, about 40 mph) somewhere in the district."),
+  storm = c("What counts as a cyclone-associated strong-wind day?",
+            "A date when modelled winds of at least 18 m/s (about 40 mph) reached some part of the district at an hourly time point and the storm's own recorded maximum wind was also at least 18 m/s in the same hour. This threshold is slightly above the official tropical storm threshold of 34 knots (about 17.5 m/s). We include track points whether or not the storm was classed as tropical at the time. An hourly time point does not show that the wind lasted an hour, and wind in part of a district does not mean that every school was exposed. The measure misses flooding and power outages from cyclones whose winds in the district stayed below the threshold, and all storms that are not in the cyclone track records, such as thunderstorms. The wind model gives no winds beyond 2.5 degrees from the storm's eye (about 280 km from north to south), so we can miss strong winds farther out. Dates follow each district's own local clock time, including daylight saving time."),
   at2 = c("What counts as a day with two or more hazards?",
           "A day when at least two of the five hazards occurred in the district on the same day. Most of these days pair wildfire smoke with extreme heat or high ozone."),
   at3 = c("What counts as a day with three or more hazards?",
@@ -136,7 +152,7 @@ hazard_defs <- list(
 
 # Labels used in the result tables
 model_hazard <- c(heat = "Heat", ozone = "Ozone >=70 ppb", smoke = "Smoke >0 ug/m3",
-                  storm = "Tropical storm", burn = "Wildfire burn",
+                  storm = "Cyclone-associated strong wind", burn = "Wildfire burn",
                   at2 = "At least 2 hazards", at3 = "At least 3 hazards")
 model_hazard_choices <- setNames(names(model_hazard), hazard_labels[names(model_hazard)])
 race_labels <- c(hispanic = "Hispanic", black = "Black", asian = "Asian", aian = "American Indian / Alaska Native")
@@ -238,6 +254,8 @@ race_from_term <- function(term) {
   out
 }
 
+# Half-width of a 95% interval. Standard errors are clustered by state, so it uses the t distribution with clusters - 1 degrees of freedom.
+ci_half <- function(se, clusters) qt(0.975, clusters - 1) * se
 sig_label <- function(q) fifelse(!is.na(q) & q < 0.05, "Holds after correcting for multiple tests", "Does not hold after correction")
 
 theme_site <- bs_theme(
@@ -265,7 +283,7 @@ smoke_note <- "Smoke days include any estimated wildfire contribution to outdoor
 # Context from the seasonal and smoke analyses (output/revision/seasonal_coexposure/seasonal_obs_vs_expected.csv and
 # output/revision/smoke_vs_pm25/smoke_vs_pm25_2010_2020.csv, built by R/15f and R/15i)
 season_note <- "Much of this overlap reflects hazards sharing the same season."
-smoke_trend_note <- "Much of the rise in smoke came after 2020. From 2010 to 2020, smoke days rose by about 1 day a year. The smoke estimates for 2021 to 2023 come from a beta release (version 2.0) of the Childs et al. data."
+smoke_trend_note <- "Much of the rise in smoke came after 2020. From 2010 to 2020, smoke days rose by about 1 day a year. All smoke estimates come from version 2.0 beta of the Childs et al. (2025) data. The same version covers every year from 2006 to 2023, so a change of version does not explain the rise."
 calendar_note <- "Hazard days count every calendar day of the year, including summers, weekends and holidays, not only days when students were in school."
 
 site_css <- "
@@ -292,6 +310,7 @@ site_css <- "
 # Headline numbers, read from the app data so the text follows the results
 ov_n_districts <- uniqueN(dy$join_id)
 ov_smoke_slope <- trends$windows[grepl("^Wildfire smoke", hazard) & startsWith(window, TREND_WINDOW), slope_days_per_year][1]
+tr_main <- function(h, v) trends$windows[startsWith(hazard, h) & startsWith(window, TREND_WINDOW)][[v]][1]
 ov_smoke_start <- trends$national[hazard == "smoke" & year == MAIN_START, mean_days]
 ov_smoke_end   <- trends$national[hazard == "smoke" & year == MAIN_END, mean_days]
 ov_ratio2 <- trends$obs_exp[scope == paste("CONUS", TREND_WINDOW), ratio_2plus]
@@ -300,7 +319,7 @@ ov_co_nocool <- if (!is.null(states$CO$hvac_systems)) states$CO$hvac_systems[gro
 ov_fin <- fin$national[hazard_label == "At least 3 hazards"]
 ov_fin_val <- function(o) ov_fin[outcome == o, estimate][1]
 # Overlapping hazards, the school calendar, and the disparity and finance checks (R/21_build_overlap_app_data.R)
-ovl <- readRDS(dd("overlap.rds"))
+ovl <- read_site("overlap.rds")
 has_sep_may_map <- !is.null(ovl$district_sep_may)
 # September to May district counts for the map, in the same columns as map_values
 map_values_win <- list(calendar = map_values)
@@ -329,7 +348,8 @@ race_win <- function(outcome_, term_, w) ovl$window_race[outcome == outcome_ & t
 race_kept_w <- function(outcome_, term_, w) race_win(outcome_, term_, w) / race_win(outcome_, term_, "calendar")
 race_kept <- function(outcome_, term_) race_win(outcome_, term_, "sep_may") / race_win(outcome_, term_, "calendar")
 wid <- function(outcome_, race_, sp = "State-by-year FE + log density") ovl$widening[outcome == outcome_ & race == race_ & spec == sp, estimate_per10]
-wid_drop <- function(outcome_, race_) 1 - wid(outcome_, race_) / wid(outcome_, race_, "State FE (original)")
+WID_STATE <- "State FE + log density"   # both models control for log density
+wid_drop <- function(outcome_, race_) 1 - wid(outcome_, race_) / wid(outcome_, race_, WID_STATE)
 geo <- function(outcome_, race_, m) ovl$geography[outcome == outcome_ & race == race_ & grepl(m, model), estimate_per10]
 fin_chk <- function(sp, o) ovl$finance_checks[spec == sp & outcome == o & hazard == "primary_days_atleast_3_hazards"]
 # Between-district (district average) and within-district (yearly deviation) finance estimates, days with 3+ hazards
@@ -337,6 +357,8 @@ fin_bw <- function(o, part = c("between", "within"), model_ = "mundlak") {
   part <- match.arg(part)
   ovl$finance_between_within[model == model_ & outcome == o & hazard == "primary_days_atleast_3_hazards" & startsWith(term, part)]
 }
+# The within-district association when districts are compared within the same state and year, if the results have it
+fin_within_sy <- function(o) { d <- ovl$finance_between_within[outcome == o & hazard == "primary_days_atleast_3_hazards" & startsWith(term, "within") & grepl("state_year", model)]; if (nrow(d) == 1) sprintf(", but the estimate falls to $%.0f (p = %.2f) when we compare districts within the same state and year", d$estimate, d$p) else "" }
 # Districts and students averaging at least 20 smoke days from September to May (same rule as R/15u_planning_numbers.R)
 pn <- if (has_sep_may_map) {
   a <- ovl$district_sep_may[, .(smoke = mean(days_smoke, na.rm = TRUE)), by = .(join_id = as.character(join_id))]
@@ -350,7 +372,7 @@ pn_text <- if (is.null(pn)) "" else pn[, sprintf(" Averaged over %d to %d, distr
 pn_get <- function(m, thr) { d <- ovl$planning_thresholds; if (is.null(d)) return(NULL); d[measure == m & period == TREND_WINDOW & window == "sep_may" & threshold == thr] }
 pn5 <- pn_get("smoke_gt5", 10)
 pn_txt <- if (!is.null(pn5) && nrow(pn5)) sprintf("Averaged over %d to %d, from September to May, %.0f%% of students (%.1f million) attended districts that averaged 10 or more days a year with smoke above 5 µg/m³.", MAIN_START, MAIN_END, pn5$pct_students, pn5$students / 1e6) else ""
-fmt_q <- function(q) if (q < 0.001) "below 0.001" else sprintf("%.2f", q)
+fmt_q <- function(q, digits = 2) if (q < 0.001) "below 0.001" else sprintf("%.*f", digits, q)
 fin_csy <- function(o) ovl$finance_between_within[model == "county_state_year" & outcome == o & hazard == "primary_days_atleast_3_hazards"]
 
 # ------------------------------------------------------------
@@ -370,9 +392,9 @@ ui <- page_navbar(
       div(class = "page-intro",
         div(class = "hero-question mt-3", "Wildfire smoke is the most common climate hazard in U.S. school districts, and districts serving more Hispanic students face more extreme heat."),
         div(class = "page-lede",
-          p(sprintf("We tracked extreme heat, wildfire smoke, high ozone, wildfires and tropical storms across %s U.S. public school districts from %d to %d.",
+          p(sprintf("We tracked extreme heat, wildfire smoke, high ozone, wildfires and strong cyclone winds across %s U.S. public school districts from %d to %d.",
                     format(ov_n_districts, big.mark = ","), MAIN_START, MAIN_END)),
-          p(sprintf("The average district had %.0f days a year with detectable wildfire smoke, and smoke was the only hazard with a clear national increase, mostly after 2020. Hazards overlapped most in the West and in summer. Districts serving more Hispanic students had more extreme heat days and, less certainly, more multi-hazard days than other districts in their state.", wm[window == "calendar", days_smoke])),
+          p(sprintf("The average district had %.0f days a year with detectable wildfire smoke, and smoke was the only hazard whose national increase held under every uncertainty check. Most of that increase came after 2020. Hazards overlapped most in the West and in summer. Districts serving more Hispanic students had more extreme heat days and, less certainly, more multi-hazard days than other districts in their state.", wm[window == "calendar", days_smoke])),
           p("Most of the heat gap fell in summer, while smoke extended into the school year. Relative to average exposure, the heat gap changed much less. Most disparities were much smaller among districts within the same county, and these patterns point to regional planning for school climate adaptation. Our estimates also depend on when exposure is counted, where districts are compared and how gaps are expressed."),
           p("Explore your district's exposure and see how climate hazards relate to school funding, building conditions and educational outcomes."))
       ),
@@ -395,7 +417,7 @@ ui <- page_navbar(
           div(
             selectizeInput("ov_search", NULL, choices = NULL, width = "100%",
                            options = list(placeholder = "Type a school district name")),
-            p(class = "small", "Choose a district to see its full record of extreme heat, wildfire smoke, high ozone, wildfires and tropical storms on the Explore your district page."),
+            p(class = "small", "Choose a district to see its full record of extreme heat, wildfire smoke, high ozone, wildfires and strong cyclone winds on the Explore your district page."),
             p(class = "small text-muted", sprintf("The map shows the average number of days a year with two or more hazards, %s. Click any district to open its record.", MAIN_TEXT)),
             actionButton("ov_open_map", "Open the full map", class = "btn-primary btn-sm")
           ),
@@ -409,7 +431,7 @@ ui <- page_navbar(
             h5("Wildfire smoke was the most common hazard and showed the clearest increase."),
             p(sprintf("The average district experienced %.0f days with detectable wildfire smoke in %d and %.0f in %d.", ov_smoke_start, MAIN_START, ov_smoke_end, MAIN_END)),
             p(paste0(pn_txt, pn_text)),
-            p(class = "small text-muted", "Much of the rise came after 2020, in years covered by a beta release of the smoke data. ", smoke_note),
+            p(class = "small text-muted", "Much of the rise came after 2020. All smoke estimates come from version 2.0 beta of the Childs et al. (2025) data. The same version covers every year from 2006 to 2023, so a change of version does not explain the rise. ", smoke_note),
             actionLink("go_trends", "See how hazards changed over time")),
         div(class = "finding-card",
             h5("Hazards overlapped most in the West and in summer."),
@@ -437,7 +459,7 @@ ui <- page_navbar(
   nav_panel(
     "Explore your district", value = "explore",
     page_intro("Explore climate hazards in your school district",
-      p(sprintf("Search for a school district or select one on the map to see how often it experienced extreme heat, wildfire smoke, high ozone, wildfires and tropical storms between %d and %d. Select a year to explore individual events or view the annual average across the study period.", MAIN_START, MAIN_END)),
+      p(sprintf("Search for a school district or select one on the map to see how often it experienced extreme heat, wildfire smoke, high ozone, wildfires and strong cyclone winds between %d and %d. Select a year to explore individual events or view the annual average across the study period.", MAIN_START, MAIN_END)),
       if (has_sep_may_map) p("Choose September to May to count only the months when school is usually in session.")),
     layout_sidebar(
       sidebar = sidebar(
@@ -455,8 +477,8 @@ ui <- page_navbar(
           open = FALSE,
           accordion_panel(
             "How we measured each hazard",
-            p(class = "small", "Extreme heat uses daily maximum temperature from PRISM at 800 m resolution, averaged over the district's boundary and weighted by the share of each grid cell inside it. Each district's threshold is the 95th percentile of its own May to September daily maximum temperatures from 2010 to 2014, with a floor of 90°F. Because that reference period includes the very hot summers of 2011 and 2012, later years show fewer heat days than a cooler baseline would give."),
-            p(class = "small", "High ozone uses the daily estimates of Liu et al. (2026) on a grid of about 1 km, averaged over the district. Wildfire smoke uses the 10 km estimates of Childs et al. (2022) at the cell containing the district's centroid. Tropical storm days use IBTrACS storm tracks with wind fields modelled by the StormR package. Wildfire burn days use the burn zones mapped by Wilner et al. (2025)."),
+            p(class = "small", "Extreme heat uses daily maximum temperature from PRISM at 800 m resolution, averaged over the district's boundary and weighted by the share of each grid cell inside it. PRISM dates each file by the morning on which its day ends (12:00 UTC), so we assigned each daily maximum to the day before the file's date, when the afternoon high occurred. Each district's threshold is the 95th percentile of its own May to September daily maximum temperatures from 2010 to 2014, with a floor of 90°F. Because that reference period includes the very hot summers of 2011 and 2012, later years show fewer heat days than a cooler baseline would give."),
+            p(class = "small", "High ozone uses the daily estimates of Liu et al. (2026) on a grid of about 1 km, averaged over the district. Wildfire smoke uses the 10 km estimates of Childs et al. (2025), version 2.0 beta, at the cell containing the district's centroid. Cyclone-associated strong-wind days use IBTrACS storm tracks with wind fields modelled by the StormR package. We count a date when modelled winds of at least 18 m/s (about 40 mph) reached some part of the district at an hourly time point and the storm's own recorded maximum wind was also at least 18 m/s in the same hour. This threshold is slightly above the official tropical storm threshold of 34 knots (about 17.5 m/s). We include track points whether or not the storm was classed as tropical at the time. An hourly time point does not show that the wind lasted an hour, and wind in part of a district does not mean that every school was exposed. The measure misses flooding and power outages from cyclones whose winds in the district stayed below the threshold, and all storms that are not in the cyclone track records, such as thunderstorms. The wind model gives no winds beyond 2.5 degrees from the storm's eye (about 280 km from north to south), so we can miss strong winds farther out. IBTrACS records times in UTC, so we converted them to each district's own local clock time, including daylight saving time, before assigning dates. Wildfire burn days use the burn zones mapped by Wilner et al. (2025)."),
             p(class = "small", "We use each year's NCES school district boundaries, except for burn zones, which we match to each district's most recent boundary. ", calendar_note)
           )
         )
@@ -468,9 +490,10 @@ ui <- page_navbar(
   nav_panel(
     "Changes over time", value = "trends",
     page_intro("Wildfire smoke was the most common hazard and the only one that clearly increased",
-      p(sprintf("From %d to %d, the average school district experienced nearly seven additional days with detectable wildfire smoke each year. The increase over %d to %d held under every uncertainty check, although from 2010 to 2020 the rise was small, about 1 day a year, and could not be distinguished from year-to-year variation. Most of the rise came in 2021 to 2023, years covered by a beta release of the smoke data.", MAIN_START, MAIN_END, MAIN_START, MAIN_END)),
+      p(sprintf("From %d to %d, the average school district experienced nearly seven additional days with detectable wildfire smoke each year. The increase over %d to %d held under every uncertainty check, although from 2010 to 2020 the rise was small, about 1 day a year, and could not be distinguished from year-to-year variation. Most of the rise came in 2021 to 2023. All smoke estimates come from version 2.0 beta of the Childs et al. (2025) data. The same version covers every year from 2006 to 2023, so a change of version does not explain the rise.", MAIN_START, MAIN_END, MAIN_START, MAIN_END)),
       p("Trends in extreme heat were more sensitive to the years included. The study began with two exceptionally hot summers in 2011 and 2012, contributing to a slight decline over the full period. Extreme heat increased when we restricted the analysis to 2013-2022."),
-      p("Days with multiple hazards also increased slightly, but this trend is sensitive to the years included and largely reflects the exceptional conditions in 2023. The rise in wildfire smoke is the only trend that remains clear when we allow for weather shared by districts across the country in the same year.")),
+      p(sprintf("Days with two or more hazards show no clear trend from %d to %d. We estimate a rise of %.2f days a year (p = %.3f), which depends on the years included and largely reflects the exceptional conditions in 2023. Among districts whose boundaries barely changed, the estimate falls to %s days a year (p = %s).", MAIN_START, MAIN_END, tr_main("Days with 2+", "slope_days_per_year"), tr_main("Days with 2+", "p_value"), "0.095", "0.20")),
+      p(sprintf("Cyclone-associated strong-wind days are rare, at %.2f a year in the average district, and rose by %.3f days a year (p = %.3f). We find no clear rise from September to May (p = %.2f). The rise in wildfire smoke is the only increase that remains clear when we allow for weather shared by districts across the country in the same year.", wm[window == "calendar", days_tc], tr_main("Cyclone-associated strong", "slope_days_per_year"), tr_main("Cyclone-associated strong", "p_value"), ovl$window_trends[window == "sep_may" & outcome == "Cyclone-associated strong wind", p]))),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
@@ -485,7 +508,7 @@ ui <- page_navbar(
         card(card_header("How has the average district's exposure changed?"), plotlyOutput("tr_nat")),
         card(card_header("Does the trend depend on the years included?"),
              plotlyOutput("tr_win", height = "380px"),
-             note(sprintf("Each bar shows the average yearly change in a district's hazard days, with a 95%% confidence interval, comparing each district with itself over time. Smoke rises in every study period we examined. Heat days rise from %s but dip slightly from %s, because the longer period starts with the hot years 2011 and 2012. Without 2023, the rise in days with two or more hazards is close to flat. Standard errors are clustered by state.", COMPARE_WINDOW, TREND_WINDOW)))
+             note(sprintf("Each bar shows the average yearly change in a district's hazard days, with a 95%% confidence interval, comparing each district with itself over time. Smoke rises in every study period we examined. Heat days rise from %s but dip slightly from %s, because the longer period starts with the hot years 2011 and 2012. Without 2023, days with two or more hazards show almost no change. Standard errors are clustered by state.", COMPARE_WINDOW, TREND_WINDOW)))
       ),
       layout_columns(
         col_widths = c(6, 6),
@@ -517,7 +540,7 @@ ui <- page_navbar(
                     trends$obs_exp_pairs[pair == "heat + smoke", observed_days])),
           p(sprintf("Heat and high ozone coincide less often, on about %.1f days a year, but %.0f times as often as random days of the year would predict, or about %.1f times once we account for the month.",
                     trends$obs_exp_pairs[pair == "heat + ozone", observed_days], trends$obs_exp_pairs[pair == "heat + ozone", ratio], pair_month("heat + ozone"))),
-          note("Tropical storms rarely coincide with the other hazards, so pairs that include them are left out of the chart when they occur on fewer than 0.01 days a year."))
+          note("Cyclone-associated strong winds rarely coincide with the other hazards, so pairs that include them are left out of the chart when they occur on fewer than 0.01 days a year."))
     ),
     section_head("Where are overlapping hazards most common?"),
     layout_columns(
@@ -558,16 +581,17 @@ ui <- page_navbar(
   nav_panel(
     "Who is most exposed?", value = "exposed",
     page_intro("Climate hazards are unevenly distributed across school districts",
-      p("Districts serving larger shares of Hispanic students experienced more extreme heat and more days with multiple hazards. Districts serving larger shares of Black students may have experienced more wildfire smoke, although that estimate is suggestive. Differences in high ozone, tropical storms and wildfire burns were too uncertain to report as findings."),
-      p(sprintf("For each 10-percentage-point increase in a district's share of Hispanic students, districts experienced %.2f more extreme heat days a year than otherwise similar districts in the same state and year. For each 10-point increase in the share of Black students, they experienced %.2f more days with detectable wildfire smoke. The Hispanic heat disparity remains clear under every method we used to estimate uncertainty. The Hispanic multi-hazard disparity is less certain, because it is not significant when we also allow for conditions shared by districts across the country in the same year. The Black smoke disparity is also uncertain and is best read as suggestive.",
-                geo("Heat", "Hispanic", "Main"), geo("Smoke >0 ug/m3", "Black", "Main"))),
+      p("Districts serving larger shares of Hispanic students experienced more extreme heat and more days with multiple hazards. Districts serving larger shares of Black students may have experienced more wildfire smoke, although that estimate is suggestive. Differences in high ozone, cyclone-associated strong wind and wildfire burns were too uncertain to report as findings."),
+      p(sprintf("For each 10-percentage-point increase in a district's share of Hispanic students, districts experienced %.2f more extreme heat days a year than otherwise similar districts in the same state and year. For each 10-point increase in the share of Black students, they experienced %.2f more days with detectable wildfire smoke. The Hispanic heat disparity remains clear under every method we used to estimate uncertainty. The Hispanic multi-hazard disparity is less certain. When we also allow for conditions shared by districts across the country in the same year, it is not significant after correcting for multiple tests (adjusted p = %.3f). The Black smoke disparity is also uncertain and is best read as suggestive.",
+                geo("Heat", "Hispanic", "Main"), geo("Smoke >0 ug/m3", "Black", "Main"),
+                ovl$inference_checks[family == "disparity" & vcov == "state_year_twoway" & outcome == "primary_days_atleast_2_hazards" & term == "pct_hispanic", q])),
       p(sprintf("Most disparities were much smaller among districts within the same county. The Hispanic heat disparity fell to %.3f days per 10 points, no longer distinguishable from zero, and the Black smoke disparity fell to %.3f. Environmental inequality therefore operates at several geographic scales. A disparity that largely disappears within counties can still matter nationally, and its scale suggests which institutions might address it. Within-county comparisons also draw on less variation, so not all of the attenuation necessarily reflects geography. Adjusting for child poverty had little effect on the estimated disparity.",
                 geo("Heat", "Hispanic", "Within county"), geo("Smoke >0 ug/m3", "Black", "Within county"))),
       p(sprintf("We found no clear evidence that these disparities widened between %d and %d. Comparing districts within the same state and year, the Hispanic heat disparity changed by %.3f days a year per 10 points, but this trend is too uncertain to rule out no change. Models that compare districts within states only, without separate annual changes for each state, suggest faster widening.",
                 MAIN_START, MAIN_END, wid("Heat", "Hispanic")))),
     div(class = "caveat-box",
         strong("How to read the estimates. "),
-        "Each estimate gives the extra hazard days a year for each 10-percentage-point increase in a district's share of students in a group, compared with otherwise similar districts in the same state and year. A value of 0.3 means about three more hazard days a year for a district whose share is 100 points higher."),
+        "Each estimate gives the extra hazard days a year for each 10-percentage-point increase in a district's share of students in a group, compared with otherwise similar districts in the same state and year. A value of 0.3 means about three more hazard days a year for a district whose share is 100 points higher. Race shares are shares of students with a reported race."),
     layout_sidebar(
       fillable = FALSE,
       sidebar = sidebar(
@@ -588,9 +612,9 @@ ui <- page_navbar(
       layout_columns(
         col_widths = c(6, 6, 6, 6),
         card(card_header("How does exposure differ by student demographics?"), plotlyOutput("dp_coef"),
-             note("Extra hazard days a year for each 10-percentage-point increase in the group's share of enrollment. Lines show 95% confidence intervals. An interval that crosses zero means we cannot rule out no difference. Standard errors are clustered by state.")),
+             note("Extra hazard days a year for each 10-percentage-point increase in the group's share of students with a reported race. Lines show 95% confidence intervals. An interval that crosses zero means we cannot rule out no difference. Standard errors are clustered by state.")),
         card(card_header("Are exposure disparities widening?"), plotlyOutput("dp_year"),
-             note(paste0("How fast each disparity grew or shrank each year from ", MAIN_TEXT, ", in days per 10 percentage points. Positive values mean the disparity widened. Dark bars compare districts within the same state and year, accounting for population density (main). Light bars compare districts within the same state only, without separate annual changes for each state, and give much larger estimates. Lines show 95% confidence intervals. Standard errors are clustered by state."))),
+             note(paste0("How fast each disparity grew or shrank each year from ", MAIN_TEXT, ", in days per 10 percentage points. Positive values mean the disparity widened. Both sets of bars account for population density. Dark bars compare districts within the same state and year (main). Light bars compare districts within the same state only, without separate annual changes for each state, and give much larger estimates. Lines show 95% confidence intervals. Standard errors are clustered by state."))),
         card(card_header("How much of the disparity reflects geography?"), plotlyOutput("dp_geo", height = "360px"),
              note("The same estimate under three comparisons: districts in the same state (main), districts in the same county, and the main comparison adjusted for child poverty. When the within-county estimate is much smaller, the disparity depends on the geographic scale of comparison.")),
         card(card_header("Where is each disparity largest?"), plotlyOutput("dp_strat", height = "360px"),
@@ -637,7 +661,7 @@ ui <- page_navbar(
     ),
     section_head("How has school-year exposure changed?"),
     card(card_header("Yearly change in hazard days, calendar year compared with September to May"), plotlyOutput("cal_trend", height = "360px"),
-         note("Each bar shows the average yearly change from 2010 to 2023, comparing each district with itself over time. Smoke days rose in both windows. The smoke estimates for 2021 to 2023 come from a beta release of the smoke data.")),
+         note("Each bar shows the average yearly change from 2010 to 2023, comparing each district with itself over time. Smoke days rose in both windows. All smoke estimates come from version 2.0 beta of the Childs et al. (2025) data. The same version covers every year from 2006 to 2023, so a change of version does not explain the rise.")),
     downloadLink("dl_page_calendar", "Download these results (CSV)"),
     div(class = "mb-4")
   ),
@@ -652,8 +676,8 @@ ui <- page_navbar(
                 abs(fin_bw("outlay_capital_total_pp", "between")$estimate))),
       p(sprintf("More exposed districts also tended to collect less local property tax revenue, about $%s less per pupil for each additional day of average exposure, but this estimate is too uncertain to rule out no difference (adjusted p = %s). We found no clear change in property tax revenue within a district in unusually hazardous years.",
                 format(round(abs(fin_bw("rev_local_prop_tax_pp", "between")$estimate)), big.mark = ","), fmt_q(fin_bw("rev_local_prop_tax_pp", "between")$q))),
-      p(sprintf("State aid tells a mixed story. In our main model, each additional day with three or more hazards came with about $%.0f more state aid per pupil, an association we read as suggestive (p = %.3f, adjusted p = %.3f). Within a district, state aid rose by about $%.0f per pupil for each such day above its own average. Across districts the association was uncertain, and the main estimate fell to $%.0f per day (adjusted p = %s) when we compared districts within the same county and allowed each state its own annual changes.",
-                ov_fin[outcome == "rev_state_pp", estimate], ov_fin[outcome == "rev_state_pp", p], ov_fin[outcome == "rev_state_pp", q_bh], fin_bw("rev_state_pp", "within")$estimate, fin_csy("rev_state_pp")$estimate, fmt_q(fin_csy("rev_state_pp")$q))),
+      p(sprintf("State aid tells a mixed story. In our main model, each additional day with three or more hazards came with about $%.0f more state aid per pupil, but this association does not hold after we correct for multiple tests (p = %.3f, adjusted p = %.2f). Within a district, state aid rose by about $%.0f per pupil for each such day above its own average (adjusted p = %s)%s. Across districts the association was uncertain, and the main estimate fell to $%.0f per day (adjusted p = %s) when we compared districts within the same county and allowed each state its own annual changes.",
+                ov_fin[outcome == "rev_state_pp", estimate], ov_fin[outcome == "rev_state_pp", p], ov_fin[outcome == "rev_state_pp", q_bh], fin_bw("rev_state_pp", "within")$estimate, fmt_q(fin_bw("rev_state_pp", "within")$q, 3), fin_within_sy("rev_state_pp"), fin_csy("rev_state_pp")$estimate, fmt_q(fin_csy("rev_state_pp")$q))),
       p("We cluster standard errors by state because districts in the same state share weather events and funding systems. Many finance associations become uncertain under this approach, so we treat these results as exploratory.")),
     caveat_box(strong("Interpreting these results. "), "These comparisons describe differences across school districts. They cannot establish whether environmental hazards caused differences in school funding."),
     navset_card_tab(
@@ -677,7 +701,7 @@ ui <- page_navbar(
         layout_sidebar(
           sidebar = sidebar(
             radioButtons("fc_hazard", "Hazard", c("Days with 3+ hazards" = "primary_days_atleast_3_hazards", "Days with 2+ hazards" = "primary_days_atleast_2_hazards")),
-            note("Each estimate shows how a finance measure per pupil differs with one more hazard day a year, in 2020 dollars, under five comparisons. The main model compares districts within the same state, with year effects. State-by-year effects also absorb statewide changes in each year. County and year effects compare nearby districts in the same county. The last two leave out 2012, which holds 44% of all days with three or more hazards in 2010-2020. Lines show 95% confidence intervals. Standard errors are clustered by state."),
+            note("Each estimate shows how a finance measure per pupil differs with one more hazard day a year, in 2020 dollars, under five comparisons. The main model compares districts within the same state, with year effects. State-by-year effects also absorb statewide changes in each year. County and year effects compare nearby districts in the same county. The last two leave out 2012, which holds ", sprintf("%.0f%%", 100 * dy[year == 2012, sum(at3, na.rm = TRUE)] / dy[year %in% 2010:2020, sum(at3, na.rm = TRUE)]), " of all days with three or more hazards in 2010-2020. Lines show 95% confidence intervals. Standard errors are clustered by state."),
             bh_note
           ),
           plotlyOutput("fc_plot", height = "900px"),
@@ -763,7 +787,7 @@ ui <- page_navbar(
         card(card_header("Share of days at or above 70 ppb at EPA monitors that each product also identified"),
              plotlyOutput("oz_monitor", height = "320px")),
         div(class = "pt-2",
-            p("Liu et al. identified 72% of the days when EPA monitors recorded eight-hour ozone at or above 70 ppb. Wang et al. identified 44% of those days. Across all monitor days, Liu et al. correlates with monitors at 0.98 and Wang et al. at 0.90."),
+            p("Liu et al. identified 65% of the days when EPA monitors recorded eight-hour ozone at or above 70 ppb. Wang et al. identified 41% of those days. Across all monitor days, Liu et al. correlates with monitors at 0.98 and Wang et al. at 0.90."),
             note("We matched each EPA Air Quality System monitor to the grid cell that contains it for 2013, 2017 and 2022."))
       ),
       section_head("Do they identify the same places and trends?"),
@@ -781,7 +805,7 @@ ui <- page_navbar(
              plotlyOutput("oz_scatter", height = "340px"),
              note("Each point is one district. Points above the line have more high ozone days under Liu et al. The two products' district averages correlate at 0.90.")),
         card(card_header("Average high ozone days per district, by year"), plotlyOutput("oz_trend", height = "340px"),
-             note("Wang et al. shows high ozone days creeping up while Liu et al. shows them falling. Averages cover every district in the contiguous US with data in that year."))
+             note("Wang et al. shows high ozone days creeping up while Liu et al. shows them falling. Averages cover every district in the contiguous US with data in that year. Each year about 150 districts have no Wang et al. estimates, and we leave them out instead of counting zero days."))
       ),
       section_head("Do our conclusions change?"),
       card(plotOutput("oz_coefs", height = "780px"),
@@ -792,14 +816,14 @@ ui <- page_navbar(
     if (has_smoke) nav_panel(
       "Wildfire smoke", value = "cmp_smoke",
       page_intro("How consistently do different datasets identify wildfire smoke?",
-        p("Smoke datasets broadly agree on where wildfire smoke is heaviest, but they disagree on how quickly it increased. Childs et al. (2022), our main dataset, shows the fastest rise. The average district had 6 days with smoke above 5 µg/m³ in 2010 and 55 in 2023, while the two Y. Hu et al. products rise less or fall slightly."),
+        p("Smoke datasets broadly agree on where wildfire smoke is heaviest, but they disagree on how quickly it increased. Childs et al. (2025), our main dataset, shows the fastest rise. The average district had 6 days with smoke above 5 µg/m³ in 2010 and 55 in 2023, while the two Y. Hu et al. products rise less or fall slightly."),
         p("Our conclusions about who is exposed hold across datasets. Every product that covers several years finds more smoke in districts serving a larger share of Black students, and every product finds more days with two or more hazards in districts serving larger shares of Hispanic or Black students.")),
       section_head("Which datasets did we compare?"),
       card(tags$table(class = "table table-sm small mb-1",
              tags$thead(tags$tr(tags$th("Product"), tags$th("What it estimates"), tags$th("Grid"), tags$th("Years"), tags$th("Role"), tags$th("Source and license"))),
              tags$tbody(
                tags$tr(tags$td("Childs et al."), tags$td("Wildfire smoke PM₂.₅ from monitors, satellite smoke plumes and machine learning"), tags$td("10 km"), tags$td("2010-2023"), tags$td("Main analysis"),
-                       tags$td(HTML('Childs et al. (2022), <i>Environmental Science & Technology</i> 56, 13607-13621, <a href="https://doi.org/10.1021/acs.est.2c02934" target="_blank">doi:10.1021/acs.est.2c02934</a>'))),
+                       tags$td(HTML('Childs et al. (2022), <i>Environmental Science & Technology</i> 56, 13607-13621, <a href="https://doi.org/10.1021/acs.est.2c02934" target="_blank">doi:10.1021/acs.est.2c02934</a>. Version 2.0 beta: Childs et al. (2025), <i>EarthArXiv</i> preprint, <a href="https://doi.org/10.31223/X57H95" target="_blank">doi:10.31223/X57H95</a>'))),
                tags$tr(tags$td("Hu et al., GFED and QFED"), tags$td("PM₂.₅ from all fires in the emission inventory, including prescribed and agricultural burns, from GEOS-Chem corrected with machine learning. The two versions use different fire emission inventories."), tags$td("0.25 degree (about 25 km)"), tags$td("2010-2023"), tags$td("Sensitivity"),
                        tags$td(HTML('Y. Hu et al. (2025), <i>Earth System Science Data</i> 17, 3741-3756. Data: <a href="https://doi.org/10.5281/zenodo.15493914" target="_blank">doi:10.5281/zenodo.15493914</a> and <a href="https://doi.org/10.5281/zenodo.15496596" target="_blank">doi:10.5281/zenodo.15496596</a>, CC BY 4.0'))),
                tags$tr(tags$td("Wilkins and Connolly, CMAQ"), tags$td("PM₂.₅ from wildfires and prescribed burns, from the EPA CMAQ model"), tags$td("12 km"), tags$td("2010-2018"), tags$td("Sensitivity"),
@@ -840,8 +864,8 @@ ui <- page_navbar(
       ),
       section_head("Do our conclusions change?"),
       card(plotOutput("sm_coefs", height = "1150px"),
-           note("Dots show estimates and lines show 95% confidence intervals. Standard errors are clustered by state. All models use 2010-2018, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. Days with 2+ hazards swap the main smoke measure for the product's days above 5 µg/m³ (for HMS, a medium or heavy plume) and keep heat, ozone, storms and burn zones as they are. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
-           note("How we assign smoke to a district matters little. The centroid cell, the area-weighted mean and the highest-exposure cell rank districts almost identically and give the same trend and disparities."),
+           note("Dots show estimates and lines show 95% confidence intervals. Standard errors are clustered by state. All models use 2010-2018, the years every product covers. Trend models compare each district with itself, and race models compare districts in the same state and year with similar population density, as in the main analysis. Days with 2+ hazards swap the main smoke measure for the product's days above 5 µg/m³ (for HMS, a medium or heavy plume) and keep heat, ozone, cyclone wind and burn zones as they are. The q-value beside each line is the Benjamini-Hochberg adjusted p-value."),
+           note(sprintf("How we assign smoke to a district matters little for the trend and for how districts rank, but it can matter for disparities. The centroid cell, our main method, and the area-weighted mean give nearly the same disparities for days above 5 µg/m³ and for annual mean smoke. They differ for days with any smoke, where the Black disparity is %.2f days per 10 percentage points with our main method and %.2f with the area-weighted mean. The highest-exposure cell gives a larger Black disparity for all three measures, %.1f to %.1f times our main estimate.", sm_black("Centroid", "Smoke days > 0") / 10, sm_black("Area", "Smoke days > 0") / 10, min(sm_black("Highest") / sm_black("Centroid")), max(sm_black("Highest") / sm_black("Centroid")))),
            downloadLink("dl_page_sm", "Download these results (CSV)"))
     ),
 
@@ -908,7 +932,7 @@ ui <- page_navbar(
       col_widths = c(6, 6, 6, 6),
       card(
         card_header("District hazard data, 2010-2023"),
-        p("One row per district and year, with each hazard's days, days with two or more and three or more hazards, enrollment, the share of students in each group, child poverty and revenue per pupil. Revenue covers 2010 to 2020."),
+        p("One row per district and year, with each hazard's days, days with two or more and three or more hazards, the enrollment total each district reports, each group's share of students with a reported race, child poverty and revenue per pupil. Revenue covers 2010 to 2020."),
         selectizeInput("dl_states", "States (leave empty for all)", choices = sort(unique(dy$state)), multiple = TRUE),
         sliderInput("dl_years", "Years", min = 2010, max = 2023, value = c(2010, 2023), sep = "", step = 1),
         textOutput("dl_count"),
@@ -916,7 +940,7 @@ ui <- page_navbar(
       ),
       card(
         card_header("Results tables"),
-        p("The estimates behind each chart, with standard errors, p-values and adjusted p-values."),
+        p("The estimates behind each chart, with standard errors, p-values and adjusted p-values. In the Colorado table of building differences with separate year effects, no_cooling marks schools without central cooling and no_cooling_sens marks schools without refrigerated cooling."),
         selectInput("dl_table", "Table", names(result_tables)),
         downloadButton("dl_results", "Download CSV", class = "mt-2 btn-primary")
       ),
@@ -938,9 +962,9 @@ ui <- page_navbar(
         tags$li("Ozone: Liu, R., Chu, L., Deziel, N. C. & Chen, K. (2026), Environmental Science & Technology 60, 14292-14306. Data on Yale Dataverse (doi:10.60600/YU/M1WT9R) under CC BY 4.0."),
         tags$li("Ozone sensitivity analysis: Wang, R. et al. (2025), Scientific Data 12, 1710. Data on Zenodo (doi:10.5281/zenodo.16683952) under CC BY 4.0."),
         tags$li("Extreme heat: PRISM Climate Group, Oregon State University, daily 800 m maximum temperature. PRISM's terms allow free reproduction and distribution with credit to PRISM, its web address and the date of access."),
-        tags$li("Wildfire smoke: Childs, M. L. et al. (2022), Environmental Science & Technology 56, 13607-13621. Data on Harvard Dataverse (doi:10.7910/DVN/DJVMTV) under CC BY-SA 4.0, so tables that include our smoke values are shared under the same license."),
+        tags$li("Wildfire smoke: Childs, M. L. et al. (2022), Environmental Science & Technology 56, 13607-13621, and Childs, M. et al. (2025), EarthArXiv preprint (doi:10.31223/X57H95). We use version 2.0 beta from the Stanford ECHO Lab. The original 2006 to 2020 release is on Harvard Dataverse (doi:10.7910/DVN/DJVMTV) under CC BY-SA 4.0, so tables that include our smoke values are shared under the same license."),
         tags$li("Wildfire burn zones: Wilner, L. et al. (2025), Scientific Data 12, 1948. Data on Harvard Dataverse (doi:10.7910/DVN/DWILBW) under CC0 1.0."),
-        tags$li("Tropical storms: Knapp, K. R. et al. (2010), Bulletin of the American Meteorological Society 91, 363-376 (IBTrACS, NOAA NCEI, open access), with wind fields from the StormR R package."),
+        tags$li("Cyclone tracks and winds: Knapp, K. R. et al. (2010), Bulletin of the American Meteorological Society 91, 363-376 (IBTrACS, NOAA NCEI, open access), with wind fields from the StormR R package."),
         tags$li("Boundaries, enrollment, poverty and finance: NCES EDGE, the Common Core of Data and Census SAIPE, through the Urban Institute Education Data Portal under the Open Data Commons Attribution License (ODC-By) 1.0."),
         tags$li("Funding gaps: Baker, Bruce D., Di Carlo, Matthew, Srikanth, Ajay, and Weber, Mark A. 2026. School Finance Indicators Database: District Cost Database 2026 (6th Release). Washington, DC: Albert Shanker Institute. Retrieved from: http://www.schoolfinancedata.org. We use these data for non-commercial research under the database's data use agreement. The district file leaves these columns out, so please download them from schoolfinancedata.org. Our results tables include our estimates only."),
         tags$li("Test scores: Reardon, S. F., Fahle, E. M., Ho, A. D., Shear, B. R., Saliba, J., Min, J., Shim, J. & Kalogrides, D. (2026). Stanford Education Data Archive (Version SEDA 2025.2), doi:10.25740/np279jm6134. We use SEDA under its data use agreement and share our model estimates only, not SEDA's district scores."),
@@ -1082,7 +1106,7 @@ server <- function(input, output, session) {
     session$sendCustomMessage("restyle", list(ids = districts$join_id, colors = f$cols))
     leafletProxy("map") |> clearControls() |>
       addLegend("bottomright", pal = f$pal, values = f$v, opacity = 0.9,
-                title = map_legend_title(input$map_hazard, input$map_year, input$map_window %||% "calendar"), labFormat = labelFormat(digits = 1, between = " to "))
+                title = map_legend_title(input$map_hazard, input$map_year, input$map_window %||% "calendar"), labFormat = labelFormat(digits = if (input$map_hazard == "storm") 2 else 1, between = " to "))
   }, ignoreInit = TRUE)
 
   observeEvent(input$map_shape_click, selected(input$map_shape_click$id))
@@ -1149,7 +1173,7 @@ server <- function(input, output, session) {
   })
   # ---------------- Overlapping hazards ----------------
   pair_names <- function(x) {
-    x <- gsub("\\btc\\b", "tropical storm", x)
+    x <- gsub("\\btc\\b", "cyclone-associated strong wind", x)
     x <- gsub("\\bburn\\b", "wildfire burn", x)
     x <- sub("^heat", "extreme heat", x)
     x <- gsub(" \\+ ", " and ", x)
@@ -1196,9 +1220,9 @@ server <- function(input, output, session) {
              legend = list(orientation = "h", y = -0.12),
              shapes = list(list(type = "line", x0 = min(d$year), x1 = max(d$year), y0 = 1, y1 = 1, line = list(dash = "dash", color = "#888888"))))
   })
-  cal_cols <- c(days_heat = "Extreme heat", days_ozone = "High ozone", days_smoke = "Wildfire smoke", days_tc = "Tropical storm",
+  cal_cols <- c(days_heat = "Extreme heat", days_ozone = "High ozone", days_smoke = "Wildfire smoke", days_tc = "Cyclone-associated strong wind",
                 days_burn = "Wildfire burn", days_2plus = "2 or more hazards", days_3plus = "3 or more hazards")
-  cal_outcomes <- c("Heat" = "Extreme heat", "Ozone >=70 ppb" = "High ozone", "Smoke >0 ug/m3" = "Wildfire smoke", "Tropical storm" = "Tropical storm",
+  cal_outcomes <- c("Heat" = "Extreme heat", "Ozone >=70 ppb" = "High ozone", "Smoke >0 ug/m3" = "Wildfire smoke", "Cyclone-associated strong wind" = "Cyclone-associated strong wind",
                     "Wildfire burn" = "Wildfire burn", "At least 2 hazards" = "2 or more hazards", "At least 3 hazards" = "3 or more hazards")
   win_cols <- c(calendar = "#1f5f8b", aug_jun = "#7fb2d5", sep_may = "#d95f02")
   kept_long <- function() {
@@ -1234,8 +1258,9 @@ server <- function(input, output, session) {
     d <- ovl$window_race[term == input$cal_race & window %in% names(cal_windows) & outcome %in% names(cal_outcomes)]
     validate(need(nrow(d) > 0, "No estimates for this group."))
     d[, `:=`(hazard = factor(cal_outcomes[outcome], levels = rev(cal_outcomes)), win = factor(cal_windows[window], levels = rev(cal_windows)))]
+    setorder(d, win)   # plotly takes the error bars in row order, so rows follow the order of the colours
     plot_ly(d, x = ~estimate_per10, y = ~hazard, color = ~win, colors = unname(rev(win_cols)), type = "scatter", mode = "markers",
-            marker = list(size = 9), error_x = list(type = "data", array = 1.96 * d$se_per10),
+            marker = list(size = 9), error_x = list(type = "data", array = ci_half(d$se_per10, d$state_clusters)),
             hoverinfo = "text", hovertext = ~sprintf("%s, %s: %.3f days a year per 10 points (adjusted p %.2g)", hazard, win, estimate_per10, q_bh)) |>
       layout(xaxis = list(title = "Extra hazard days a year per 10-percentage-point increase in enrollment share", zeroline = TRUE),
              yaxis = list(title = ""), legend = list(orientation = "h", y = -0.2, traceorder = "reversed"), margin = list(l = 10))
@@ -1252,8 +1277,9 @@ server <- function(input, output, session) {
   output$cal_trend <- renderPlotly({
     d <- ovl$window_trends[window %in% c("calendar", "sep_may") & outcome %in% names(cal_outcomes)]
     d[, `:=`(hazard = factor(cal_outcomes[outcome], levels = rev(cal_outcomes)), win = factor(cal_windows[window], levels = rev(cal_windows[c("calendar", "sep_may")])))]
+    setorder(d, win)   # plotly takes the error bars in row order, so rows follow the order of the colours
     plot_ly(d, y = ~hazard, x = ~estimate, color = ~win, colors = unname(rev(win_cols[c("calendar", "sep_may")])), type = "bar", orientation = "h",
-            error_x = list(type = "data", array = 1.96 * d$se, color = "#444444"),
+            error_x = list(type = "data", array = ci_half(d$se, d$state_clusters), color = "#444444"),
             hoverinfo = "text", hovertext = ~sprintf("%s, %s: %+.2f days a year", hazard, win, estimate)) |>
       layout(barmode = "group", xaxis = list(title = "Change in days per year"), yaxis = list(title = ""),
              legend = list(orientation = "h", y = -0.2, traceorder = "reversed"), margin = list(l = 10))
@@ -1264,9 +1290,10 @@ server <- function(input, output, session) {
     d <- win[years %in% c(TREND_WINDOW, COMPARE_WINDOW)]
     d[, hazard := factor(hazard, levels = rev(unique(win$hazard)))]
     d[, years := factor(years, levels = c(COMPARE_WINDOW, TREND_WINDOW))]
+    setorder(d, years)   # plotly takes the error bars in row order, so rows follow the order of the colours
     plot_ly(d, y = ~hazard, x = ~slope_days_per_year, color = ~years, colors = c("#9bb8cf", "#1f5f8b"),
             type = "bar", orientation = "h",
-            error_x = list(type = "data", array = 1.96 * d$std_error, color = "#444444"),
+            error_x = list(type = "data", array = ci_half(d$std_error, d$state_clusters), color = "#444444"),
             hovertext = ~sprintf("%s, %s: %+.2f days per year", hazard, years, slope_days_per_year), hoverinfo = "text") |>
       layout(barmode = "group", xaxis = list(title = "Change in days per year", zeroline = TRUE),
              yaxis = list(title = ""), legend = list(orientation = "h", y = 1.08, traceorder = "reversed"),
@@ -1287,11 +1314,11 @@ server <- function(input, output, session) {
     if (m %in% c("state_year_fe", "district_fe")) {
       mn <- if (m == "state_year_fe") "state_year_fe" else "district_fe_state_year_fe"
       d <- disp$race[model_name == mn & outcome == h & group_name == "National" & !grepl(":", term),
-                     .(term, estimate, se = std_error, q = q_bh)]
+                     .(term, estimate, se = std_error, q = q_bh, state_clusters)]
     } else {
       spec_sel <- switch(m, main = "Main: state-year FE + log(pop density)", county = "county FE + state-year FE",
                          poverty = "+ child poverty share", unified = "unified districts only", area = "+ log district area")
-      d <- disp$robust[spec == spec_sel & outcome == h, .(term, estimate, se, q = p)]
+      d <- disp$robust[spec == spec_sel & outcome == h, .(term, estimate, se, q = p, state_clusters)]
     }
     d[, `:=`(estimate = estimate / 10, se = se / 10)]   # per 10 percentage points
     d[, race := race_from_term(term)][!is.na(race)]
@@ -1301,7 +1328,7 @@ server <- function(input, output, session) {
     validate(need(nrow(d) > 0, "No estimates for this combination."))
     d[, group := race_labels[race]]
     plot_ly(d, x = ~estimate, y = ~group, type = "scatter", mode = "markers",
-            error_x = list(type = "data", array = 1.96 * d$se), marker = list(size = 10)) |>
+            error_x = list(type = "data", array = ci_half(d$se, d$state_clusters)), marker = list(size = 10)) |>
       layout(xaxis = list(title = list(text = "Extra hazard days a year per 10 percentage points", standoff = 10), zeroline = TRUE, automargin = TRUE),
              yaxis = list(title = "", automargin = TRUE), margin = list(b = 60, l = 10, r = 20))
   })
@@ -1309,28 +1336,30 @@ server <- function(input, output, session) {
     h <- model_hazard[[input$dp_hazard]]
     specs <- c("Main: state-year FE + log(pop density)" = "Same state (main)", "county FE + state-year FE" = "Same county",
                "+ child poverty share" = "Main, adjusted for child poverty")
-    d <- disp$robust[spec %in% names(specs) & outcome == h, .(term, spec, estimate = estimate / 10, se = se / 10)]
+    d <- disp$robust[spec %in% names(specs) & outcome == h, .(term, spec, estimate = estimate / 10, se = se / 10, state_clusters)]
     d[, race := race_from_term(term)]
     d <- d[!is.na(race)]
     validate(need(nrow(d) > 0, "No estimates for this hazard."))
     d[, group := race_labels[race]]
     d[, comparison := factor(specs[spec], levels = rev(unname(specs)))]
+    setorder(d, comparison)   # plotly takes the error bars in row order, so rows follow the order of the colours
     plot_ly(d, x = ~estimate, y = ~group, color = ~comparison, colors = c("#9bb8cf", "#d95f02", "#1f5f8b"),
             type = "scatter", mode = "markers", marker = list(size = 9),
-            error_x = list(type = "data", array = 1.96 * d$se),
+            error_x = list(type = "data", array = ci_half(d$se, d$state_clusters)),
             hovertext = ~sprintf("%s, %s: %.3f days a year per 10 points", group, comparison, estimate), hoverinfo = "text") |>
       layout(xaxis = list(title = "Extra hazard days a year per 10 percentage points", zeroline = TRUE), yaxis = list(title = ""),
              legend = list(orientation = "h", y = -0.25, traceorder = "reversed"), margin = list(l = 10, r = 20))
   })
   output$dp_year <- renderPlotly({
     h <- model_hazard[[input$dp_hazard]]
-    specs <- c("State-by-year FE + log density" = "Same state and year (main)", "State FE (original)" = "Same state only")
+    specs <- setNames(c("Same state and year (main)", "Same state only"), c("State-by-year FE + log density", WID_STATE))
     d <- ovl$widening[outcome == h & spec %in% names(specs)]
     validate(need(nrow(d) > 0, "No estimates for this hazard."))
     d[, group := c(Hispanic = "Hispanic", Black = "Black", Asian = "Asian", AIAN = "American Indian / Alaska Native")[race]]
     d[, comparison := factor(specs[spec], levels = specs)]
+    setorder(d, comparison)   # plotly takes the error bars in row order, so rows follow the order of the colours
     plot_ly(d, x = ~group, y = ~estimate_per10, color = ~comparison, colors = c("#1f5f8b", "#c6d6e3"), type = "bar",
-            error_y = list(type = "data", array = 1.96 * d$se_per10, color = "#444444"),
+            error_y = list(type = "data", array = ci_half(d$se_per10, d$state_clusters), color = "#444444"),
             hovertext = ~sprintf("%s, %s: %.4f days a year per 10 points (adjusted p %.2g)", group, comparison, estimate_per10, q_bh), hoverinfo = "text") |>
       layout(barmode = "group", yaxis = list(title = "Change in the disparity per year (days per 10 points)"), xaxis = list(title = ""),
              legend = list(orientation = "h", y = -0.2))
@@ -1356,9 +1385,10 @@ server <- function(input, output, session) {
   # ---------------- Finance ----------------
   coef_dot <- function(d, xlab) {
     d[, sig := sig_label(q_bh)]
+    setorder(d, sig)   # plotly takes the error bars in row order, so rows follow the order of the colours
     plot_ly(d, x = ~estimate, y = ~outcome_label, color = ~sig, colors = c("#999999", "#1f5f8b"),
             type = "scatter", mode = "markers", marker = list(size = 10),
-            error_x = list(type = "data", array = 1.96 * d$se, color = "#999999")) |>
+            error_x = list(type = "data", array = ci_half(d$se, d$state_clusters), color = "#999999")) |>
       layout(xaxis = list(title = xlab, zeroline = TRUE), yaxis = list(title = ""),
              legend = list(orientation = "h", x = 0, y = 1.1), margin = list(t = 40))
   }
@@ -1377,7 +1407,7 @@ server <- function(input, output, session) {
     d[, txt := sprintf("%s, %s: %+.1f dollars per pupil (adjusted p %.2g)", outcome_label, comparison, estimate, q)]
     g <- ggplot(d, aes(x = estimate, y = comparison, colour = sig, text = txt)) +
       geom_vline(xintercept = 0, colour = "#bbbbbb") +
-      geom_errorbarh(aes(xmin = estimate - 1.96 * se, xmax = estimate + 1.96 * se), height = 0, colour = "#999999") +
+      geom_errorbarh(aes(xmin = estimate - ci_half(se, state_clusters), xmax = estimate + ci_half(se, state_clusters)), height = 0, colour = "#999999") +
       geom_point(size = 2.6) +
       facet_wrap(~outcome_label, ncol = 1, scales = "free_x") +
       scale_colour_manual(values = c("Does not hold after correction" = "#999999", "Holds after correcting for multiple tests" = "#1f5f8b"), name = NULL) +
@@ -1393,7 +1423,7 @@ server <- function(input, output, session) {
     d[, txt := sprintf("%s, %s: %+.0f dollars per pupil (adjusted p %.2g)", outcome_label, part, estimate, q)]
     g <- ggplot(d, aes(x = estimate, y = outcome_label, colour = part, text = txt)) +
       geom_vline(xintercept = 0, colour = "#bbbbbb") +
-      geom_errorbarh(aes(xmin = estimate - 1.96 * se, xmax = estimate + 1.96 * se), height = 0, position = position_dodge(width = 0.5)) +
+      geom_errorbarh(aes(xmin = estimate - ci_half(se, state_clusters), xmax = estimate + ci_half(se, state_clusters)), height = 0, position = position_dodge(width = 0.5)) +
       geom_point(size = 2.6, position = position_dodge(width = 0.5)) +
       scale_colour_manual(values = c("Between districts (per day of average exposure)" = "#1f5f8b", "Within a district (per extra day in a year)" = "#d95f02"), name = NULL) +
       labs(x = "2020 dollars per pupil", y = NULL) + theme_minimal(base_size = 12)
@@ -1501,8 +1531,8 @@ server <- function(input, output, session) {
 
   output$oz_monitor <- renderPlotly({
     d <- melt(oz$monitor[scope %in% c("CONUS", "West", "South", "Midwest", "Northeast")], id.vars = "scope",
-              measure.vars = c("hit_rate_liu", "hit_rate_wang"), variable.name = "product", value.name = "rate")
-    d[, product := fifelse(product == "hit_rate_liu", "Liu et al.", "Wang et al.")]
+              measure.vars = c("hit_rate_liu_ge70", "hit_rate_wang_ge70"), variable.name = "product", value.name = "rate")
+    d[, product := fifelse(product == "hit_rate_liu_ge70", "Liu et al.", "Wang et al.")]
     d[, scope := factor(fifelse(scope == "CONUS", "All US", scope), levels = c("All US", "West", "South", "Midwest", "Northeast"))]
     plot_ly(d, x = ~scope, y = ~100 * rate, color = ~product, colors = c("#1f5f8b", "#d95f02"), type = "bar",
             text = ~sprintf("%.0f%%", 100 * rate), textposition = "outside", hoverinfo = "text") |>
@@ -1526,7 +1556,7 @@ server <- function(input, output, session) {
       config(displayModeBar = FALSE)
   })
   output$oz_coefs <- renderPlot({
-    d <- copy(oz$coefs)[, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
+    d <- copy(oz$coefs)[, `:=`(lo = estimate - ci_half(se, state_clusters), hi = estimate + ci_half(se, state_clusters),
                               name = factor(oz_names[product], levels = rev(oz_names)))]
     d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
     d[, label := factor(nice_units(label), levels = nice_units(unique(oz$coefs$label)))]
@@ -1614,7 +1644,7 @@ server <- function(input, output, session) {
     })
     output$sm_coefs <- renderPlot({
       lab <- c(sm_names, hms = "NOAA HMS plumes")
-      d <- copy(smk$coefs)[, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
+      d <- copy(smk$coefs)[, `:=`(lo = estimate - ci_half(se, state_clusters), hi = estimate + ci_half(se, state_clusters),
                                  name = factor(lab[product], levels = rev(lab)))]
       d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
       d[, label := factor(nice_units(label), levels = nice_units(unique(smk$coefs$label)))]
@@ -1713,7 +1743,7 @@ server <- function(input, output, session) {
         config(displayModeBar = FALSE)
     })
     output$pm_coefs <- renderPlot({
-      d <- copy(pmk$coefs)[measure %in% names(pm_measures)][, `:=`(lo = estimate - 1.96 * se, hi = estimate + 1.96 * se,
+      d <- copy(pmk$coefs)[measure %in% names(pm_measures)][, `:=`(lo = estimate - ci_half(se, state_clusters), hi = estimate + ci_half(se, state_clusters),
                                                                   name = factor(sub(" \\(main\\)", "", sub("district average", "average", pm_measures[measure])), levels = rev(sub(" \\(main\\)", "", sub("district average", "average", pm_measures)))))]
       d[, qlab := fifelse(q < 0.001, "q<0.001", sprintf("q=%.2g", q))]
       d[, label := factor(nice_units(label), levels = nice_units(unique(pmk$coefs$label)))]
@@ -1760,7 +1790,7 @@ server <- function(input, output, session) {
                note(paste0("We count a campus as having central cooling when it has a chiller, cooling tower, chilled water, a rooftop or packaged unit over 5 tons, a furnace with air conditioning or a similar system. Small split units, window units and kitchen refrigeration do not count. The refrigerated cooling column uses the looser test of any refrigerated system. We group campuses by their district's average hazard days from ", MAIN_TEXT, " or by district demographics. The table shows group shares only."))),
           div(class = "caveat-box",
               h5(style = "font-size: 1.05rem; font-weight: 600;", "When were these campuses assessed?"),
-              p("The state's HVAC inventory reflects assessments from about 2020 to 2024. Most Denver Public Schools campuses were assessed around 2020."),
+              p("The inspection dates in the state's HVAC inventory run from August 2016 to November 2026. For most Denver Public Schools campuses, the state estimated the HVAC systems from models rather than inspecting them, and it dates most of those estimates to 2020."),
               p("Since then, Denver has installed air conditioning in many schools through its 2020 and 2024 bond programs. The inventory therefore likely overstates the current cooling gap in Denver, and it describes conditions at the time of assessment rather than today."),
               p(class = "mb-0", "Campuses exposed to greater heat were somewhat more likely to have central cooling, but this association shrank by more than half after adjusting for elevation."))
         )
@@ -1777,7 +1807,7 @@ server <- function(input, output, session) {
           if (has_state_maps) card(full_screen = TRUE, leafletOutput(paste0(s, "_map"), height = "420px"))
           else card(card_header("District map"), p("The district map for this state will appear once we confirm the terms for sharing the state's facility records. The model results on the right use the full data.")),
           card(card_header(paste0("How facility measures relate to average hazard days, ", MAIN_TEXT)), DTOutput(paste0(s, "_models")),
-               note("Each row compares districts with more and fewer hazard days, accounting for population density and type of place. After correcting for multiple tests, no hazard shows a clear association with facility condition, adequacy or age. Greater smoke exposure showed a modest association with lower facility adequacy before that correction."), bh_note)
+               note("Each row compares districts with more and fewer hazard days, accounting for population density and type of place. After correcting for multiple tests, no hazard shows a clear association with facility condition, adequacy or age. Greater smoke exposure and more days with two or more hazards each showed a modest association with lower facility adequacy before that correction."), bh_note)
         )
       ),
       if (s == "CO") tagList(
@@ -1791,7 +1821,7 @@ server <- function(input, output, session) {
       )
     )
   }
-  output$co_ui <- renderUI(state_ui("CO", "Colorado's statewide assessment rates every public school campus. The state estimates about a third of campuses from models rather than inspecting them, and leaving those campuses out does not change the conclusions. The HVAC measures come from the Colorado Department of Education's district summary, where the condition index divides HVAC repair needs by replacement cost, so higher values mean worse systems."))
+  output$co_ui <- renderUI(state_ui("CO", "Colorado's statewide assessment rates every public school campus. The state estimates about a third of campuses from models rather than inspecting them. Leaving those campuses out does not change our conclusions about facility condition, adequacy or age, but it changes two results for HVAC systems. In districts where inspectors assessed most of the floor area, more wildfire burn days go with higher total HVAC repair needs (adjusted p = 0.0003, compared with 0.35 across all districts), although we find no clear association with repair needs per square foot or per pupil. Among inspected campuses, those in districts with more heat days are more likely to have central cooling (adjusted p = 0.001, compared with 0.60 across all campuses). The HVAC measures come from the Colorado Department of Education's district summary, where the condition index divides HVAC repair needs by replacement cost, so higher values mean worse systems."))
 
   make_state_map <- function(s) {
     renderLeaflet({

@@ -88,6 +88,7 @@ for (h in names(hazards)) {
 A <- rbindlist(A)
 A[, q := p.adjust(p, "BH"), by = .(model, term)]
 A[, `:=`(outcome_label = outcomes[outcome], hazard_label = hazards[hazard])]
+A[, `:=`(lo = estimate - ci_mult(estimate, se, p) * se, hi = estimate + ci_mult(estimate, se, p) * se)]   # 95% intervals
 fwrite(A, file.path(out_f, "finance_between_within.csv"))
 
 # ---------------- B. Inference checks ----------------

@@ -8,6 +8,11 @@
 # ============================================================
 
 source(here::here("R", "00_config.R"))
+
+# The pdf copies of the district maps need about 20 GB of temporary disk space. Only the main analysis uses them, so the alternative
+# settings write the png versions only. SAVE_PDF=1 or SAVE_PDF=0 overrides this.
+SAVE_PDF <- Sys.getenv("SAVE_PDF", if (COEXP_SUBDIR == "coexposure_outputs_liu" && ANALYSIS_WINDOW == "main") "1" else "0") == "1"
+ggsave <- function(filename, ...) if (SAVE_PDF || !grepl("\\.pdf$", filename)) ggplot2::ggsave(filename, ...)
 source(here::here("R", "model_helpers.R"))
 
 # ---------------------------------------------------------------
@@ -1646,11 +1651,11 @@ table_s1 <- dt[
   by = .(year, hazard_count_category)
 ]
 
-# Better: denominator by year
-year_denoms <- dt[, .(n_districts_year = uniqueN(join_id)), by = year]
+# Districts whose heat days are unknown (no baseline) have no hazard count, so they are in neither the categories nor the denominator
+year_denoms <- dt[!is.na(max_hazard_count), .(n_districts_year = uniqueN(join_id)), by = year]
 
 table_s1 <- dt[
-  ,
+  !is.na(max_hazard_count),
   .(n_districts_category = uniqueN(join_id)),
   by = .(year, hazard_count_category)
 ][
@@ -1834,6 +1839,7 @@ table_fe_trends <- rbindlist(lapply(trend_vars, function(v) {
 }), fill = TRUE)
 
 skipped_trend_models_dt <- rbindlist(skipped_trend_models, fill = TRUE)
+if (!ncol(skipped_trend_models_dt)) skipped_trend_models_dt <- data.table(exposure = character(), reason = character())   # none skipped: the file still has to replace an older one
 
 fwrite(table_fe_trends, file.path(out_dir, "Table_S4_panel_FE_annual_trends.csv"))
 fwrite(skipped_trend_models_dt, file.path(out_dir, "Table_S4_panel_FE_annual_trends_skipped.csv"))
@@ -1868,10 +1874,10 @@ dt[
   )
 ]
 
-year_denoms <- dt[, .(n_districts_year = uniqueN(join_id)), by = year]
+year_denoms <- dt[!is.na(max_hazard_count), .(n_districts_year = uniqueN(join_id)), by = year]
 
 fig2_a <- dt[
-  ,
+  !is.na(max_hazard_count),
   .(n_districts = uniqueN(join_id)),
   by = .(year, hazard_count_category)
 ][
@@ -1923,6 +1929,10 @@ fig2_b[
   )
 ]
 
+# Data behind both panels; R/15z combines panel B with the school calendar means
+fwrite(fig2_a, file.path(out_dir, "Figure_2_panel_a_data.csv"))
+fwrite(fig2_b, file.path(out_dir, "Figure_2_panel_b_data.csv"))
+
 # Panel A colors
 panel_a_cols <- c(
   "0 hazards" = "grey65",
@@ -1940,7 +1950,7 @@ panel_b_cols <- c(
 p_a <- ggplot(fig2_a, aes(x = factor(year), y = pct_districts, fill = hazard_count_category)) +
   geom_col(width = 0.82) +
   scale_fill_manual(values = panel_a_cols, drop = FALSE) +
-  scale_y_continuous(labels = percent_format(scale = 1), limits = c(0, 100), expand = c(0, 0)) +
+  scale_y_continuous(labels = percent_format(scale = 1), expand = c(0, 0)) + coord_cartesian(ylim = c(0, 100)) +
   labs(
     title = "A) Extensive margin: maximum annual hazard-count category",
     x = NULL,
@@ -1976,10 +1986,13 @@ p_b <- ggplot(fig2_b, aes(x = year, y = mean_district_days, color = exposure, sh
     panel.grid.minor = element_blank()
   )
 
+# Panel A on its own, for the Supporting Information
+ggsave(file.path(out_dir, "Figure_SI_max_annual_hazard_category.png"), p_a + labs(title = NULL), width = 9, height = 4.8, dpi = 300, bg = "white")
+
 fig2 <- p_a / p_b +
   plot_annotation(
     title = "Extensive and intensive margins of climate hazard co-exposure",
-    subtitle = "Main hazards: extreme heat, ozone >= 70 ppb, wildfire smoke > 0 ug/m3, tropical cyclone exposure, and wildfire burn",
+    subtitle = paste0("Main hazards: extreme heat, ozone >= 70 ppb, wildfire smoke > ", if (SMOKE_MAIN == "gt5") 5 else 0, " ug/m3, cyclone-associated strong wind, and wildfire burn"),
     theme = theme(
       plot.title = element_text(face = "bold", size = 18),
       plot.subtitle = element_text(size = 12)
@@ -2124,7 +2137,7 @@ combo_labels <- function(x) {
     str_replace_all("heat_eh_paper", "Heat") |>
     str_replace_all("ozone_ge140_ugm3", "Ozone >= 70 ppb") |>
     str_replace_all("smoke_gt0", "Smoke > 0") |>
-    str_replace_all("tc_storm_or_hurricane", "Tropical storm") |>
+    str_replace_all("tc_storm_or_hurricane", STORM_LABEL) |>
     str_replace_all("wildfire_burn_any", "Wildfire burn")
 }
 
@@ -2316,7 +2329,7 @@ clean_exposure_label <- function(x) {
     "Ozone >= 70 ppb" = "Ozone ≥ 70 ppb",
     "Wildfire smoke > 0 ug/m3" = "Smoke > 0 μg/m³",
     "Wildfire smoke > 5 ug/m3" = "Smoke > 5 μg/m³",
-    "Tropical cyclone / storm" = "Tropical Storm",
+    "Tropical cyclone / storm" = STORM_LABEL,
     "Wildfire burn" = "Wildfire Burn",
     "At least 2 hazards" = "≥2 hazards",
     "At least 3 hazards" = "≥3 hazards",
@@ -2499,7 +2512,7 @@ label_primary_pair <- function(x) {
     stringr::str_replace_all("heat_eh_paper", "Heat") |>
     stringr::str_replace_all("ozone_ge140_ugm3", "Ozone ≥ 70 ppb") |>
     stringr::str_replace_all("smoke_gt0", "Smoke > 0 μg/m³") |>
-    stringr::str_replace_all("tc_storm_or_hurricane", "Tropical Storm") |>
+    stringr::str_replace_all("tc_storm_or_hurricane", STORM_LABEL) |>
     stringr::str_replace_all("wildfire_burn_any", "Wildfire Burn")
 }
 
@@ -2547,7 +2560,7 @@ label_supp_pair <- function(x) {
     stringr::str_replace_all("heat_eh_paper", "Heat") |>
     stringr::str_replace_all("ozone_ge140_ugm3", "Ozone ≥ 70 ppb") |>
     stringr::str_replace_all("smoke_gt5", "Smoke > 5 μg/m³") |>
-    stringr::str_replace_all("tc_hurricane", "Hurricane") |>
+    stringr::str_replace_all("tc_hurricane", "Cyclone-associated hurricane-force wind") |>
     stringr::str_replace_all("wildfire_burn_any", "Wildfire Burn")
 }
 
@@ -2644,7 +2657,7 @@ table_s7_vars <- c(
   "Heat (days)" = "days_heat_eh_paper",
   "Ozone ≥ 70 ppb (days)" = "days_ozone_ge140_ugm3",
   "Wildfire smoke > 0 μg/m³ (days)" = "days_smoke_gt0",
-  "Tropical storm (days)" = tc_var,
+  "Cyclone-associated strong wind (days)" = tc_var,
   "Wildfire burn (days)" = "days_wildfire_burn_any",
   "≥2 hazards (days)" = "primary_days_atleast_2_hazards",
   "≥3 hazards (days)" = "primary_days_atleast_3_hazards"
@@ -2747,7 +2760,7 @@ if (requireNamespace("officer", quietly = TRUE) &&
   doc <- add_table(
     doc,
     paste0("Table S5. Supplementary pairwise co-exposures, ", WINDOW_LABEL, ""),
-    "Supplementary definitions include smoke >5 μg/m³ and hurricane exposure.",
+    "Supplementary definitions include smoke >5 μg/m³ and cyclone-associated hurricane-force wind.",
     table_s5_word
   )
 
@@ -2779,8 +2792,8 @@ cat("TSV files can be opened or copied directly into Word.\n")
 # DISTRICT-DAY HAZARD OVERLAP TABLES + FIGURES
 # CONTIGUOUS U.S. + DC ONLY
 # Adds primary + sensitivity specific 3+ hazard-combination maps
-# Primary: smoke >0 + tropical storm
-# Sensitivity: smoke >5 + hurricane
+# Primary: smoke >0 + cyclone-associated strong wind
+# Sensitivity: smoke >5 + cyclone-associated hurricane-force wind
 # Shows zero-day combinations as blank maps
 # Removes Alaska, Hawaii, Puerto Rico from annual, daily, and map data
 # ============================================================
@@ -3153,7 +3166,7 @@ if (is.na(nces_col)) {
 annual_dt[, nces_urbanicity_4cat := standardize_nces_4cat(get(nces_col))]
 
 enroll_col <- pick_first(
-  c("race_total_enrollment_race_sum", "total_enrollment_race_sum", "total_enrollment",
+  c("enrollment_total", "race_total_enrollment_race_sum", "total_enrollment_race_sum", "total_enrollment",
     "enrollment", "membership", "students", "dcd_enroll"),
   names(annual_dt)
 )
@@ -3223,7 +3236,7 @@ annual_main_hazards <- c(
   "Heat" = "days_heat_eh_paper",
   "Ozone >=70 ppb" = "days_ozone_ge140_ugm3",
   "Smoke >0 ug/m3" = "days_smoke_gt0",
-  "Tropical Storm" = "days_tc_storm_or_hurricane",
+  "Cyclone-associated Strong Wind" = "days_tc_storm_or_hurricane",
   "Wildfire Burn" = "days_wildfire_burn_any"
 )
 
@@ -3234,7 +3247,7 @@ if (length(missing_annual_main) > 0) {
 
 annual_supp_hazards <- c(
   "Smoke >5 ug/m3" = "days_smoke_gt5",
-  "Hurricane" = "days_tc_hurricane"
+  "Cyclone-associated Hurricane-force Wind" = "days_tc_hurricane"
 )
 annual_supp_hazards <- annual_supp_hazards[annual_supp_hazards %in% names(annual_dt)]
 
@@ -3253,98 +3266,98 @@ annual_main_pairs <- c(
   "Smoke >0 ug/m3 + Wildfire Burn" = "primary_smoke_gt0__and__wildfire_burn_any",
   "Heat + Wildfire Burn" = "primary_heat_eh_paper__and__wildfire_burn_any",
   "Ozone >=70 ppb + Wildfire Burn" = "primary_ozone_ge140_ugm3__and__wildfire_burn_any",
-  "Smoke >0 ug/m3 + Tropical Storm" = "primary_smoke_gt0__and__tc_storm_or_hurricane",
-  "Heat + Tropical Storm" = "primary_heat_eh_paper__and__tc_storm_or_hurricane",
-  "Ozone >=70 ppb + Tropical Storm" = "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane",
-  "Tropical Storm + Wildfire Burn" = "primary_tc_storm_or_hurricane__and__wildfire_burn_any"
+  "Smoke >0 ug/m3 + Cyclone-associated Strong Wind" = "primary_smoke_gt0__and__tc_storm_or_hurricane",
+  "Heat + Cyclone-associated Strong Wind" = "primary_heat_eh_paper__and__tc_storm_or_hurricane",
+  "Ozone >=70 ppb + Cyclone-associated Strong Wind" = "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane",
+  "Cyclone-associated Strong Wind + Wildfire Burn" = "primary_tc_storm_or_hurricane__and__wildfire_burn_any"
 )
 annual_main_pairs <- annual_main_pairs[annual_main_pairs %in% names(annual_dt)]
 
 annual_supp_pairs <- c(
   "Heat + Smoke >5 ug/m3" = "supp_heat_eh_paper__and__smoke_gt5",
   "Smoke >5 ug/m3 + Ozone >=70 ppb" = "supp_smoke_gt5__and__ozone_ge140_ugm3",
-  "Heat + Hurricane" = "supp_heat_eh_paper__and__tc_hurricane",
-  "Smoke >5 ug/m3 + Hurricane" = "supp_smoke_gt5__and__tc_hurricane",
-  "Ozone >=70 ppb + Hurricane" = "supp_ozone_ge140_ugm3__and__tc_hurricane",
+  "Heat + Cyclone-associated Hurricane-force Wind" = "supp_heat_eh_paper__and__tc_hurricane",
+  "Smoke >5 ug/m3 + Cyclone-associated Hurricane-force Wind" = "supp_smoke_gt5__and__tc_hurricane",
+  "Ozone >=70 ppb + Cyclone-associated Hurricane-force Wind" = "supp_ozone_ge140_ugm3__and__tc_hurricane",
   "Smoke >5 ug/m3 + Wildfire Burn" = "supp_smoke_gt5__and__wildfire_burn_any",
-  "Hurricane + Wildfire Burn" = "supp_tc_hurricane__and__wildfire_burn_any"
+  "Cyclone-associated Hurricane-force Wind + Wildfire Burn" = "supp_tc_hurricane__and__wildfire_burn_any"
 )
 annual_supp_pairs <- annual_supp_pairs[annual_supp_pairs %in% names(annual_dt)]
 
 annual_main_threeplus <- c(
-  "Heat + Ozone >=70 ppb + Tropical Storm" =
+  "Heat + Ozone >=70 ppb + Cyclone-associated Strong Wind" =
     "primary_heat_eh_paper__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane",
   "Heat + Ozone >=70 ppb + Wildfire Burn" =
     "primary_heat_eh_paper__and__ozone_ge140_ugm3__and__wildfire_burn_any",
   "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb" =
     "primary_heat_eh_paper__and__smoke_gt0__and__ozone_ge140_ugm3",
-  "Heat + Smoke >0 ug/m3 + Tropical Storm" =
+  "Heat + Smoke >0 ug/m3 + Cyclone-associated Strong Wind" =
     "primary_heat_eh_paper__and__smoke_gt0__and__tc_storm_or_hurricane",
   "Heat + Smoke >0 ug/m3 + Wildfire Burn" =
     "primary_heat_eh_paper__and__smoke_gt0__and__wildfire_burn_any",
-  "Heat + Tropical Storm + Wildfire Burn" =
+  "Heat + Cyclone-associated Strong Wind + Wildfire Burn" =
     "primary_heat_eh_paper__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Ozone >=70 ppb + Tropical Storm + Wildfire Burn" =
+  "Ozone >=70 ppb + Cyclone-associated Strong Wind + Wildfire Burn" =
     "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Smoke >0 ug/m3 + Ozone >=70 ppb + Tropical Storm" =
+  "Smoke >0 ug/m3 + Ozone >=70 ppb + Cyclone-associated Strong Wind" =
     "primary_smoke_gt0__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane",
   "Smoke >0 ug/m3 + Ozone >=70 ppb + Wildfire Burn" =
     "primary_smoke_gt0__and__ozone_ge140_ugm3__and__wildfire_burn_any",
-  "Smoke >0 ug/m3 + Tropical Storm + Wildfire Burn" =
+  "Smoke >0 ug/m3 + Cyclone-associated Strong Wind + Wildfire Burn" =
     "primary_smoke_gt0__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb + Tropical Storm" =
+  "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb + Cyclone-associated Strong Wind" =
     "primary_heat_eh_paper__and__smoke_gt0__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane",
   "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb + Wildfire Burn" =
     "primary_heat_eh_paper__and__smoke_gt0__and__ozone_ge140_ugm3__and__wildfire_burn_any",
-  "Heat + Smoke >0 ug/m3 + Tropical Storm + Wildfire Burn" =
+  "Heat + Smoke >0 ug/m3 + Cyclone-associated Strong Wind + Wildfire Burn" =
     "primary_heat_eh_paper__and__smoke_gt0__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Heat + Ozone >=70 ppb + Tropical Storm + Wildfire Burn" =
+  "Heat + Ozone >=70 ppb + Cyclone-associated Strong Wind + Wildfire Burn" =
     "primary_heat_eh_paper__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Smoke >0 ug/m3 + Ozone >=70 ppb + Tropical Storm + Wildfire Burn" =
+  "Smoke >0 ug/m3 + Ozone >=70 ppb + Cyclone-associated Strong Wind + Wildfire Burn" =
     "primary_smoke_gt0__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane__and__wildfire_burn_any",
-  "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb + Tropical Storm + Wildfire Burn" =
+  "Heat + Smoke >0 ug/m3 + Ozone >=70 ppb + Cyclone-associated Strong Wind + Wildfire Burn" =
     "primary_heat_eh_paper__and__smoke_gt0__and__ozone_ge140_ugm3__and__tc_storm_or_hurricane__and__wildfire_burn_any"
 )
 annual_main_threeplus <- annual_main_threeplus[annual_main_threeplus %in% names(annual_dt)]
 
 annual_supp_threeplus <- c(
-  "Heat + Ozone >=70 ppb + Hurricane" =
+  "Heat + Ozone >=70 ppb + Cyclone-associated Hurricane-force Wind" =
     "supp_heat_eh_paper__and__ozone_ge140_ugm3__and__tc_hurricane",
   "Heat + Ozone >=70 ppb + Wildfire Burn" =
     "supp_heat_eh_paper__and__ozone_ge140_ugm3__and__wildfire_burn_any",
   "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb" =
     "supp_heat_eh_paper__and__smoke_gt5__and__ozone_ge140_ugm3",
-  "Heat + Smoke >5 ug/m3 + Hurricane" =
+  "Heat + Smoke >5 ug/m3 + Cyclone-associated Hurricane-force Wind" =
     "supp_heat_eh_paper__and__smoke_gt5__and__tc_hurricane",
   "Heat + Smoke >5 ug/m3 + Wildfire Burn" =
     "supp_heat_eh_paper__and__smoke_gt5__and__wildfire_burn_any",
-  "Heat + Hurricane + Wildfire Burn" =
+  "Heat + Cyclone-associated Hurricane-force Wind + Wildfire Burn" =
     "supp_heat_eh_paper__and__tc_hurricane__and__wildfire_burn_any",
-  "Ozone >=70 ppb + Hurricane + Wildfire Burn" =
+  "Ozone >=70 ppb + Cyclone-associated Hurricane-force Wind + Wildfire Burn" =
     "supp_ozone_ge140_ugm3__and__tc_hurricane__and__wildfire_burn_any",
-  "Smoke >5 ug/m3 + Ozone >=70 ppb + Hurricane" =
+  "Smoke >5 ug/m3 + Ozone >=70 ppb + Cyclone-associated Hurricane-force Wind" =
     "supp_smoke_gt5__and__ozone_ge140_ugm3__and__tc_hurricane",
   "Smoke >5 ug/m3 + Ozone >=70 ppb + Wildfire Burn" =
     "supp_smoke_gt5__and__ozone_ge140_ugm3__and__wildfire_burn_any",
-  "Smoke >5 ug/m3 + Hurricane + Wildfire Burn" =
+  "Smoke >5 ug/m3 + Cyclone-associated Hurricane-force Wind + Wildfire Burn" =
     "supp_smoke_gt5__and__tc_hurricane__and__wildfire_burn_any",
-  "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb + Hurricane" =
+  "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb + Cyclone-associated Hurricane-force Wind" =
     "supp_heat_eh_paper__and__smoke_gt5__and__ozone_ge140_ugm3__and__tc_hurricane",
   "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb + Wildfire Burn" =
     "supp_heat_eh_paper__and__smoke_gt5__and__ozone_ge140_ugm3__and__wildfire_burn_any",
-  "Heat + Smoke >5 ug/m3 + Hurricane + Wildfire Burn" =
+  "Heat + Smoke >5 ug/m3 + Cyclone-associated Hurricane-force Wind + Wildfire Burn" =
     "supp_heat_eh_paper__and__smoke_gt5__and__tc_hurricane__and__wildfire_burn_any",
-  "Heat + Ozone >=70 ppb + Hurricane + Wildfire Burn" =
+  "Heat + Ozone >=70 ppb + Cyclone-associated Hurricane-force Wind + Wildfire Burn" =
     "supp_heat_eh_paper__and__ozone_ge140_ugm3__and__tc_hurricane__and__wildfire_burn_any",
-  "Smoke >5 ug/m3 + Ozone >=70 ppb + Hurricane + Wildfire Burn" =
+  "Smoke >5 ug/m3 + Ozone >=70 ppb + Cyclone-associated Hurricane-force Wind + Wildfire Burn" =
     "supp_smoke_gt5__and__ozone_ge140_ugm3__and__tc_hurricane__and__wildfire_burn_any",
-  "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb + Hurricane + Wildfire Burn" =
+  "Heat + Smoke >5 ug/m3 + Ozone >=70 ppb + Cyclone-associated Hurricane-force Wind + Wildfire Burn" =
     "supp_heat_eh_paper__and__smoke_gt5__and__ozone_ge140_ugm3__and__tc_hurricane__and__wildfire_burn_any"
 )
 annual_supp_threeplus <- annual_supp_threeplus[annual_supp_threeplus %in% names(annual_dt)]
 
 daily_primary_terms <- c(
-  "Tropical Storm" = "tc_storm_or_hurricane",
+  "Cyclone-associated Strong Wind" = "tc_storm_or_hurricane",
   "Heat" = "heat_eh_paper",
   "Wildfire Smoke >0" = "smoke_gt0",
   "Wildfire Burn" = "wildfire_burn_any",
@@ -3363,21 +3376,21 @@ daily_primary_pairs <- c(
   "Smoke >0 ug/m3 + Wildfire Burn" = "primary_smoke_gt0__and__wildfire_burn_any",
   "Heat + Wildfire Burn" = "primary_heat_eh_paper__and__wildfire_burn_any",
   "Ozone >=70 ppb + Wildfire Burn" = "primary_ozone_ge140_ugm3__and__wildfire_burn_any",
-  "Smoke >0 ug/m3 + Tropical Storm" = "primary_smoke_gt0__and__tc_storm_or_hurricane",
-  "Heat + Tropical Storm" = "primary_heat_eh_paper__and__tc_storm_or_hurricane",
-  "Ozone >=70 ppb + Tropical Storm" = "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane",
-  "Tropical Storm + Wildfire Burn" = "primary_tc_storm_or_hurricane__and__wildfire_burn_any"
+  "Smoke >0 ug/m3 + Cyclone-associated Strong Wind" = "primary_smoke_gt0__and__tc_storm_or_hurricane",
+  "Heat + Cyclone-associated Strong Wind" = "primary_heat_eh_paper__and__tc_storm_or_hurricane",
+  "Ozone >=70 ppb + Cyclone-associated Strong Wind" = "primary_ozone_ge140_ugm3__and__tc_storm_or_hurricane",
+  "Cyclone-associated Strong Wind + Wildfire Burn" = "primary_tc_storm_or_hurricane__and__wildfire_burn_any"
 )
 daily_primary_pairs <- daily_primary_pairs[daily_primary_pairs %in% names(daily_dt)]
 
 daily_supp_pairs <- c(
   "Heat + Smoke >5 ug/m3" = "supp_heat_eh_paper__and__smoke_gt5",
   "Smoke >5 ug/m3 + Ozone >=70 ppb" = "supp_smoke_gt5__and__ozone_ge140_ugm3",
-  "Heat + Hurricane" = "supp_heat_eh_paper__and__tc_hurricane",
-  "Smoke >5 ug/m3 + Hurricane" = "supp_smoke_gt5__and__tc_hurricane",
-  "Ozone >=70 ppb + Hurricane" = "supp_ozone_ge140_ugm3__and__tc_hurricane",
+  "Heat + Cyclone-associated Hurricane-force Wind" = "supp_heat_eh_paper__and__tc_hurricane",
+  "Smoke >5 ug/m3 + Cyclone-associated Hurricane-force Wind" = "supp_smoke_gt5__and__tc_hurricane",
+  "Ozone >=70 ppb + Cyclone-associated Hurricane-force Wind" = "supp_ozone_ge140_ugm3__and__tc_hurricane",
   "Smoke >5 ug/m3 + Wildfire Burn" = "supp_smoke_gt5__and__wildfire_burn_any",
-  "Hurricane + Wildfire Burn" = "supp_tc_hurricane__and__wildfire_burn_any"
+  "Cyclone-associated Hurricane-force Wind + Wildfire Burn" = "supp_tc_hurricane__and__wildfire_burn_any"
 )
 daily_supp_pairs <- daily_supp_pairs[daily_supp_pairs %in% names(daily_dt)]
 
@@ -3658,6 +3671,11 @@ districts_sf <- districts_sf[!duplicated(districts_sf$join_id), ]
 districts_map_sf <- districts_sf[, "join_id"]
 us_outline <- make_outline_sf(districts_sf)
 
+# A total is unknown (NA) for a district with no known value in any year, and is drawn in grey, not as zero
+known_sum <- function(x) if (all(is.na(x))) NA_real_ else sum(x, na.rm = TRUE)
+unknown_layer <- function(d) if (anyNA(d$days)) geom_sf(data = d[is.na(d$days), ], fill = "grey70", colour = NA)
+UNKNOWN_NOTE <- "White: no days. Grey: not known, because the district has no heat baseline."
+
 map_total_one <- function(var_map, map_label) {
   if (length(var_map) == 0) return(data.table())
 
@@ -3666,7 +3684,7 @@ map_total_one <- function(var_map, map_label) {
 
     annual_dt[
       ,
-      .(days = sum(safe_num(get(v)), na.rm = TRUE)),
+      .(days = known_sum(safe_num(get(v)))),
       by = join_id
     ][
       ,
@@ -3726,8 +3744,6 @@ save_map_pages <- function(
     all.x = TRUE
   )
 
-  full_grid[is.na(days), days := 0]
-
   sf_dt <- merge(
     districts_map_sf,
     as.data.frame(full_grid),
@@ -3736,7 +3752,7 @@ save_map_pages <- function(
   )
 
   sf_dt$days_plot <- sf_dt$days
-  sf_dt$days_plot[sf_dt$days_plot == 0] <- NA_real_
+  sf_dt$days_plot[which(sf_dt$days_plot == 0)] <- NA_real_
 
   page_id <- ceiling(seq_along(levels_use) / per_page)
   pages <- split(levels_use, page_id)
@@ -3752,6 +3768,7 @@ save_map_pages <- function(
 
     p <- ggplot() +
       geom_sf(data = dsub, aes(fill = days_plot), linewidth = 0) +
+      unknown_layer(dsub) +
       geom_sf(data = us_outline, fill = NA, color = "grey35", linewidth = 0.18) +
       facet_wrap(~subset_name_wrapped, ncol = ncol) +
       scale_fill_viridis_c(
@@ -3783,6 +3800,7 @@ save_map_pages <- function(
         d1 <- dsub[dsub$subset_name == lv, ]
         ggplot() +
           geom_sf(data = d1, aes(fill = days_plot), linewidth = 0) +
+          unknown_layer(d1) +
           geom_sf(data = us_outline, fill = NA, color = "grey35", linewidth = 0.18) +
           scale_fill_viridis_c(option = "magma", trans = "sqrt", na.value = "white", labels = comma,
                                # Two or three round breaks, so labels do not crowd at the top of
@@ -3818,7 +3836,7 @@ save_map_pages(
   single_map_dt,
   file.path(fig_dir, "figureS1_total_single_hazard_days"),
   paste0("Total individual hazard days by district, ", WINDOW_LABEL, ""),
-  "Contiguous U.S. and DC",
+  paste("Contiguous U.S. and DC.", UNKNOWN_NOTE),
   per_page = 8,
   ncol = 3,
   width = 13.5,
@@ -3831,7 +3849,7 @@ save_map_pages(
   primary_pair_map_dt,
   file.path(fig_dir, "figureS2_total_pairwise_overlap_days_primary"),
   paste0("Total pairwise overlap days by district, ", WINDOW_LABEL, ""),
-  "Primary definitions: smoke >0 µg/m3 and tropical storm exposure. Contiguous U.S. + DC only.",
+  paste0("Primary definitions: smoke >", if (SMOKE_MAIN == "gt5") 5 else 0, " µg/m3 and cyclone-associated strong wind. Contiguous U.S. + DC only. ", UNKNOWN_NOTE),
   per_page = 10,
   ncol = 4,
   width = 15.5,
@@ -3843,7 +3861,7 @@ save_map_pages(
   supp_pair_map_dt,
   file.path(fig_dir, "figureS3_total_pairwise_overlap_days_sensitivity"),
   paste0("Total pairwise overlap days by district, ", WINDOW_LABEL, ""),
-  "Sensitivity definitions: smoke >5 µg/m3 and hurricane exposure. Contiguous U.S. + DC only.",
+  paste("Sensitivity definitions: smoke >5 µg/m3 and cyclone-associated hurricane-force wind. Contiguous U.S. + DC only.", UNKNOWN_NOTE),
   per_page = 10,
   ncol = 4,
   width = 15.5,
@@ -3855,7 +3873,7 @@ save_map_pages(
   threeplus_aggregate_map_dt,
   file.path(fig_dir, "figureS4_total_threeplus_overlap_days_aggregate"),
   paste0("Total aggregate 3+ overlap days by district, ", WINDOW_LABEL, ""),
-  "Contiguous U.S. + DC only; aggregate 3+ co-exposure columns.",
+  paste("Contiguous U.S. + DC only; aggregate 3+ co-exposure columns.", UNKNOWN_NOTE),
   per_page = 4,
   ncol = 2,
   width = 14,
@@ -3910,14 +3928,14 @@ make_all_nonzero_specific_3plus_map <- function(
   map_dt <- annual_dt[
     ,
     .(
-      all_nonzero_specific_3plus_days = rowSums(.SD, na.rm = TRUE)
+      all_nonzero_specific_3plus_days = rowSums(.SD)
     ),
     by = join_id,
     .SDcols = nonzero_vars
   ][
     ,
     .(
-      days = sum(all_nonzero_specific_3plus_days, na.rm = TRUE)
+      days = known_sum(all_nonzero_specific_3plus_days)
     ),
     by = join_id
   ]
@@ -3936,11 +3954,11 @@ make_all_nonzero_specific_3plus_map <- function(
     all.x = TRUE
   )
 
-  map_sf$days[is.na(map_sf$days)] <- 0
-  map_sf$days_plot[is.na(map_sf$days_plot) | map_sf$days == 0] <- NA_real_
+  map_sf$days_plot[which(map_sf$days == 0)] <- NA_real_
 
   p <- ggplot() +
     geom_sf(data = map_sf, aes(fill = days_plot), linewidth = 0) +
+    unknown_layer(map_sf) +
     geom_sf(data = us_outline, fill = NA, color = "grey35", linewidth = 0.18) +
     scale_fill_viridis_c(
       option = "magma",
@@ -4009,7 +4027,7 @@ primary_specific_3plus_single_map <- make_all_nonzero_specific_3plus_map(
   map_label = "Primary specific 3+ combinations",
   out_stub = "figureS5_all_nonzero_specific_3plus_days_primary_single_map",
   title_text = paste0("Total specific 3+ hazard overlap days by district, ", WINDOW_LABEL, ""),
-  subtitle_text = "Contiguous U.S. + DC only; sums all nonzero specific 3+ primary hazard combinations. White districts had zero days."
+  subtitle_text = paste0("Contiguous U.S. + DC only; sums all nonzero specific 3+ primary hazard combinations. ", UNKNOWN_NOTE)
 )
 
 sensitivity_specific_3plus_single_map <- make_all_nonzero_specific_3plus_map(
@@ -4017,7 +4035,7 @@ sensitivity_specific_3plus_single_map <- make_all_nonzero_specific_3plus_map(
   map_label = "Sensitivity specific 3+ combinations",
   out_stub = "figureS5b_all_nonzero_specific_3plus_days_sensitivity_single_map",
   title_text = paste0("Total specific 3+ hazard overlap days by district, ", WINDOW_LABEL, ""),
-  subtitle_text = "Sensitivity definitions: smoke >5 µg/m3 and hurricane exposure. White districts had zero days."
+  subtitle_text = paste0("Sensitivity definitions: smoke >5 µg/m3 and cyclone-associated hurricane-force wind. ", UNKNOWN_NOTE)
 )
 
 # ------------------------------------------------------------
@@ -4042,6 +4060,7 @@ if (length(top_primary_pairs) > 0 && nrow(fig_main_dt) > 0) {
 
     ggplot() +
       geom_sf(data = dsub, aes(fill = days), linewidth = 0) +
+      unknown_layer(dsub) +
       geom_sf(data = outline_sf, fill = NA, color = "grey35", linewidth = 0.18) +
       facet_wrap(~year, ncol = 5) +
       scale_fill_viridis_c(option = "magma", trans = "sqrt", na.value = "white", labels = comma) +
@@ -4066,7 +4085,7 @@ if (length(top_primary_pairs) > 0 && nrow(fig_main_dt) > 0) {
     p_main <- p_main_1 / p_main_2 +
       plot_annotation(
         title = "Spatial distribution of the most common pairwise hazard overlaps by year",
-        subtitle = paste0("Contiguous U.S. and DC, main hazards, ", WINDOW_LABEL, ""),
+        subtitle = paste0("Contiguous U.S. and DC, main hazards, ", WINDOW_LABEL, ". Grey: not known, because the district has no heat baseline."),
         theme = theme(
           plot.title = element_text(face = "bold", size = 14),
           plot.subtitle = element_text(size = 11)

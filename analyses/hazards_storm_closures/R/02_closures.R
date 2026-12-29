@@ -16,7 +16,7 @@
 source(file.path(Sys.getenv("SC_DIR", "~/Downloads/hazards_storm_closures"), "R", "00_config.R")); options(width = 200)
 # ---- CCD school directory, falls 2011-2018 (from the bulk file downloaded for hazards_national_schools) ----
 f <- file.path(DERIVED_DIR, "ccd_schools_2011_2018.fst")
-if (!file.exists(f)) { z <- fread(file.path(CCD_DIR, "schools_ccd_directory.csv"), select = c("year", "ncessch", "leaid", "lea_name", "school_name", "fips", "enrollment", "urban_centric_locale", "school_status"), colClasses = list(character = c("ncessch", "leaid")))[year %in% 2011:2018]
+if (!cache_ok(f, file.path(CCD_DIR, "schools_ccd_directory.csv"))) { z <- fread(file.path(CCD_DIR, "schools_ccd_directory.csv"), select = c("year", "ncessch", "leaid", "lea_name", "school_name", "fips", "enrollment", "urban_centric_locale", "school_status"), colClasses = list(character = c("ncessch", "leaid")))[year %in% 2011:2018]
   z[, `:=`(ncessch = pad(ncessch, 12), leaid = pad(leaid, 7), enrollment = fifelse(enrollment >= 0, enrollment, NA_integer_))]; write_fst(z, f) }
 S <- read_fst(f, as.data.table = TRUE); S <- S[!school_status %in% c(2, 6, 7)]      # closed, inactive, future
 L <- S[!is.na(leaid), .(schools = .N, students = sum(enrollment, na.rm = TRUE)), by = .(leaid, fall = year)]

@@ -10,7 +10,7 @@
 # ============================================================
 source(file.path(Sys.getenv("HN_DIR", "~/Downloads/hazards_national_schools"), "R", "00_config.R"))
 suppressPackageStartupMessages({ library(fst); library(fixest) }); options(width = 230); setFixest_nthreads(4)
-MODE <- Sys.getenv("MODE", "new"); CO <- path.expand("~/Downloads/hazards_outcomes_colorado"); HN_DER <- DERIVED_DIR
+MODE <- Sys.getenv("MODE", "new"); CO <- path.expand(Sys.getenv("CO_DIR", "~/Downloads/hazards_outcomes_colorado")); HN_DER <- DERIVED_DIR
 O <- file.path(OUT_DIR, "lea10", if (MODE == "new") "colorado" else "colorado_reproduction"); D <- file.path(DERIVED_DIR, "lea10", "colorado"); LG <- file.path(LOG_DIR, "lea10")
 for (d in c(O, D, LG)) dir.create(d, recursive = TRUE, showWarnings = FALSE)
 PRODUCTS <- c("ushighpm25", "globalhighpm25")
@@ -19,7 +19,7 @@ run <- function(file, patch = identity, out = O, der = file.path(CO, "data", "de
   for (e in cfg) eval(e, E); E$OUT_DIR <- out; E$LOG_DIR <- LG; E$DERIVED_DIR <- der; E$PM25_PRODUCTS <- PRODUCTS; list2env(extra, E)
   for (e in parse(text = patch(readLines(file.path(CO, "R", file), encoding = "UTF-8")))) if (!grepl("^(source\\(|suppressPackage)", paste(deparse(e), collapse = " "))) eval(e, E); invisible(E) }
 # ---- school-year PM2.5 at the campuses (the original run's file is no longer on disk) ----
-pmf <- file.path(D, "campus_schoolyear_pm25.csv"); if (!file.exists(pmf)) run("02b_campus_schoolyear_pm25.R", out = D, der = D)
+pmf <- file.path(D, "campus_schoolyear_pm25.csv"); if (!cache_ok(pmf)) run("02b_campus_schoolyear_pm25.R", out = D, der = D)
 # ---- new chronic absence panel ----
 newf <- file.path(D, "panel_chronic_10pct.csv")
 if (MODE == "new") {

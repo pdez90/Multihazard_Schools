@@ -43,6 +43,9 @@ run("window_2013_2022", "run_all.R", env = c("ANALYSIS_WINDOW=2013_2022", "ONLY_
 run("smoke_gt5",    "run_all.R", env = "SMOKE_MAIN=gt5")       # smoke day above 5 ug/m3
 run("window2day",   "run_all.R", env = "COEXP_DAYS=2")         # hazards on the same or adjacent days
 
+# Section A of step 15 compares the ozone products, so it runs again now that their panels are new
+run("15_after_ozone", "run_all.R", env = "ONLY_STEPS=15")
+
 # ---------------- Smoke analyses ----------------
 run("03b", "R/03b_smoke_metrics.R")                  # Casey et al. (2024) smoke metrics
 run("15b", "R/15b_smoke_threshold_sensitivity.R")    # smoke > 5 and 2-day window beside the main run
@@ -80,6 +83,7 @@ run("15s", "R/15s_finance_scale_influence.R")          # finance estimates scale
 run("15t", "R/15t_calendar_window_figures.R")          # school calendar figures from 15q
 run("15u", "R/15u_planning_numbers.R")                 # districts and students above smoke and PM2.5 day thresholds in school months, and smoke by Colorado campus system
 run("15h", "R/15h_disparity_widening.R")            # widening gaps with state-by-year FE, year-by-year gaps, attenuation within counties
+run("15z", "R/15z_main_text_figures.R")              # main-text Figures 2, 3 and 4, from the outputs of 11, 15h and 15t
 run("15i", "R/15i_smoke_vs_pm25.R")                 # smoke and total PM2.5 days over the same 2010-2020 district-years
 run("15j", "R/15j_ozone_agreement.R")               # agreement of the two ozone products across districts and over time
 run("13j", "R/13j_colorado_cooling_heat_trends.R")  # Colorado heat trends by campus cooling (local outputs only)

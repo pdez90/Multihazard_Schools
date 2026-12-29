@@ -1,6 +1,6 @@
 # Companion site (Shiny)
 
-This folder holds the interactive companion site for the study, The Geography and Seasonality of Environmental Inequality in U.S. School Districts. It opens on an Overview with the headline findings and a district search, followed by pages to explore each district's hazards, changes over time, overlapping hazards, the school calendar and who is most exposed. A Schools and resources menu holds school funding, school buildings in Colorado and an exploratory analysis of test scores and absenteeism. A Data and methods menu holds the ozone, wildfire smoke and fine particulate matter dataset comparisons, Download data and About the study.
+This folder holds the interactive companion site for the study, Environmental Hazard Exposure, School Investment, and Cooling Infrastructure in U.S. School Districts. It opens on an Overview with the headline findings and a district search, followed by pages to explore each district's hazards, changes over time, overlapping hazards, the school calendar and who is most exposed. A Schools and resources menu holds school funding, school buildings in Colorado and an exploratory analysis of test scores and absenteeism. A Data and methods menu holds the ozone, wildfire smoke and fine particulate matter dataset comparisons, Download data and About the study.
 
 ## Data
 
@@ -11,7 +11,7 @@ source("R/17_build_app_data.R")
 source("R/22_build_validation_app_data.R")
 ```
 
-The build simplifies the district boundaries and writes about 13 MB. The public data files are in the repository. The Colorado district map file (`states_maps.rds`) stays out of it, and no campus-level or state facility records go into `app/data/`.
+The build simplifies the district boundaries and writes about 18 MB. The public data files are in the repository. The Colorado district map file (`states_maps.rds`) stays out of it, and no campus-level or state facility records go into `app/data/`.
 
 ## Run locally
 

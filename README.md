@@ -91,6 +91,7 @@ The code for further analyses is in [analyses/](analyses/README.md).
 | 15q | `15q_calendar_window_sensitivity.R` | Exposure and disparities over school-year windows and single summer months, absolute, per 100 days, relative to mean exposure and from Poisson models, with a paired state bootstrap and county splits |
 | 15r | `15r_county_scale.R` | Counties with two or more districts, within-county variance of enrollment and exposure, and districts per 10 km smoke grid cell |
 | 15s | `15s_finance_scale_influence.R` | Persistent-exposure finance estimates scaled to the interquartile range and 90th-to-10th percentile difference, and stability checks for capital outlay and debt |
+| 15z | `15z_main_text_figures.R` | Main-text Figures 2, 3 and 4, combined from the outputs of steps 11, 15h and 15t |
 | 15t | `15t_calendar_window_figures.R` | School calendar figure for the main text and the window figure for the Supporting Information |
 | 15u | `15u_planning_numbers.R` | Districts and students above fixed smoke-day and PM2.5-day thresholds in school months, by state and by race and ethnicity, and Colorado campus smoke days by cooling and central air system (aggregates only) |
 | 03g | `03g_no2_and_sedac.R` | District means of surface NO2 (three products) and of the NASA SEDAC PM2.5 and NO2 grids, for the website comparisons |

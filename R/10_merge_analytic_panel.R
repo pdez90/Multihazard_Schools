@@ -734,6 +734,13 @@ check_unique_keys(
   label = "race panel wide"
 )
 
+# Student counts use the total that districts report. It also counts students whose race was not reported, who are not in the sum of
+# the race groups (up to 8% of a state's students in a few years). The race shares are shares of students with a reported race.
+reported_total <- local({ e <- new.env(); load(in_race_rdata, envir = e); as.data.table(e$enroll_clean)[, .(join_id = std_join_id(join_id), year = as.integer(year), total = as.numeric(enrollment_total))] })
+if (anyDuplicated(reported_total, by = c("join_id", "year"))) stop("Repeated district-years in the reported enrollment totals")
+race_dt[reported_total[total > 0], race_total_enrollment_reported := i.total, on = .(join_id, year)]
+cat("\nDistrict-years with a reported total:", mean(!is.na(race_dt$race_total_enrollment_reported)), "\n")
+
 cat("\nRace panel summary:\n")
 cat("Rows:", nrow(race_dt), "\n")
 cat("Districts:", uniqueN(race_dt$join_id), "\n")

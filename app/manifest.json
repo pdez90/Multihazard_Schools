@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "locale": "C",
+  "locale": "en_US",
   "platform": "4.5.0",
   "metadata": {
     "appmode": "shiny",
@@ -2977,56 +2977,56 @@
     }
   },
   "files": {
-    "README.md": {
-      "checksum": "2e153797e2fd90229c5937d1205260bb"
-    },
     "about.md": {
-      "checksum": "c587c582a4dfecd3da4216c07607fc48"
+      "checksum": "a17cbd988419fa542570ac1fbc42a0fb"
     },
     "app.R": {
-      "checksum": "8c89cbce633769d79b7d2914b25e3530"
+      "checksum": "077d8ccb6fa644df4b6d772e5b489f82"
     },
     "data/data_dictionary.csv": {
-      "checksum": "5b1d1687766ec23af2765ae4683fed95"
+      "checksum": "ab8b6a52d3174397632d2458fb33356b"
     },
     "data/disparities.rds": {
-      "checksum": "6576a1f131345de0adccf298674bd45a"
+      "checksum": "257d818dcaa066e75740fdf73e9384af"
     },
     "data/district_year.fst": {
-      "checksum": "9b9d24d54c9d79b93070ce7cc888e82b"
+      "checksum": "d9c09b21f87585e662bc51449e3e94b2"
     },
     "data/districts.rds": {
       "checksum": "2c0d0786ca936d7802094420d237d55b"
     },
     "data/finance.rds": {
-      "checksum": "c881e19570bbbbbfa0f64e7a7e4c49e5"
+      "checksum": "ef63fd3c54fb1204bf14850abffefb4f"
     },
     "data/outcomes.rds": {
-      "checksum": "191f516ef3f503f7c515af2bda0a6370"
+      "checksum": "018f34ab24df3de8dab5c6d5a9ef01f2"
     },
     "data/overlap.rds": {
-      "checksum": "e17f30d014f9b548b2a82600ed0e50fe"
+      "checksum": "84bb354a5d9d272d540132608b8cf396"
     },
     "data/ozone.rds": {
-      "checksum": "9f7e5c8692ac350a49202545c90183c8"
+      "checksum": "77bd5eec11aa877877fb3057b20c7eb7"
     },
     "data/pm25.rds": {
-      "checksum": "13c8e979b6125eb4529d715a8f7bc1e4"
+      "checksum": "5a4bdef7b564f49f37b8b0db0e1784b4"
     },
     "data/smoke.rds": {
-      "checksum": "adb35460ff9e855f17bb183a7ea147e6"
+      "checksum": "0043732714af61597f021673fd23054e"
     },
     "data/states_models.rds": {
-      "checksum": "228142816110aeae827f4caf3203d126"
+      "checksum": "43eee0417a8bbf582c58c486276af07f"
     },
     "data/trends.rds": {
-      "checksum": "810526d67d2630fe85c25123792e5fa4"
+      "checksum": "30ed70031ad5e72da48ca898aed55ec3"
     },
     "data/validation.rds": {
-      "checksum": "f4f233e683d1f29ba4729b4f31307b4b"
+      "checksum": "f585afe7b7eb5d4930d996635bc997c6"
     },
     "outcomes_page.R": {
-      "checksum": "8a2992a15522360609b39f1289caef09"
+      "checksum": "761ffe9f22bc1b901bda1fbd5b1f76a3"
+    },
+    "README.md": {
+      "checksum": "a61ff4acecab27ad895b61b81ad4982a"
     },
     "validation_page.R": {
       "checksum": "9b342375f00420576a428f642ad3353e"

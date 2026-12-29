@@ -114,10 +114,17 @@ stopifnot(
   "heat and smoke with reading no longer passes every check" = all(checks("Reading", "heat_smoke_adjusted", "heat_smoke", cb("Reading", "heat_smoke"))) && cb("Reading", "heat_smoke")$estimate < 0,
   "heat and smoke with reading, September to March" = hs1("D Sep-Mar")$p_state >= 0.05,
   "heat and smoke with reading, district trends" = hs1("M2 + district trends, 2011-2019 and 2022")[, p_state >= 0.05 & estimate < 0],
-  "heat and smoke with reading, later years" = all(c(hs1("later years' days, 2011-2019", "one-year lead")$p_state, hs1("later years' days, 2011-2019", "two-year lead")$p_state) < 0.05),
+  # the page says days two years later go with lower scores and days one year later show no clear association
+  "heat and smoke with reading, later years" = hs1("later years' days, 2011-2019", "two-year lead")[, p_state < 0.05 & estimate < 0] && hs1("later years' days, 2011-2019", "one-year lead")$p_state >= 0.05,
   "two-hazard days with reading" = ct("Reading", "exactly_2")$p_state >= 0.05,
   "ozone with math" = all(checks("Math", "ozone", "ozone", sg("Math", "ozone"))) && one(nat$poverty[outcome_short == "Math" & model == "ozone"])[, low_estimate < 0 & high_estimate > 0],
-  "storms with absence" = all(checks(ab, "storm", "storm", sg(ab, "storm"))) && one(nat$sensitivity[sample == "before the pandemic only" & model == "storm"])$p >= 0.05,
+  # the page says fewer absences go with storm days, but the model fails the placebo test, and nothing clear is left before the
+  # pandemic
+  "storms with absence" = sg(ab, "storm")[, q_bh < 0.05 & estimate < 0] && !checks(ab, "storm", "storm", sg(ab, "storm"))[["placebo"]] &&
+    one(nat$placebo[outcome_short == ab & model == "storm" & exposure == "storm" & timing == "next year (placebo)"])$estimate < 0 &&
+    nat$sensitivity[sample == "before the pandemic only" & model == "storm", .N == 1 && p >= 0.05] &&
+    # September to May days alone: smaller, and not clear once errors are grouped by state
+    nat$sensitivity[sample == "September-May days" & model == "storm", .N == 1 && estimate < 0 && abs(estimate) < abs(sg(ab, "storm")$estimate) && p_state >= 0.05],
   "ozone with absence" = !checks(ab, "ozone", "ozone", sg(ab, "ozone"))[["placebo"]] && one(nat$sensitivity[sample == "2021-22 and 2022-23 only" & model == "ozone"])[, p < 0.05 & estimate > 0],
   "smoke and ozone with absence" = !checks(ab, "smoke_ozone_adjusted", "smoke_ozone", cb(ab, "smoke_ozone"))[["states"]] && one(nat$sensitivity[sample == "before the pandemic only" & model == "smoke_ozone"])$p >= 0.05,
   "another hazard with absence" = all(nat$single[outcome_short == ab & spec == "main" & model == "one hazard per model" & exposure != "storm", q_bh] >= 0.05),

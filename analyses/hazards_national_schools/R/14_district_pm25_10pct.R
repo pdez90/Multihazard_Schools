@@ -17,7 +17,7 @@ setFixest_nthreads(4); fl <- readRDS(file.path(DER10, "state_flags.rds"))
 prod <- Sys.getenv("PRODUCT"); stopifnot(prod %in% c("ushighpm25", "globalhighpm25"))
 # ---- school-year measures from the daily file ----
 f <- file.path(DER10, sprintf("district_schoolyear_pm25_%s.fst", prod))
-if (!file.exists(f)) {
+if (!cache_ok(f, file.path(MAIN_DERIVED, "pm25", prod, "district_daily.fst"))) {
   pm <- read_fst(file.path(MAIN_DERIVED, "pm25", prod, "district_daily.fst"), columns = c("leaid", "date", "pm25_mean"), as.data.table = TRUE)
   setnames(pm, "pm25_mean", "pm25"); pm[, date := as.IDate(date)]; cal <- unique(pm[, .(date)])[, `:=`(sy = year(date) + (month(date) >= 7), ins = month(date) %in% c(9:12, 1:5))]
   pm[cal, on = "date", `:=`(sy = i.sy, ins = i.ins)]

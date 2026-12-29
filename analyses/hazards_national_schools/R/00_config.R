@@ -56,13 +56,21 @@ say <- function(..., log = NULL) { msg <- paste0(...); cat(msg, "\n"); if (!is.n
 # p < 0.05. The degrees of freedom are found from estimate, se and p. Where p is missing or too small to use, the median of the others
 # in the call is used, or that of 48 clusters.
 ci_mult <- function(estimate, se, p) {
-  t <- abs(estimate / se); ok <- is.finite(t) & is.finite(p) & p > 1e-300 & p < 1 & t > 1e-3
+  t <- abs(estimate / se); ok <- is.finite(t) & is.finite(p) & p > 1e-300 & p < 1 & t > 5e-5
   one <- function(t, p) {
     f <- function(l) stats::pt(-t, exp(l), log.p = TRUE) + log(2) - log(p)
-    if (f(log(1e7)) > -1e-7) return(stats::qnorm(.975)); if (f(0) < 0) return(NA_real_)
+    if (f(log(1e7)) > -1e-7 * min(1, t)) return(stats::qnorm(.975)); if (f(0) < 0) return(NA_real_)
     stats::qt(.975, exp(stats::uniroot(f, c(0, log(1e7)), tol = 1e-10)$root))
   }
   k <- rep(NA_real_, length(t)); if (any(ok)) k[ok] <- mapply(one, t[ok], p[ok])
   k[is.na(k)] <- if (any(!is.na(k))) stats::median(k, na.rm = TRUE) else stats::qt(.975, 47)
   k
+}
+
+# A finished piece is reused only if it is newer than the files it was made from and, when run_all.R rebuilds the step, newer than
+# the start of that rebuild (as in the main pipeline).
+cache_ok <- function(files, made_from = character()) {
+  since <- suppressWarnings(as.numeric(Sys.getenv("PIPELINE_REBUILD_SINCE")))
+  after <- max(c(as.numeric(file.info(made_from[file.exists(made_from)])$mtime), since, -Inf), na.rm = TRUE)
+  t <- as.numeric(file.info(files)$mtime); !is.na(t) & t >= after
 }

@@ -127,7 +127,7 @@ ga <- efg[spec %in% c("Main: state-year FE + log(pop density)", "F: county FE + 
 ga[, `:=`(race = RACE_LAB[term], estimate_per10 = estimate / 10, se_per10 = se / 10,
           model = fifelse(grepl("^Main", spec), "Main model (state-by-year FE)", "Within county (adds county FE)"))]
 key <- rbind(data.table(outcome = c("Heat", "Ozone >=70 ppb", "At least 2 hazards", "At least 3 hazards", "Smoke >0 ug/m3"), race = "Hispanic"),
-             data.table(outcome = c("Smoke >0 ug/m3", "Ozone >=70 ppb", "At least 2 hazards", "At least 3 hazards"), race = "Black"))
+             data.table(outcome = c("Heat", "Ozone >=70 ppb", "At least 2 hazards", "At least 3 hazards", "Smoke >0 ug/m3"), race = "Black"))
 ga <- merge(ga, key, by = c("outcome", "race"))
 fwrite(ga[, .(outcome, race, model, estimate, se, p, estimate_per10, se_per10, n_obs)][order(race, outcome, model)],
        file.path(out_dir, "geographic_attenuation.csv"))
@@ -170,6 +170,8 @@ fb <- mkp("B", "Change in the difference per year, per 10-point higher share") +
 ggsave(file.path(out_dir, "Figure3_race_disparities_per10.png"), patchwork::wrap_plots(fa, fb, ncol = 1),
        width = 10, height = 5.6, dpi = 300, bg = "white")
 fwrite(f3, file.path(out_dir, "Figure3_data.csv"))
+# Panel B on its own, for the Supporting Information
+ggsave(file.path(out_dir, "Figure_SI_change_in_disparities.png"), fb + ggtitle(NULL), width = 10, height = 2.8, dpi = 300, bg = "white")
 
 options(width = 200)
 print(dcast(wid[race %in% c("Hispanic", "Black")], outcome + race ~ spec, value.var = c("estimate_per10", "q_bh")), digits = 3)

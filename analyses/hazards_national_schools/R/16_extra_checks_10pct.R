@@ -22,7 +22,7 @@ A <- rbindlist(lapply(names(SAMPLES), function(s) rbindlist(lapply(names(MOD), f
   data.table(sample = if (w == "") s else "September-May days", model = k, per_days = r$per_days, estimate = r$estimate, ci_low = r$ci_low, ci_high = r$ci_high, p = r$p, p_state = q$p, n_obs = r$n_obs) }))))))
 fwrite(A, file.path(O, "models", "absence_sensitivity.csv")); A[, cell := sprintf("%.3f p%.2g s%.2g", estimate, p, p_state)]; print(dcast(A, sample ~ model, value.var = "cell"))
 # ---- B ----
-CO <- path.expand("~/Downloads/hazards_outcomes_colorado")
+CO <- path.expand(Sys.getenv("CO_DIR", "~/Downloads/hazards_outcomes_colorado"))
 hz <- fread(file.path(CO, "data/derived/campus_schoolyear_hazards.csv"), colClasses = list(character = "ncessch"))[window == "att"]; setnames(hz, "ncessch", "hazard_point")
 b <- fread(file.path(CO, "data/derived/campus_buildings.csv"), colClasses = list(character = c("join_id", "hazard_point")))[, .(campus_key, no_cooling = as.integer(no_cooling > 0), no_cooling_sens = as.integer(no_cooling_sens > 0), sci_high, fci_high, built_pre1970)]
 d <- merge(merge(fread(file.path(DER10, "colorado", "panel_chronic_10pct.csv"), colClasses = list(character = c("cde_dist", "cde_sch", "hazard_point"))), hz, by = c("hazard_point", "sy")), b, by = "campus_key", all.x = TRUE)[!is.na(heat)]

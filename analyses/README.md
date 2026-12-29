@@ -30,7 +30,7 @@ export CO_DIR="$PWD/analyses/hazards_outcomes_colorado"
 Rscript analyses/hazards_outcomes/R/run_all.R
 ```
 
-Run `hazards_outcomes` before the other national folders, because several of them read its panels.
+Run `hazards_outcomes` first, then `hazards_outcomes_colorado`, `hazards_national_schools` and `hazards_storm_closures`, because the later ones read files of the earlier ones. In `hazards_outcomes`, `hazards_national_schools` and `hazards_storm_closures`, a step runs again when its code, its settings or an input file has changed, for example the daily hazard file (`R/analysis_runner.R`). `DRY_RUN=1` shows what would run.
 
 `hazards_attendance` reads daily hazard files of the main pipeline, the district boundaries and the raw smoke, ozone and PM2.5 files, so run the main pipeline first. `ONLY_STEPS` checks only the inputs of the chosen steps. Its lag models need the package `dlnm`, and its downloads need `httr2`; both are in `renv.lock`. Two optional checks compare results with the packages `gnm` and `qgcomp`, which are not pinned.
 

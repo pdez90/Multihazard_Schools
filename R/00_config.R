@@ -218,6 +218,13 @@ NATIONAL_CLUSTER <- Sys.getenv("NATIONAL_CLUSTER", "state")
 state_of <- function(x) substr(formatC(as.integer(gsub("[^0-9]", "", as.character(x))), width = 7, flag = "0"), 1, 2)
 NAT_CL <- if (NATIONAL_CLUSTER == "district") ~join_id else ~state_of(join_id)
 
+# Label for storm days in figures and tables. The data columns and the result files keep the short name "Tropical storm".
+STORM_LABEL <- "Cyclone-associated strong wind"
+storm_label <- function(x, wrap = FALSE) {
+  f <- function(z) sub("^Tropical (cyclone / )?storm$", if (wrap) sub("associated ", "associated\n", STORM_LABEL) else STORM_LABEL, z, ignore.case = TRUE)
+  if (is.factor(x)) factor(f(as.character(x)), levels = f(levels(x))) else f(x)
+}
+
 # Half-width of a 95% interval in standard errors, from the t distribution that gave the p value. With errors clustered by state the
 # t distribution has about 47 degrees of freedom, so this is about 2.01 and not 1.96, and the interval leaves out zero exactly when
 # p < 0.05. The degrees of freedom are found from estimate, se and p. Where p is missing or too small to use, the median of the others

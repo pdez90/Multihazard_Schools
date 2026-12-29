@@ -514,7 +514,7 @@ plot_group <- function(outcomes, filename, title) {
 
   if (nrow(plot_dt) == 0) return(NULL)
 
-  plot_dt[, hazard_label := factor(hazard_label, levels = rev(names(hazard_vars)))]
+  plot_dt[, hazard_label := storm_label(factor(hazard_label, levels = rev(names(hazard_vars))))]
   plot_dt[, outcome_label := factor(outcome_label, levels = finance_labels[outcomes])]
 
   p <- ggplot(plot_dt, aes(x = estimate, y = hazard_label)) +
@@ -565,7 +565,7 @@ plot_het <- heterogeneity_stratified[
 ]
 
 if (nrow(plot_het) > 0) {
-  plot_het[, hazard_label := factor(hazard_label, levels = rev(names(hazard_vars)))]
+  plot_het[, hazard_label := storm_label(factor(hazard_label, levels = rev(names(hazard_vars))))]
 
   p_het <- ggplot(plot_het, aes(x = estimate, y = hazard_label)) +
     geom_vline(xintercept = 0, linetype = "dashed") +
@@ -890,7 +890,7 @@ plot_national_group <- function(outcomes, filename, title) {
 
   if (nrow(z) == 0) return(NULL)
 
-  z[, hazard_label := factor(hazard_label, levels = rev(names(hazard_vars)))]
+  z[, hazard_label := storm_label(factor(hazard_label, levels = rev(names(hazard_vars))))]
   z[, outcome_label := factor(outcome_label, levels = finance_labels[outcomes])]
 
   p <- ggplot(z, aes(x = estimate, y = hazard_label)) +
@@ -948,7 +948,7 @@ plot_heterogeneity_domain <- function(outcomes, strata_type, filename, title) {
 
   if (nrow(z) == 0) return(NULL)
 
-  z[, hazard_label := factor(hazard_label, levels = rev(names(hazard_vars)))]
+  z[, hazard_label := storm_label(factor(hazard_label, levels = rev(names(hazard_vars))))]
   z[, outcome_label := factor(outcome_label, levels = finance_labels[outcomes])]
 
   z[, strata_label := strata_value]
@@ -1041,7 +1041,7 @@ plot_race_interactions <- function(outcomes, filename, title, keep_races = NULL)
 
   if (nrow(z) == 0) return(NULL)
 
-  z[, hazard_label := factor(hazard_label, levels = rev(names(hazard_vars)))]
+  z[, hazard_label := storm_label(factor(hazard_label, levels = rev(names(hazard_vars))))]
   z[, outcome_label := factor(outcome_label, levels = finance_labels[outcomes])]
 
   # The model's race share runs from 0 to 1, so the interaction divided by 10 is the change in dollars per hazard day when the share is

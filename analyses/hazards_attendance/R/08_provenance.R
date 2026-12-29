@@ -28,10 +28,7 @@ F <- rbindlist(list(
   data.table(source = "SchoolDistricts: GlobalHighPM2.5 cropped to CONUS", made_by = "SchoolDistricts R/download_globalhighpm25.R", path = ls_(GHAP_DIR, "tif$")),
   data.table(source = "SchoolDistricts: wildfire burn zones, doi:10.7910/DVN/DWILBW", made_by = "supplied file, see SchoolDistricts data/raw/README.md", path = WFBZ_GEOJSON),
   data.table(source = "SchoolDistricts: district-day hazards", made_by = "SchoolDistricts R/08_coexposure.R (storms from R/04_tropical_cyclones.R)", path = DISTRICT_DAY_FST),
-  data.table(source = "SchoolDistricts: district boundaries", made_by = "SchoolDistricts R/01_district_panel.R", path = file.path(MAIN_DERIVED, "district_saipe_panel_final.RData")),
-  data.table(source = "SchoolDistricts: EPA air monitors, https://aqs.epa.gov/aqsweb/airdata/download_files.html", made_by = "SchoolDistricts data/raw/aqs", path = list.files(AQS_DIR, "zip$", full.names = TRUE)),
-  data.table(source = "SchoolDistricts: storm tracks, NOAA IBTrACS v04r01", made_by = "SchoolDistricts R/04_tropical_cyclones.R", path = IBTRACS_CSV),
-  data.table(source = "hazards_national_schools: national estimates", made_by = "hazards_national_schools", path = NATIONAL_TESTS)))
+  data.table(source = "SchoolDistricts: district boundaries", made_by = "SchoolDistricts R/01_district_panel.R", path = file.path(MAIN_DERIVED, "district_saipe_panel_final.RData"))))
 F[, `:=`(bytes = file.size(path), file_date = format(file.mtime(path), "%Y-%m-%d"))]
 F[, md5 := unlist(parallel::mclapply(path, function(p) unname(tools::md5sum(p)), mc.cores = 8))]
 stopifnot(!anyNA(F$md5)); F[, path := sub(path.expand("~"), "~", path, fixed = TRUE)]

@@ -20,9 +20,9 @@ DD <- file.path(DERIVED_DIR, "daily"); PD <- read_fst(file.path(DERIVED_DIR, "po
 days_of <- function(y) seq(as.Date(sprintf("%d-01-01", y)), as.Date(sprintf("%d-12-31", y)), by = 1)
 DC <- c(heat = "heat_eh_paper", smoke = "smoke_gt0", ozone = "ozone_ge140_ugm3", storm = "tc_storm_or_hurricane", burn = "wildfire_burn_any")
 
-# district x day flags for one calendar year, kept once
+# district x day flags for one calendar year, kept until the daily file or the panel changes
 prep_district <- function() {
-  f <- file.path(DD, sprintf("district_%d.rds", 2010:2023)); if (all(file.exists(f))) return(invisible())
+  f <- file.path(DD, sprintf("district_%d.rds", 2010:2023)); if (all(cache_ok(f, c(DAILY_FST, PANEL_FST)))) return(invisible())
   z <- read_fst(DAILY_FST, columns = c("join_id", "date", DC, "mean_ozone"), as.data.table = TRUE); setnames(z, DC, names(DC)); z[, y := year(date)]
   base <- read_fst(PANEL_FST, columns = c("join_id", "year", "days_heat_eh_paper"), as.data.table = TRUE)[is.na(days_heat_eh_paper)]
   say("districts with no heat baseline in one or more years: ", uniqueN(base$join_id), "; district-years: ", nrow(base))

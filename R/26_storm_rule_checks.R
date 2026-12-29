@@ -39,21 +39,28 @@ rules <- list(`main: same hour, local time` = make(), `same date, local time` = 
 S5 <- c("heat_eh_paper", "smoke_gt0", "ozone_ge140_ugm3", "wildfire_burn_any")
 d <- read_fst(file.path(COEXP_DIR, "district_day_2010_2023_hazards_coexposures.fst"), columns = c("join_id", "date", S5), as.data.table = TRUE)[!substr(join_id, 1, 2) %in% OUTSIDE]
 d[, `:=`(date = as.IDate(date), others = heat_eh_paper + smoke_gt0 + ozone_ge140_ugm3 + wildfire_burn_any)][, (S5) := NULL]
-base <- d[, .(two = sum(others >= 2), three = sum(others >= 3)), by = .(join_id, year = year(date))]
+d[, sm := month(date) >= 9 | month(date) <= 5]   # September to May
+base <- d[, .(two = sum(others >= 2), three = sum(others >= 3), two_sm = sum(others >= 2 & sm), three_sm = sum(others >= 3 & sm)), by = .(join_id, year = year(date))]
 main <- rules[[1]]
 R <- lapply(names(rules), function(r) {
   a <- merge(rules[[r]], d, by = c("join_id", "date"))   # a storm adds a 2+ day where one other hazard is present and a 3+ day where two are
-  add <- a[, .(storm = .N, hurricane = sum(hurricane), school = sum(month(date) >= 9 | month(date) <= 5), add2 = sum(others == 1), add3 = sum(others == 2)), by = .(join_id, year = year(date))]
-  y <- merge(base, add, by = c("join_id", "year"), all.x = TRUE); for (v in c("storm", "hurricane", "school")) set(y, which(is.na(y[[v]])), v, 0L)
-  noadd <- is.na(y$add2) & !paste(y$join_id, y$year) %in% paste(add$join_id, add$year); y[noadd, `:=`(add2 = 0L, add3 = 0L)]; y[, `:=`(two = two + add2, three = three + add3, st = substr(join_id, 1, 2))]
+  add <- a[, .(storm = .N, hurricane = sum(hurricane), storm_sm = sum(sm), hurricane_sm = sum(hurricane * sm),
+               add2 = sum(others == 1), add3 = sum(others == 2), add2_sm = sum(others == 1 & sm), add3_sm = sum(others == 2 & sm)), by = .(join_id, year = year(date))]
+  y <- merge(base, add, by = c("join_id", "year"), all.x = TRUE); for (v in c("storm", "hurricane", "storm_sm", "hurricane_sm")) set(y, which(is.na(y[[v]])), v, 0L)
+  noadd <- is.na(y$add2) & !paste(y$join_id, y$year) %in% paste(add$join_id, add$year); y[noadd, `:=`(add2 = 0L, add3 = 0L, add2_sm = 0L, add3_sm = 0L)]
+  y[, `:=`(two = two + add2, three = three + add3, two_sm = two_sm + add2_sm, three_sm = three_sm + add3_sm, st = substr(join_id, 1, 2))]
   both <- nrow(fintersect(a[, .(join_id, date)], main[, .(join_id, date)]))
-  n <- data.table(rule = r, storm_days = nrow(a), hurricane_days = sum(a$hurricane), also_in_main = both, only_here = nrow(a) - both, only_in_main = nrow(main) - both)
-  m <- rbindlist(lapply(c("storm", "school", "hurricane", "two", "three"), function(v) cbind(data.table(rule = r, count = c(school = "storm, September to May")[v], variable = v, mean_days = mean(y[[v]], na.rm = TRUE)),
-                                                                                           fit_or_record(as.formula(paste(v, "~ year | join_id")), y, "year", ~st))))[is.na(count), count := variable][]
+  n <- data.table(rule = r, storm_days = nrow(a), hurricane_days = sum(a$hurricane), storm_days_sep_may = sum(a$sm), also_in_main = both, only_here = nrow(a) - both, only_in_main = nrow(main) - both)
+  m <- rbindlist(lapply(c("storm", "hurricane", "two", "three", "storm_sm", "hurricane_sm", "two_sm", "three_sm"), function(v) cbind(data.table(rule = r, count = sub("_sm$", "", v), window = if (endsWith(v, "_sm")) "September to May" else "calendar year", mean_days = mean(y[[v]], na.rm = TRUE)),
+                                                                                           fit_or_record(as.formula(paste(v, "~ year | join_id")), y, "year", ~st))))
   list(n = n, m = m)
 })
-N <- rbindlist(lapply(R, `[[`, "n")); M <- rbindlist(lapply(R, `[[`, "m"), fill = TRUE); fwrite(N, file.path(out, "counts.csv")); fwrite(M, file.path(out, "trends.csv"))
-print(N); print(M[, .(rule, count, mean_days, estimate, se, p, error)])
+N <- rbindlist(lapply(R, `[[`, "n")); M <- rbindlist(lapply(R, `[[`, "m"), fill = TRUE)
+M[, `:=`(lo = estimate - ci_mult(estimate, se, p) * se, hi = estimate + ci_mult(estimate, se, p) * se), by = rule]   # days per year, 95% intervals
+fwrite(N, file.path(out, "counts.csv")); fwrite(M, file.path(out, "trends.csv"))
+print(N); print(M[, .(rule, count, window, mean_days, estimate, lo, hi, p, error)])
+fwrite(merge(main, unique(d[, .(join_id, date)]), by = c("join_id", "date"))[, .(storm_days = .N, sep_may = sum(month(date) >= 9 | month(date) <= 5)), by = .(year = year(date))][order(year)],
+       file.path(out, "main_rule_by_year.csv"))
 
 # Which status the storms had in the hours that make a main storm day
 q <- h[wind >= 18][, storm_now := storm_strength_at(tk[storm_uid == .BY$storm_uid], when), by = storm_uid][storm_now >= 18 - 1e-6]

@@ -8,6 +8,7 @@
 # ============================================================
 
 source(here::here("R", "00_config.R"))
+source(here::here("R", "site_intervals.R"))   # state_clusters and t-based intervals for the tables the app draws
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -131,7 +132,8 @@ saveRDS(list(
   obs_exp = fread(file.path(rev_dir, "D_observed_vs_expected_coexposure.csv")),
   obs_exp_pairs = fread(file.path(rev_dir, "D_observed_vs_expected_pairs.csv")),
   # Slopes over several year windows, from R/18_trend_windows.R
-  windows = fread(here::here("output", "revision", "trend_window_sensitivity.csv"))
+  windows = add_state_clusters(fread(here::here("output", "revision", "trend_window_sensitivity.csv")), "trend_window_sensitivity.csv",
+                               "slope_days_per_year", "std_error", "p_value", list("window"))
 ), file.path(app_dir, "trends.rds"))
 
 # ------------------------------------------------------------
@@ -142,6 +144,9 @@ race_s <- fread(file.path(rev_dir, "B_bh_qvalues_race_strat.csv"))
 efg    <- fread(file.path(rev_dir, "EFG_race_model_robustness_long.csv"))
 # Public labels without the internal table letters (E, F, G).
 efg[, spec := sub("^[EFG]: ", "", spec)]
+race_b <- add_state_clusters(race_b, "B_bh_qvalues_race.csv", "estimate", "std_error", "p_value", list(c("n_obs", "spec"), "spec"))
+race_s <- add_state_clusters(race_s, "B_bh_qvalues_race_strat.csv", "estimate", "std_error", "p_value", list(c("n_obs", "group_value"), "group_value"))
+efg    <- add_state_clusters(efg, "EFG_race_model_robustness_long.csv", "estimate", "se", "p", list(c("n_obs", "spec"), "spec"))
 saveRDS(list(race = race_b, strat = race_s, robust = efg), file.path(app_dir, "disparities.rds"))
 
 # ------------------------------------------------------------
@@ -171,10 +176,12 @@ fin_panel <- merge(dy[, c("join_id", "year", fin_vars), with = FALSE], q_long[, 
 explorer <- fin_panel[, lapply(.SD, median, na.rm = TRUE), by = .(hazard, quartile, year), .SDcols = fin_vars]
 
 saveRDS(list(
-  national = fread(file.path(rev_dir, "B_bh_qvalues_fin.csv")),
+  national = add_state_clusters(fread(file.path(rev_dir, "B_bh_qvalues_fin.csv")), "B_bh_qvalues_fin.csv",
+                                "estimate", "se", "p", list(c("n_obs", "outcome"), "outcome")),
   race = fread(file.path(rev_dir, "B_bh_qvalues_fin_race.csv")),
-  strat = fread(file.path(rev_dir, "B_bh_qvalues_fin_strat.csv")),
-  dcd = if (file.exists(dcd_long)) fread(dcd_long) else data.table(),
+  strat = add_state_clusters(fread(file.path(rev_dir, "B_bh_qvalues_fin_strat.csv")), "B_bh_qvalues_fin_strat.csv",
+                             "estimate", "se", "p", list(c("n_obs", "strata_value"), c("outcome", "strata_value"))),
+  dcd = if (file.exists(dcd_long)) add_state_clusters(fread(dcd_long), basename(dcd_long), "estimate", "se", "p", list("n_obs", "outcome")) else data.table(),
   dcd_race = if (file.exists(dcd_race)) fread(dcd_race) else data.table(),
   explorer = explorer
 ), file.path(app_dir, "finance.rds"))
@@ -229,15 +236,15 @@ dict <- data.table(
              "rev_total_pp", "rev_local_pp", "rev_local_prop_tax_pp", "rev_state_pp", "rev_fed_pp"),
   description = c(
     "NCES local education agency ID (7 digits)", "District name", "State postal code", "State FIPS code",
-    "Census region", "NCES locale group (City, Suburb, Town, Rural)", "Calendar year", "Total enrollment",
-    "Share of students who are Hispanic", "Share of students who are Black", "Share of students who are Asian",
-    "Share of students who are American Indian or Alaska Native", "Share of students who are White",
+    "Census region", "NCES locale group (City, Suburb, Town, Rural)", "Calendar year", "Total enrollment reported by the district",
+    "Share of students with a reported race who are Hispanic", "Share of students with a reported race who are Black", "Share of students with a reported race who are Asian",
+    "Share of students with a reported race who are American Indian or Alaska Native", "Share of students with a reported race who are White",
     "Share of children aged 5-17 living in poverty",
     "Extreme heat days: district daily maximum temperature (PRISM 800 m, area-weighted mean over the district) at or above both 90 F and the district's own 95th percentile for May-September 2010-2014. Missing for districts with no 2010-2014 record",
     "Wildfire smoke days: smoke PM2.5 above 0 in the 10 km grid cell that contains the district's centroid",
     "Ozone days: district mean maximum daily 8-hour ozone at or above 70 ppb (Liu et al.)",
     "Wildfire burn days: days the district overlaps an active wildfire burn zone",
-    "Tropical storm days: days when a storm whose modelled winds reached tropical storm force in the district passed within 300 km of it",
+    "Cyclone-associated strong-wind days: dates (the district's own clock time) when the modelled wind of a tracked cyclone reached 18 m/s at an hourly time point in some part of the district while the storm's recorded maximum was also at least 18 m/s in that hour. Post-tropical stages count",
     "Days with two or more of the five hazards", "Days with three or more of the five hazards",
     "Sum of the five hazards' days (a day with two hazards counts twice)",
     "Total revenue per pupil", "Local revenue per pupil", "Local property tax revenue per pupil",
@@ -298,12 +305,16 @@ coef_fin <- rbindlist(lapply(names(oz_dirs), function(k) {
                                    paste0("State revenue per pupil (", DOLLAR_LABEL, ") per ozone day")),
       estimate, se, p, q, years = if (k == "wang") "2013-2020" else "2010-2020")]
 }))
+# The app compares both products with monitors at the site's own threshold, at or above 70 ppb
+oz_monitor <- fread(file.path(qa_dir, "3_aqs_daily_agreement.csv"))
+if (!all(c("n_monitor_days_ge70", "hit_rate_wang_ge70", "hit_rate_liu_ge70") %in% names(oz_monitor)))
+  stop("3_aqs_daily_agreement.csv has no columns for monitor days at or above 70 ppb. Rerun R/qa_ozone_units.R with QA_PARTS=3.")
 saveRDS(list(
   district_year = oz_dy,
   yearly = oz_yearly,
-  monitor = fread(file.path(qa_dir, "3_aqs_daily_agreement.csv")),
+  monitor = oz_monitor,
   monitor_days = fread(file.path(qa_dir, "3_aqs_exceedance_days_per_monitor.csv")),
-  coefs = rbind(coef_race, coef_trend, coef_fin)
+  coefs = add_state_clusters(rbind(coef_race, coef_trend, coef_fin), "ozone coefs", "estimate", "se", "p", list("label"))
 ), file.path(app_dir, "ozone.rds"), compress = "xz")
 
 # ------------------------------------------------------------
@@ -332,7 +343,7 @@ if (file.exists(file.path(sm_dir, "models_long.csv"))) {
     coexposure = fread(file.path(sm_dir, "coexposure_means_by_product_year.csv")),
     station = if (file.exists(st_file)) fread(st_file) else data.table(),
     allocation = if (file.exists(alloc_file)) fread(alloc_file) else data.table(),
-    coefs = sm_coefs
+    coefs = add_state_clusters(sm_coefs, "smoke coefs", "estimate", "se", "p", list("label"))
   ), file.path(app_dir, "smoke.rds"), compress = "xz")
 }
 
@@ -363,7 +374,7 @@ if (file.exists(file.path(pm_dir, "models_long.csv"))) {
     agreement = no_nacr(fread(file.path(pm_dir, "agreement_between_products_2010_2020.csv"))),
     mean_vs_max = if (file.exists(pm_mvm)) no_nacr(fread(pm_mvm)) else data.table(),
     monitor = no_nacr(fread(file.path(pm_dir, "aqs_monitor_check.csv"))),
-    coefs = no_nacr(pm_coefs)
+    coefs = add_state_clusters(no_nacr(pm_coefs), "PM2.5 coefs", "estimate", "se", "p", list("label"))
   ), file.path(app_dir, "pm25.rds"), compress = "xz")
 }
 

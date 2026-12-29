@@ -13,6 +13,7 @@
 # Run from the repository root:  Rscript R/21_build_overlap_app_data.R
 
 suppressPackageStartupMessages(library(data.table))
+source(file.path("R", "site_intervals.R"))   # state_clusters for the tables whose intervals the app draws
 
 REV <- Sys.getenv("REVISION_DIR", file.path("output", "revision"))
 APP_DIR <- file.path("app", "data")
@@ -44,6 +45,12 @@ opt <- list(finance_between_within = file.path(REV, "finance_between_within", "f
             # national shares of districts and students above smoke thresholds (R/15u), no district values
             planning_thresholds = file.path(REV, "planning_numbers", "pn_thresholds.csv"))
 for (n in names(opt)) if (file.exists(opt[[n]])) out[[n]] <- fread(opt[[n]]) else message("Missing ", opt[[n]])
+
+# Columns that identify models on the same sample, for rows whose p value cannot give the number of clusters
+same_sample <- list(window_trends = list("window"), window_race = list("window"), widening = list(c("spec", "n_obs"), "spec"),
+                    finance_checks = list(c("spec", "outcome", "n_obs"), c("spec", "outcome")),
+                    finance_between_within = list(c("model", "outcome", "n_obs"), c("model", "outcome")))
+for (n in intersect(names(same_sample), names(out))) out[[n]] <- add_state_clusters(out[[n]], n, "estimate", "se", "p", same_sample[[n]])
 
 # District-year September-May counts for the map, when the revision script has written them
 dfile <- file.path(REV, "school_year_windows", "district_year_sep_may.csv")

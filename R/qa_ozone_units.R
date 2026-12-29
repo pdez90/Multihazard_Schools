@@ -189,7 +189,11 @@ if (run_part("3")) {
       bias_wang_when_monitor_gt70 = mean((wang_ppb - mda8_ppb)[mda8_ppb > 70]),
       bias_liu_when_monitor_gt70 = mean((liu_ppb - mda8_ppb)[mda8_ppb > 70]),
       hit_rate_wang = mean(wang_ppb[mda8_ppb > 70] > 70),
-      hit_rate_liu = mean(liu_ppb[mda8_ppb > 70] > 70)
+      hit_rate_liu = mean(liu_ppb[mda8_ppb > 70] > 70),
+      # the same shares at the threshold the site uses, at or above 70 ppb (137.2 ug/m3 for Wang)
+      n_monitor_days_ge70 = sum(mda8_ppb >= 70),
+      hit_rate_wang_ge70 = mean(wang_ugm3[mda8_ppb >= 70] >= THRESH_UG_EQ),
+      hit_rate_liu_ge70 = mean(liu_ppb[mda8_ppb >= 70] >= 70)
     )]
   }
   st_all <- cbind(scope = "CONUS", daily_stats(m))

@@ -22,3 +22,11 @@ NON_CONUS <- c("02", "15", "60", "66", "69", "72", "78"); WORKERS <- as.integer(
 pad <- function(x, n) { x <- sub("\\.0$", "", trimws(as.character(x))); ifelse(is.na(x) | x == "", NA_character_, paste0(strrep("0", pmax(0, n - nchar(x))), x)) }
 say <- function(..., log = NULL) { m <- paste0(...); cat(m, "\n"); if (!is.null(log)) cat(m, "\n", file = log, append = TRUE) }
 fmt <- function(e, l, h, k = 3) ifelse(is.na(e), "", sprintf(paste0("%.", k, "f (%.", k, "f, %.", k, "f)"), e, l, h))
+
+# A finished piece is reused only if it is newer than the files it was made from and, when run_all.R rebuilds the step, newer than
+# the start of that rebuild (as in the main pipeline).
+cache_ok <- function(files, made_from = character()) {
+  since <- suppressWarnings(as.numeric(Sys.getenv("PIPELINE_REBUILD_SINCE")))
+  after <- max(c(as.numeric(file.info(made_from[file.exists(made_from)])$mtime), since, -Inf), na.rm = TRUE)
+  t <- as.numeric(file.info(files)$mtime); !is.na(t) & t >= after
+}

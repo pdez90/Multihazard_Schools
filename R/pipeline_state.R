@@ -12,6 +12,10 @@
 
 STATE_DIR <- file.path(DERIVED_DIR, "pipeline_state")
 
+# Folder of the scripts. Helpers and scripts given with a full path are read from there instead.
+if (!exists("STEP_CODE_DIR")) STEP_CODE_DIR <- here::here("R")
+step_code <- function(f) ifelse(startsWith(f, "/"), f, file.path(STEP_CODE_DIR, f))
+
 `%||%` <- function(a, b) if (is.null(a)) b else a
 hash_text <- function(x) { f <- tempfile(); on.exit(unlink(f)); writeLines(as.character(x), f, useBytes = TRUE); unname(tools::md5sum(f)) }
 code_text <- function(files) unlist(lapply(files, function(f) vapply(parse(f, keep.source = FALSE), function(e) paste(deparse(e), collapse = "\n"), "")))
@@ -41,7 +45,7 @@ read_stamp <- function(s) { f <- stamp_file(s); if (file.exists(f)) tryCatch(rea
 save_atomic <- function(x, f) { saveRDS(x, paste0(f, ".part")); invisible(file.rename(paste0(f, ".part"), f)) }
 
 step_now <- function(s, stamps) list(
-  code = hash_text(code_text(here::here("R", c(s$script, s$helpers)))), config = hash_text(deparse(s$config)),
+  code = hash_text(code_text(step_code(c(s$script, s$helpers)))), config = hash_text(deparse(s$config)),
   inputs = file_signature(s$inputs), upstream = hash_text(vapply(s$deps, function(d) paste(d, stamps[[d]]$run_id), "")))
 
 output_problems <- function(s) {

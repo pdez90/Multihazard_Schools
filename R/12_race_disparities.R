@@ -303,7 +303,7 @@ if (is.na(popdens_col)) {
 }
 
 enroll_col <- pick_first(
-  c("race_total_enrollment_race_sum", "total_enrollment_race_sum", "total_enrollment",
+  c("enrollment_total", "race_total_enrollment_race_sum", "total_enrollment_race_sum", "total_enrollment",
     "enrollment", "membership", "students", "dcd_enroll"),
   names(dt)
 )
@@ -860,7 +860,7 @@ coef_plot_dt <- per10(coef_plot_dt)
 p_coef <- ggplot(coef_plot_dt, aes(x = estimate, y = race_label)) +
   geom_vline(xintercept = 0, linetype = "dashed") +
   geom_pointrange(aes(xmin = ci_low, xmax = ci_high)) +
-  facet_wrap(~outcome, scales = "free_x", ncol = 3) +
+  facet_wrap(~storm_label(outcome), scales = "free_x", ncol = 3) +
   labs(
     title = "Controlled associations between racial/ethnic composition and hazard exposure",
     subtitle = "State-year fixed effects + log(population density + 1); White share omitted as reference",
@@ -897,7 +897,7 @@ year_plot_dt <- per10(year_plot_dt)
 p_year <- ggplot(year_plot_dt, aes(x = estimate, y = race_label)) +
   geom_vline(xintercept = 0, linetype = "dashed") +
   geom_pointrange(aes(xmin = ci_low, xmax = ci_high)) +
-  facet_wrap(~outcome, scales = "free_x", ncol = 3) +
+  facet_wrap(~storm_label(outcome), scales = "free_x", ncol = 3) +
   labs(
     title = "Race/ethnicity-by-year interactions in hazard exposure",
     subtitle = "Positive estimates indicate faster annual increases in districts serving larger shares of the group",
@@ -998,7 +998,7 @@ urban_plot_dt <- per10(urban_plot_dt)
 p_urban <- ggplot(urban_plot_dt, aes(x = estimate, y = urbanicity_term)) +
   geom_vline(xintercept = 0, linetype = "dashed") +
   geom_pointrange(aes(xmin = ci_low, xmax = ci_high)) +
-  facet_grid(race_group ~ outcome, scales = "free_x") +
+  facet_grid(race_group ~ storm_label(outcome, wrap = TRUE), scales = "free_x") +
   labs(
     title = "Race/ethnicity × NCES urbanicity interactions",
     subtitle = "District FE + state-year FE; City is the reference urbanicity category",
@@ -1028,7 +1028,7 @@ region_plot_dt <- per10(region_plot_dt)
 p_region <- ggplot(region_plot_dt, aes(x = estimate, y = race_label)) +
   geom_vline(xintercept = 0, linetype = "dashed") +
   geom_pointrange(aes(xmin = ci_low, xmax = ci_high)) +
-  facet_grid(group_value ~ outcome, scales = "free_x") +
+  facet_grid(group_value ~ storm_label(outcome, wrap = TRUE), scales = "free_x") +
   labs(
     title = "Region-stratified racial/ethnic associations with hazard exposure",
     subtitle = "State-year FE + log(population density + 1)",

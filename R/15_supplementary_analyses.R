@@ -202,7 +202,7 @@ if (file.exists(f)) b_out$fin_strat <- add_q(fread(f), "p", "strata_value")[, fa
 f <- file.path(fin_dir, "Table_National_finance_race_interactions_long.csv")
 if (file.exists(f)) b_out$fin_race <- add_q(fread(f), "interaction_p", "race_var")[, family := paste("Finance x race:", race_var)]
 for (nm in names(b_out)) fwrite(b_out[[nm]], file.path(rev_dir, paste0("B_bh_qvalues_", nm, ".csv")))
-b_sum <- rbindlist(lapply(b_out, function(d) d[, .(n_tests = .N, n_p05 = sum(sig_p05, na.rm = TRUE),
+b_sum <- rbindlist(lapply(b_out, function(d) d[, .(n_tests = sum(!is.na(q_bh)), n_not_fitted = sum(is.na(q_bh)), n_p05 = sum(sig_p05, na.rm = TRUE),
                                                      n_q05 = sum(sig_q05, na.rm = TRUE)), by = family]))
 fwrite(b_sum, file.path(rev_dir, "B_bh_summary.csv"))
 

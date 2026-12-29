@@ -20,7 +20,8 @@ P <- read_fst(file.path(DERIVED_DIR, "points.fst"), as.data.table = TRUE); n <- 
 days_of <- function(y) seq(as.Date(sprintf("%d-01-01", y)), as.Date(sprintf("%d-12-31", y)), by = 1)
 fout <- function(y) file.path(DD, sprintf("%s_%d.rds", prod, y))
 save1 <- function(x, y) { saveRDS(x, paste0(fout(y), ".part"), compress = FALSE); file.rename(paste0(fout(y), ".part"), fout(y)); cat(format(Sys.time(), "%H:%M:%S"), prod, y, "\n") }
-todo <- function(ys) ys[!file.exists(vapply(ys, fout, ""))]
+SRC <- file.path(DERIVED_DIR, "points.fst")
+todo <- function(ys) ys[!cache_ok(vapply(ys, fout, ""), SRC)]
 # nearest grid cell with data; NA where the point is over 5 km from any
 cell_index <- function(lon, lat, ok) {
   stopifnot(length(lon) == nrow(ok), length(lat) == ncol(ok))
