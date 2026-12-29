@@ -269,6 +269,16 @@ note <- function(...) div(class = "text-muted small mb-2", ...)
 summary_box <- function(...) div(class = "px-3 py-2 mb-2 border rounded bg-light", style = "font-size: 1.02rem; line-height: 1.45;", p(class = "mb-0", ...))
 bh_note <- note("Because we run many tests at once, we adjust each p-value with the Benjamini-Hochberg method. A result with an adjusted p-value below 0.05 holds up after that correction.")
 
+# Leaflet draws a map only while its page is showing. If a visitor leaves before the map arrives, nothing draws it when they come
+# back, and recoloring it would fail. This draws the map on their return, then runs the latest change that was waiting for it.
+# Used inside onRender(), where `map` and `el` exist.
+WHEN_DRAWN <- "var waiting = {};
+  var whenDrawn = function(key, run) { if (map.leafletr.hasRendered) run(); else waiting[key] = run; };
+  if (!map.leafletr.hasRendered) { var timer = setInterval(function() {
+    if (!el.isConnected || $(el).data('leaflet-map') !== map) { clearInterval(timer); return; }
+    if (!map.leafletr.hasRendered && el.offsetWidth > 0 && el.offsetHeight > 0) HTMLWidgets.find('#' + el.id).resize(el.offsetWidth, el.offsetHeight);
+    if (map.leafletr.hasRendered) { clearInterval(timer); Object.keys(waiting).forEach(function(k) { waiting[k](); }); waiting = {}; } }, 200); }"
+
 # Page layout helpers: a finding-led headline with a short introduction, question-led section
 # headings, and a visible caveat box.
 page_intro <- function(title, ..., label = NULL) {
@@ -380,8 +390,8 @@ fin_csy <- function(o) ovl$finance_between_within[model == "county_state_year" &
 # ------------------------------------------------------------
 ui <- page_navbar(
   id = "main_nav",
-  title = "The Geography and Seasonality of Environmental Inequality in U.S. School Districts",
-  window_title = "The Geography and Seasonality of Environmental Inequality in U.S. School Districts",
+  title = "Environmental Hazard Exposure, School Investment, and Cooling Infrastructure in U.S. School Districts",
+  window_title = "Environmental Hazard Exposure, School Investment, and Cooling Infrastructure in U.S. School Districts",
   theme = theme_site,
   header = tagList(useBusyIndicators(spinners = TRUE, pulse = TRUE), tags$head(tags$style(HTML(site_css)))),
   fillable = "explore",
@@ -1081,23 +1091,24 @@ server <- function(input, output, session) {
       addPolygons(layerId = ~join_id, weight = 0.2, color = "#666666", fillOpacity = 0.8,
                   fillColor = f0$cols, label = ~paste0(district_name, ", ", state),
                   highlightOptions = highlightOptions(weight = 1.5, color = "#000000", bringToFront = FALSE)) |>
-      onRender("
+      onRender(paste0("
         function(el, x) {
           var map = this;
-          Shiny.addCustomMessageHandler('restyle', function(msg) {
+          ", WHEN_DRAWN, "
+          Shiny.addCustomMessageHandler('restyle', function(msg) { whenDrawn('restyle', function() {
             for (var i = 0; i < msg.ids.length; i++) {
               var layer = map.layerManager.getLayer('shape', msg.ids[i]);
               if (layer) layer.setStyle({fillColor: msg.colors[i]});
             }
-          });
-          Shiny.addCustomMessageHandler('zoomto', function(b) {
+          }); });
+          Shiny.addCustomMessageHandler('zoomto', function(b) { whenDrawn('zoomto', function() {
             setTimeout(function() {
               map.invalidateSize();
               map.fitBounds([[b.ymin, b.xmin], [b.ymax, b.xmax]], {maxZoom: 10, padding: [30, 30]});
             }, 400);
-          });
+          }); });
           Shiny.setInputValue('map_ready', Date.now());
-        }")
+        }"))
   })
 
   observeEvent(list(input$map_ready, input$map_hazard, input$map_year, input$map_window), {
@@ -1513,10 +1524,10 @@ server <- function(input, output, session) {
       addLegend("bottomright", pal = pal0, values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[p0]], "<br>ozone days")), labFormat = labelFormat(digits = 1, between = " to ")) |>
       addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = oz_fill(p0, y0, pal0),
                   label = ~paste0(district_name, ", ", state)) |>
-      onRender(sprintf("function(el, x) { var map = this;
-        Shiny.addCustomMessageHandler('restyle_%s', function(msg) {
-          for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } });
-        Shiny.setInputValue('%s_ready', Date.now()); }", id, id))
+      onRender(sprintf("function(el, x) { var map = this; %s
+        Shiny.addCustomMessageHandler('restyle_%s', function(msg) { whenDrawn('restyle', function() {
+          for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } }); });
+        Shiny.setInputValue('%s_ready', Date.now()); }", WHEN_DRAWN, id, id))
   })
   output$oz_map_left  <- oz_map_base("oz_map_left", "oz_left", "liu")
   output$oz_map_right <- oz_map_base("oz_map_right", "oz_right", "wang")
@@ -1596,10 +1607,10 @@ server <- function(input, output, session) {
         addLegend("bottomright", pal = pal0, values = c(0, 1), opacity = 0.9, title = sm_legend(p0, m0), labFormat = labelFormat(digits = 1, between = " to ")) |>
         addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = sm_fill(p0, y0, m0, pal0),
                     label = ~paste0(district_name, ", ", state)) |>
-        onRender(sprintf("function(el, x) { var map = this;
-          Shiny.addCustomMessageHandler('restyle_%s', function(msg) {
-            for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } });
-          Shiny.setInputValue('%s_ready', Date.now()); }", id, id))
+        onRender(sprintf("function(el, x) { var map = this; %s
+          Shiny.addCustomMessageHandler('restyle_%s', function(msg) { whenDrawn('restyle', function() {
+            for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } }); });
+          Shiny.setInputValue('%s_ready', Date.now()); }", WHEN_DRAWN, id, id))
     })
     output$sm_map_left  <- sm_map_base("sm_map_left", "sm_left", "childs")
     output$sm_map_right <- sm_map_base("sm_map_right", "sm_right", "hu_gfed")
@@ -1688,10 +1699,10 @@ server <- function(input, output, session) {
         addLegend("bottomright", pal = pm_pal(m0), values = c(0, 1), opacity = 0.9, title = pm_legend(p0)) |>
         addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = pm_fill(p0, y0, m0),
                     label = ~paste0(district_name, ", ", state)) |>
-        onRender(sprintf("function(el, x) { var map = this;
-          Shiny.addCustomMessageHandler('restyle_%s', function(msg) {
-            for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } });
-          Shiny.setInputValue('%s_ready', Date.now()); }", id, id))
+        onRender(sprintf("function(el, x) { var map = this; %s
+          Shiny.addCustomMessageHandler('restyle_%s', function(msg) { whenDrawn('restyle', function() {
+            for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } }); });
+          Shiny.setInputValue('%s_ready', Date.now()); }", WHEN_DRAWN, id, id))
     })
     output$pm_map_left  <- pm_map_base("pm_map_left", "pm_left", "ushighpm25")
     output$pm_map_right <- pm_map_base("pm_map_right", "pm_right", pm_right_default)
