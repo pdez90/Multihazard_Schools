@@ -46,6 +46,21 @@ cyclone_labels <- function(x) {
 }
 read_site <- function(f) cyclone_labels(readRDS(dd(f)))
 districts <- readRDS(dd("districts.rds"))
+# Every map draws the same district shapes. Sending them with each map took R about ten seconds a map, so the browser gets them once,
+# from one file written here when the app starts. Each ring holds its first point and then the steps between points, in 0.00001 degrees.
+write_shapes <- function(d, file) {
+  p <- as.data.table(st_coordinates(d)); p[, `:=`(x = as.integer(round(X * 1e5)), y = as.integer(round(Y * 1e5)))]
+  p[, `:=`(x = c(x[1], diff(x)), y = c(y[1], diff(y))), by = .(L3, L2, L1)]
+  p[, xy := paste(x, y, sep = ",")]
+  r <- p[, .(r = paste(xy, collapse = ",")), by = .(L3, L2, L1)][, .(s = paste0("[[", paste(r, collapse = "],["), "]]")), by = L3]
+  stopifnot(identical(as.integer(r$L3), seq_len(nrow(d))))
+  json <- function(v) as.character(jsonlite::toJSON(v))
+  writeLines(paste0('{"id":', json(d$join_id), ',"label":', json(as.character(htmltools::htmlEscape(paste0(d$district_name, ", ", d$state)))),
+                    ',"shapes":[', paste(r$s, collapse = ","), "]}"), file, useBytes = TRUE)
+}
+shape_dir <- file.path(tempdir(), "shapes"); dir.create(shape_dir, showWarnings = FALSE)
+write_shapes(districts, file.path(shape_dir, "districts.json"))
+addResourcePath("shapes", shape_dir)
 dy        <- as.data.table(read_fst(dd("district_year.fst")))
 trends    <- read_site("trends.rds")
 disp      <- read_site("disparities.rds")
@@ -279,6 +294,30 @@ WHEN_DRAWN <- "var waiting = {};
     if (!map.leafletr.hasRendered && el.offsetWidth > 0 && el.offsetHeight > 0) HTMLWidgets.find('#' + el.id).resize(el.offsetWidth, el.offsetHeight);
     if (map.leafletr.hasRendered) { clearInterval(timer); Object.keys(waiting).forEach(function(k) { waiting[k](); }); waiting = {}; } }, 200); }"
 
+# Loads the shapes on first use and shares them between the maps of a page
+SHAPES_JS <- "window.districtShapes = function() {
+  if (!window.districtShapesLoading) window.districtShapesLoading = fetch('shapes/districts.json').then(function(r) {
+    if (!r.ok) throw new Error('District shapes did not load: ' + r.status); return r.json(); }).then(function(s) {
+    s.shapes = s.shapes.map(function(rings) { return [rings.map(function(q) {
+      var lng = [], lat = [], x = 0, y = 0;
+      for (var i = 0; i < q.length; i += 2) { x += q[i]; y += q[i + 1]; lng.push(x / 1e5); lat.push(y / 1e5); }
+      return {lng: lng, lat: lat}; })]; });
+    return s; }).catch(function(e) { window.districtShapesLoading = null; throw e; });
+  return window.districtShapesLoading; };"
+# Draws all districts as addPolygons() would, with one fill color per district in the order of `districts`. `js` is code for the
+# map's own message handlers, and `ready` names the input that tells the server that the districts are drawn.
+add_districts <- function(map, cols, ..., js = "", ready = NULL) {
+  a <- addPolygons(leaflet(districts[1, ]), fillColor = cols, ...)$x$calls[[1]]$args
+  onRender(map, paste0("function(el, x, d) { var map = this; ", WHEN_DRAWN, js, "
+    districtShapes().then(function(s) { whenDrawn('districts', function() {
+      LeafletWidget.methods.addPolygons.call(map, s.shapes, s.id, null, d.options, null, null, s.label, d.label, d.highlight);
+      ", if (!is.null(ready)) sprintf("Shiny.setInputValue('%s', Date.now());", ready), " }); }); }"),
+    data = list(options = a[[4]], label = a[[8]], highlight = a[[9]]))
+}
+restyle_js <- function(handler) sprintf("
+    Shiny.addCustomMessageHandler('%s', function(msg) { whenDrawn('restyle', function() {
+      for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } }); });", handler)
+
 # Page layout helpers: a finding-led headline with a short introduction, question-led section
 # headings, and a visible caveat box.
 page_intro <- function(title, ..., label = NULL) {
@@ -393,7 +432,7 @@ ui <- page_navbar(
   title = "Environmental Hazard Exposure, School Investment, and Cooling Infrastructure in U.S. School Districts",
   window_title = "Environmental Hazard Exposure, School Investment, and Cooling Infrastructure in U.S. School Districts",
   theme = theme_site,
-  header = tagList(useBusyIndicators(spinners = TRUE, pulse = TRUE), tags$head(tags$style(HTML(site_css)))),
+  header = tagList(useBusyIndicators(spinners = TRUE, pulse = TRUE), tags$head(tags$style(HTML(site_css)), tags$script(HTML(SHAPES_JS)))),
   fillable = "explore",
 
   nav_panel(
@@ -1042,14 +1081,13 @@ server <- function(input, output, session) {
   })
   output$ov_map <- renderLeaflet({
     f0 <- map_fill("at2", "0")
-    leaflet(districts, options = leafletOptions(preferCanvas = TRUE, scrollWheelZoom = FALSE)) |>
+    leaflet(options = leafletOptions(preferCanvas = TRUE, scrollWheelZoom = FALSE)) |>
       addProviderTiles(providers$Esri.WorldGrayCanvas) |>
       setView(-96, 38.5, 4) |>
       addLegend("bottomright", pal = f0$pal, values = f0$v, opacity = 0.9,
                 title = HTML(paste0("Days a year with<br>2+ hazards, ", TREND_WINDOW)), labFormat = labelFormat(digits = 1, between = " to ")) |>
-      addPolygons(layerId = ~join_id, weight = 0.2, color = "#666666", fillOpacity = 0.8,
-                  fillColor = f0$cols, label = ~paste0(district_name, ", ", state),
-                  highlightOptions = highlightOptions(weight = 1.5, color = "#000000", bringToFront = FALSE))
+      add_districts(f0$cols, weight = 0.2, color = "#666666", fillOpacity = 0.8,
+                    highlightOptions = highlightOptions(weight = 1.5, color = "#000000", bringToFront = FALSE))
   })
   def_box <- function(h) {
     d <- hazard_defs[[h]]
@@ -1083,32 +1121,20 @@ server <- function(input, output, session) {
     h0 <- isolate(input$map_hazard) %||% names(hazard_labels)[1]
     y0 <- isolate(input$map_year) %||% "0"
     f0 <- map_fill(h0, y0)
-    leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
+    leaflet(options = leafletOptions(preferCanvas = TRUE)) |>
       addProviderTiles(providers$Esri.WorldGrayCanvas) |>
       setView(-96, 38.5, 4) |>
       addLegend("bottomright", pal = f0$pal, values = f0$v, opacity = 0.9,
                 title = map_legend_title(h0, y0), labFormat = labelFormat(digits = 1, between = " to ")) |>
-      addPolygons(layerId = ~join_id, weight = 0.2, color = "#666666", fillOpacity = 0.8,
-                  fillColor = f0$cols, label = ~paste0(district_name, ", ", state),
-                  highlightOptions = highlightOptions(weight = 1.5, color = "#000000", bringToFront = FALSE)) |>
-      onRender(paste0("
-        function(el, x) {
-          var map = this;
-          ", WHEN_DRAWN, "
-          Shiny.addCustomMessageHandler('restyle', function(msg) { whenDrawn('restyle', function() {
-            for (var i = 0; i < msg.ids.length; i++) {
-              var layer = map.layerManager.getLayer('shape', msg.ids[i]);
-              if (layer) layer.setStyle({fillColor: msg.colors[i]});
-            }
-          }); });
-          Shiny.addCustomMessageHandler('zoomto', function(b) { whenDrawn('zoomto', function() {
-            setTimeout(function() {
-              map.invalidateSize();
-              map.fitBounds([[b.ymin, b.xmin], [b.ymax, b.xmax]], {maxZoom: 10, padding: [30, 30]});
-            }, 400);
-          }); });
-          Shiny.setInputValue('map_ready', Date.now());
-        }"))
+      add_districts(f0$cols, weight = 0.2, color = "#666666", fillOpacity = 0.8,
+                    highlightOptions = highlightOptions(weight = 1.5, color = "#000000", bringToFront = FALSE),
+                    ready = "map_ready", js = paste0(restyle_js("restyle"), "
+    Shiny.addCustomMessageHandler('zoomto', function(b) { whenDrawn('zoomto', function() {
+      setTimeout(function() {
+        map.invalidateSize();
+        map.fitBounds([[b.ymin, b.xmin], [b.ymax, b.xmax]], {maxZoom: 10, padding: [30, 30]});
+      }, 400);
+    }); });"))
   })
 
   observeEvent(list(input$map_ready, input$map_hazard, input$map_year, input$map_window), {
@@ -1519,15 +1545,11 @@ server <- function(input, output, session) {
     p0 <- isolate(input[[input_id]]) %||% default
     y0 <- isolate(input$oz_year) %||% "0"
     pal0 <- oz_pal_for(c(isolate(input$oz_left) %||% "liu", isolate(input$oz_right) %||% "wang"), y0)
-    leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
+    leaflet(options = leafletOptions(preferCanvas = TRUE)) |>
       addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
       addLegend("bottomright", pal = pal0, values = c(0, 20), opacity = 0.9, title = HTML(paste0(oz_names[[p0]], "<br>ozone days")), labFormat = labelFormat(digits = 1, between = " to ")) |>
-      addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = oz_fill(p0, y0, pal0),
-                  label = ~paste0(district_name, ", ", state)) |>
-      onRender(sprintf("function(el, x) { var map = this; %s
-        Shiny.addCustomMessageHandler('restyle_%s', function(msg) { whenDrawn('restyle', function() {
-          for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } }); });
-        Shiny.setInputValue('%s_ready', Date.now()); }", WHEN_DRAWN, id, id))
+      add_districts(oz_fill(p0, y0, pal0), weight = 0.1, color = "#888888", fillOpacity = 0.85,
+                    js = restyle_js(paste0("restyle_", id)), ready = paste0(id, "_ready"))
   })
   output$oz_map_left  <- oz_map_base("oz_map_left", "oz_left", "liu")
   output$oz_map_right <- oz_map_base("oz_map_right", "oz_right", "wang")
@@ -1602,15 +1624,11 @@ server <- function(input, output, session) {
       y0 <- isolate(input$sm_year) %||% "0"
       m0 <- isolate(input$sm_metric) %||% "days_smoke_gt5"
       pal0 <- sm_pal_for(sm_col(c(isolate(input$sm_left) %||% "childs", isolate(input$sm_right) %||% "hu_gfed"), m0), y0, m0)
-      leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
+      leaflet(options = leafletOptions(preferCanvas = TRUE)) |>
         addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
         addLegend("bottomright", pal = pal0, values = c(0, 1), opacity = 0.9, title = sm_legend(p0, m0), labFormat = labelFormat(digits = 1, between = " to ")) |>
-        addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = sm_fill(p0, y0, m0, pal0),
-                    label = ~paste0(district_name, ", ", state)) |>
-        onRender(sprintf("function(el, x) { var map = this; %s
-          Shiny.addCustomMessageHandler('restyle_%s', function(msg) { whenDrawn('restyle', function() {
-            for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } }); });
-          Shiny.setInputValue('%s_ready', Date.now()); }", WHEN_DRAWN, id, id))
+        add_districts(sm_fill(p0, y0, m0, pal0), weight = 0.1, color = "#888888", fillOpacity = 0.85,
+                      js = restyle_js(paste0("restyle_", id)), ready = paste0(id, "_ready"))
     })
     output$sm_map_left  <- sm_map_base("sm_map_left", "sm_left", "childs")
     output$sm_map_right <- sm_map_base("sm_map_right", "sm_right", "hu_gfed")
@@ -1694,15 +1712,11 @@ server <- function(input, output, session) {
       p0 <- isolate(input[[input_id]]) %||% default
       y0 <- isolate(input$pm_year) %||% "0"
       m0 <- isolate(input$pm_metric) %||% "days_pm25_gt15"
-      leaflet(districts, options = leafletOptions(preferCanvas = TRUE)) |>
+      leaflet(options = leafletOptions(preferCanvas = TRUE)) |>
         addProviderTiles(providers$Esri.WorldGrayCanvas) |> setView(-97, 38.5, 4) |>
         addLegend("bottomright", pal = pm_pal(m0), values = c(0, 1), opacity = 0.9, title = pm_legend(p0)) |>
-        addPolygons(layerId = ~join_id, weight = 0.1, color = "#888888", fillOpacity = 0.85, fillColor = pm_fill(p0, y0, m0),
-                    label = ~paste0(district_name, ", ", state)) |>
-        onRender(sprintf("function(el, x) { var map = this; %s
-          Shiny.addCustomMessageHandler('restyle_%s', function(msg) { whenDrawn('restyle', function() {
-            for (var i = 0; i < msg.ids.length; i++) { var l = map.layerManager.getLayer('shape', msg.ids[i]); if (l) l.setStyle({fillColor: msg.colors[i]}); } }); });
-          Shiny.setInputValue('%s_ready', Date.now()); }", WHEN_DRAWN, id, id))
+        add_districts(pm_fill(p0, y0, m0), weight = 0.1, color = "#888888", fillOpacity = 0.85,
+                      js = restyle_js(paste0("restyle_", id)), ready = paste0(id, "_ready"))
     })
     output$pm_map_left  <- pm_map_base("pm_map_left", "pm_left", "ushighpm25")
     output$pm_map_right <- pm_map_base("pm_map_right", "pm_right", pm_right_default)
